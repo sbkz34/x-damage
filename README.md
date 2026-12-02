@@ -33,7 +33,7 @@ Zip, DPS mobile, joue avec le kit complet défini dans `heroes/zip.tres` :
 
 | Élément | Effet |
 | --- | --- |
-| Pistolet à clous | Projectiles rapides, 18 dégâts, chargeur de 32, rechargement de 1,3 s |
+| Pistolet à clous | Tir instantané (hitscan), 18 dégâts, chargeur de 32, rechargement de 1,3 s |
 | Accélération (LB) | Dash dans la direction du stick, recharge de 4 s |
 | Colis piégé (RB) | Colis lancé qui se colle et explose après 1 s (90 dégâts au centre, rayon 4 m), recharge de 8 s |
 | Passif | Double saut |

@@ -9,7 +9,6 @@
 [sub_resource type="Resource" id="weapon_nailgun"]
 script = ExtResource("2_weapon")
 display_name = "Pistolet à clous"
-kind = 1
 damage = 18
 fire_interval = 0.085
 magazine = 32

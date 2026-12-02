@@ -5,6 +5,7 @@ extends Node3D
 const Palette := preload("res://scripts/core/palette.gd")
 const Projectile := preload("res://scripts/weapons/projectile.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
+const Teams := preload("res://scripts/core/teams.gd")
 
 signal shot
 signal reload_started
@@ -21,6 +22,8 @@ var _muzzle: MeshInstance3D
 var _muzzle_t := 0.0
 var _impact: MeshInstance3D
 var _impact_t := 0.0
+var _tracers: Array[MeshInstance3D] = []
+var _tracer_i := 0
 var _sound: Node ## AudioStreamPlayer (joueur) ou AudioStreamPlayer3D (autres héros), créé au premier tir
 var _rng := RandomNumberGenerator.new()
 
@@ -48,6 +51,20 @@ func _ready() -> void:
 	_impact.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_impact.visible = false
 	add_child(_impact)
+
+	var beam := BoxMesh.new()
+	beam.size = Vector3.ONE
+	var beam_mat := Palette.toon(data.projectile_color.lerp(Color.WHITE, 0.35), true)
+	for i in 4:
+		var t := MeshInstance3D.new()
+		t.mesh = beam
+		t.material_override = beam_mat
+		t.top_level = true
+		t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		t.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+		t.visible = false
+		add_child(t)
+		_tracers.append(t)
 
 
 
@@ -97,6 +114,11 @@ func _process(delta: float) -> void:
 	if _impact_t > 0.0:
 		_impact_t -= delta
 		_impact.visible = _impact_t > 0.0
+	for t in _tracers:
+		if t.visible:
+			var left: float = t.get_meta("left") - delta
+			t.set_meta("left", left)
+			t.visible = left > 0.0
 
 
 ## held = tir maintenu (la cadence s'accumule) ; sinon nouvel appui (le délai repart de zéro).
@@ -131,12 +153,14 @@ func _shoot() -> void:
 	var aim_point: Vector3 = hit.position if not hit.is_empty() else cam_origin + cam_dir * data.max_range
 
 	if data.kind == WeaponData.Kind.HITSCAN:
+		# Touche instantanée : le rayon part de la caméra (ce que vise le réticule), avec la dispersion de l'arme.
+		if data.spread_deg > 0.0:
+			query.to = cam_origin + _apply_spread(cam_dir) * data.max_range
+			hit = get_world_3d().direct_space_state.intersect_ray(query)
+		var end: Vector3 = hit.position if not hit.is_empty() else query.to
 		if not hit.is_empty():
-			if data.heal > 0 and hit.collider.has_method("heal") and hit.collider.get("team") == hero.team:
-				hit.collider.heal(data.heal, hero)
-			elif hit.collider.has_method("take_hit"):
-				hero.deal_damage(hit.collider, data.damage, hit.position)
-			show_impact(hit.position)
+			apply_hit(hit.collider, hit.position)
+		_tracer(hero.muzzle_position(), end)
 	else:
 		# Le projectile part du canon et converge vers le point visé au centre de l'écran.
 		var muzzle_pos: Vector3 = hero.muzzle_position()
@@ -169,6 +193,41 @@ func _play_shot() -> void:
 		_sound.max_polyphony = 4
 		add_child(_sound)
 	_sound.play()
+
+
+## Effet d'une touche (balle hitscan ou projectile) : soin d'un allié ou dégâts, dégâts de zone, impact, son.
+func apply_hit(collider: Object, at: Vector3) -> void:
+	if data.heal > 0 and collider.has_method("heal") and not Teams.are_enemies(hero, collider):
+		collider.heal(data.heal, hero)
+	elif collider.has_method("take_hit"):
+		hero.deal_damage(collider, data.damage, at)
+	if data.splash_radius > 0.0:
+		for node in get_tree().get_nodes_in_group("damageable"):
+			if node == collider or not node.is_targetable() or not Teams.are_enemies(hero, node):
+				continue
+			var dist := at.distance_to(node.aim_point())
+			if dist <= data.splash_radius:
+				var ratio := data.splash_ratio * (1.0 - 0.5 * dist / data.splash_radius)
+				hero.deal_damage(node, roundi(data.damage * ratio), node.aim_point())
+	show_impact(at)
+	if data.impact_sound != "":
+		Sfx.play_3d(hero.get_parent(), data.impact_sound, at, data.impact_volume_db)
+
+
+## Traînée lumineuse très brève entre le canon et le point touché (réserve de quelques traits réutilisés).
+func _tracer(from: Vector3, to: Vector3) -> void:
+	var length := from.distance_to(to)
+	if length < 0.3:
+		return
+	var t: MeshInstance3D = _tracers[_tracer_i]
+	_tracer_i = (_tracer_i + 1) % _tracers.size()
+	var dir := (to - from) / length
+	var up := Vector3.UP if absf(dir.y) < 0.95 else Vector3.RIGHT
+	var basis := Basis.looking_at(dir, up)
+	var width := clampf(data.projectile_size * 0.12, 0.03, 0.1)
+	t.global_transform = Transform3D(basis.scaled(Vector3(width, width, length)), from.lerp(to, 0.5))
+	t.visible = true
+	t.set_meta("left", 0.045)
 
 
 func _apply_spread(dir: Vector3) -> Vector3:

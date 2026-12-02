@@ -9,7 +9,6 @@
 [sub_resource type="Resource" id="weapon_soda"]
 script = ExtResource("2_weapon")
 display_name = "Pistolet à soda"
-kind = 1
 damage = 14
 heal = 20
 fire_interval = 0.12

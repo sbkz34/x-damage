@@ -85,24 +85,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _impact(collider: Object, at: Vector3) -> void:
-	if not is_instance_valid(shooter):
-		return
-	if weapon.heal > 0 and collider.has_method("heal") and not Teams.are_enemies(shooter, collider):
-		collider.heal(weapon.heal, shooter)
-	elif collider.has_method("take_hit"):
-		shooter.deal_damage(collider, weapon.damage, at)
-	if weapon.splash_radius > 0.0:
-		for node in get_tree().get_nodes_in_group("damageable"):
-			if node == collider or not node.is_targetable() or not Teams.are_enemies(shooter, node):
-				continue
-			var dist := at.distance_to(node.aim_point())
-			if dist <= weapon.splash_radius:
-				var ratio := weapon.splash_ratio * (1.0 - 0.5 * dist / weapon.splash_radius)
-				shooter.deal_damage(node, roundi(weapon.damage * ratio), node.aim_point())
-	shooter.weapon.show_impact(at)
-	if weapon.impact_sound != "":
-		Sfx.play_3d(get_parent(), weapon.impact_sound, at, weapon.impact_volume_db)
-
+	if is_instance_valid(shooter):
+		shooter.weapon.apply_hit(collider, at)
 
 func _orient() -> void:
 	if velocity.length_squared() > 0.01:
