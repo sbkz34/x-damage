@@ -20,6 +20,7 @@ signal damaged(amount: int, attacker: Node)
 signal died(victim: Node, killer: Node)
 signal respawned
 signal heal_confirmed(target: Node, amount: int) ## émis par le soigneur
+signal healed(amount: int) ## émis par le héros soigné (y compris par lui-même)
 
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 22.0
@@ -302,6 +303,8 @@ func heal(amount: float, healer: Node = null) -> void:
 		_shield_age = 0.0
 	if healer and healer != self and healer.get("ult_charge") != null:
 		healer.ult_charge = minf(healer.data.ult_cost, healer.ult_charge + applied)
+	if applied + shielded > 0:
+		healed.emit(applied + shielded)
 	if healer and healer != self and applied + shielded > 0:
 		healer.heal_confirmed.emit(self, applied + shielded)
 

@@ -10,6 +10,7 @@ var duration := 4.0
 var heal_per_second := 0.0
 var slow := 0.0
 var color := Color(0.6, 0.3, 0.9)
+var follow: Node3D = null ## la zone suit ce héros tant qu'il est en vie (Fontaine géante)
 
 var _left := 0.0
 var _mat: StandardMaterial3D
@@ -53,6 +54,8 @@ func _physics_process(delta: float) -> void:
 	if _left <= 0.0:
 		queue_free()
 		return
+	if is_instance_valid(follow) and follow.alive:
+		global_position = follow.global_position
 	var center := global_position
 	for h in get_tree().get_nodes_in_group("heroes"):
 		if not h.alive:

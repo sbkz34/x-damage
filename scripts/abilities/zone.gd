@@ -21,5 +21,7 @@ static func spawn_zone(d: AbilityData, owner_hero: Node, at: Vector3) -> void:
 	z.heal_per_second = d.heal
 	z.slow = d.slow
 	z.color = d.object_color
+	if d.placed_on_self:
+		z.follow = owner_hero
 	owner_hero.get_parent().add_child(z)
 	z.global_position = at

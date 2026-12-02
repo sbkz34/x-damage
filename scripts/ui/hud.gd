@@ -107,6 +107,18 @@ class HealthBar extends Control:
 	var max_hp := 0
 	var hero_name := ""
 	var shield := 0
+	var heal_total := 0 ## soins reçus récemment, affichés en « +N »
+	var heal_t := 0.0
+
+	func show_healed(amount: int) -> void:
+		heal_total = (heal_total if heal_t > 0.0 else 0) + amount
+		heal_t = 1.0
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if heal_t > 0.0:
+			heal_t = maxf(0.0, heal_t - delta)
+			queue_redraw()
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(460, 74)
@@ -150,6 +162,13 @@ class HealthBar extends Control:
 			if part > 0.0:
 				HUDShapes.parallelogram(self, Rect2(x, y0, seg_w * part, h),
 					Color(1.0, 0.35, 0.35) if low else Color(0.97, 0.97, 0.97), SKEW * 0.5)
+		if heal_t > 0.0:
+			# Soin reçu : contour vert et « +N » au-dessus de la barre
+			var green := Color(0.45, 1.0, 0.6, heal_t)
+			var r := Rect2(0, y0 - 4, w, h + 8)
+			draw_polyline(PackedVector2Array([Vector2(r.position.x + SKEW, r.position.y), Vector2(r.end.x, r.position.y),
+				Vector2(r.end.x - SKEW, r.end.y), Vector2(r.position.x, r.end.y), Vector2(r.position.x + SKEW, r.position.y)]), green, 2.5)
+			HUDShapes.text(self, font, Vector2(w * 0.5 - 20, 28), "+%d" % heal_total, 24, green)
 		if shield > 0:
 			# Bouclier : fine bande bleue au-dessus de la barre
 			HUDShapes.parallelogram(self, Rect2(SKEW, y0 - 9, (w - 2 * SKEW) * minf(1.0, float(shield) / max_hp), 5),
@@ -362,6 +381,7 @@ func _ready() -> void:
 
 	if hero:
 		hero.hit_confirmed.connect(_crosshair.show_hit)
+		hero.healed.connect(_health.show_healed)
 		hero.heal_confirmed.connect(func(target: Node, amount: int) -> void:
 			_crosshair.show_heal()
 			_heal_numbers[target] = _heal_numbers.get(target, 0) + amount)
