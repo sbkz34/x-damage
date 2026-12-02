@@ -35,11 +35,20 @@ jobs:
           dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
           mkdir -p "$dest" && unzip -q templates.tpz -d /tmp/tpl && mv /tmp/tpl/templates/* "$dest/"
 
-      - name: Clé de signature debug
+      # Clé de signature FIXE (secret ANDROID_KEYSTORE_B64) : indispensable pour qu'Android
+      # accepte d'installer chaque nouvel APK par-dessus le précédent.
+      - name: Clé de signature
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
         run: |
-          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" -storepass android \
-            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "CN=Android Debug,O=Android,C=US"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/debug.keystore"
+          else
+            echo "::warning::Secret ANDROID_KEYSTORE_B64 absent : clé temporaire, la mise à jour par-dessus l'APK précédent échouera."
+            keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" -storepass android \
+              -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
       - name: Réglages de l'éditeur (SDK, Java)
         run: |
