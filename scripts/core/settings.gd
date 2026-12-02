@@ -20,6 +20,9 @@ var deadzone_look := 0.08
 var deadzone_move := 0.12
 var curve := 1
 var invert_y := false
+var cam_distance := 0.8 ## distance de la caméra, relative à celle prévue pour le héros
+var cam_shoulder := 0.6 ## décalage de la caméra sur la droite (m) ; 0 = centrée derrière le héros
+var fov := 80.0
 var aim_assist := 2 ## 0 désactivée, 1 faible, 2 moyenne, 3 forte (manette uniquement)
 var mouse_sens := 0.12 ## degrés par pixel (tests sur PC uniquement)
 var bot_difficulty := 1 ## 0 facile, 1 normal, 2 difficile
@@ -37,7 +40,7 @@ var latency_flash := false
 
 const KEYS := [
 	"sens_x_deg", "sens_y_deg", "deadzone_look", "deadzone_move", "curve", "invert_y",
-	"aim_assist", "mouse_sens", "bot_difficulty", "fps_cap", "vsync", "render_scale", "shadows", "hud_scale",
+	"cam_distance", "cam_shoulder", "fov", "aim_assist", "mouse_sens", "bot_difficulty", "fps_cap", "vsync", "render_scale", "shadows", "hud_scale",
 	"show_perf", "latency_flash",
 ]
 

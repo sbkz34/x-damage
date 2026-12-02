@@ -23,6 +23,9 @@ func _ready() -> void:
 		_percent("deadzone_move", "Zone morte stick gauche", 0.02, 0.25, 0.01),
 		_choice("curve", "Courbe de visée", [0, 1, 2], ["Linéaire", "Expo douce", "Expo forte"]),
 		_choice("invert_y", "Inverser l'axe vertical", [false, true], ["Non", "Oui"]),
+		_percent("cam_distance", "Distance de la caméra", 0.5, 1.3, 0.05),
+		_choice("cam_shoulder", "Décalage d'épaule", [0.0, 0.2, 0.4, 0.6, 0.8], ["Centrée", "Léger", "Moyen", "Normal", "Fort"]),
+		_numeric("fov", "Champ de vision", 65, 100, 5, "%d°"),
 		_choice("aim_assist", "Aide à la visée", [0, 1, 2, 3], ["Désactivée", "Faible", "Moyenne", "Forte"]),
 		_choice("bot_difficulty", "Difficulté des bots (partie suivante)", [0, 1, 2], ["Facile", "Normale", "Difficile"]),
 		_choice("fps_cap", "Limite d'images", [60, 90, 120, 0], ["60 FPS", "90 FPS", "120 FPS", "Illimitée"]),
@@ -141,7 +144,7 @@ func _build_ui() -> void:
 	_panel.add_theme_stylebox_override("panel", style)
 	center.add_child(_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
+	box.add_theme_constant_override("separation", 2)
 	_panel.add_child(box)
 
 	var title := Label.new()
@@ -151,7 +154,7 @@ func _build_ui() -> void:
 	box.add_child(title)
 	for row in _rows:
 		var label := Label.new()
-		label.add_theme_font_size_override("font_size", 22)
+		label.add_theme_font_size_override("font_size", 19)
 		box.add_child(label)
 		_labels.append(label)
 	var footer := Label.new()

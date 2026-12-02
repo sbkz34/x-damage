@@ -43,6 +43,8 @@ func _ready() -> void:
 	camera.far = 300.0
 	add_child(camera)
 	camera.current = true
+	camera.fov = Settings.fov
+	Settings.changed.connect(func() -> void: camera.fov = Settings.fov)
 	if target:
 		target.died.connect(_on_player_died)
 		target.respawned.connect(func() -> void: view = View.PLAYER)
@@ -149,12 +151,12 @@ func _turn_towards(to_yaw: float, to_pitch: float, rate: float, delta: float) ->
 func _place(subject: Node3D, at_yaw: float, at_pitch: float) -> void:
 	var hd = subject.get("data")
 	var height: float = hd.camera_height if hd else PIVOT_HEIGHT
-	var distance: float = hd.camera_distance if hd else SHOULDER.z
+	var distance: float = (hd.camera_distance if hd else SHOULDER.z) * Settings.cam_distance
 	var pivot := subject.get_global_transform_interpolated().origin + Vector3.UP * height
 	var b := Basis.from_euler(Vector3(at_pitch, at_yaw, 0.0))
 	global_transform = Transform3D(b, pivot)
 	# La caméra se rapproche si un mur se trouve entre elle et le héros.
-	var desired := pivot + b * Vector3(SHOULDER.x, SHOULDER.y, distance)
+	var desired := pivot + b * Vector3(Settings.cam_shoulder, SHOULDER.y, distance)
 	var query := PhysicsRayQueryParameters3D.create(pivot, desired)
 	query.exclude = [subject.get_rid()]
 	query.collision_mask = 1 # seulement le décor : les personnages ne repoussent pas la caméra
