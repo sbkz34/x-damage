@@ -3,6 +3,23 @@
 Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette.
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 2c : carte « Fête foraine »
+
+La partie 4v4 se joue désormais sur la Fête foraine, une carte symétrique : chaque équipe a la même moitié.
+
+- **Le point** est le manège au centre : une estrade en pente douce, avec des chevaux de bois (couvert à hauteur de poitrine) et des carrosses (couvert bas). Un anneau au sol délimite la zone : gris quand il est verrouillé, blanc quand il est neutre, bleu ou rouge selon l'équipe qui le tient. Il clignote quand le point est contesté.
+- **À gauche, l'allée des stands** : un couloir abrité entre deux rangées de stands, pour contourner le point.
+- **À droite, les autos tamponneuses** : une piste surélevée de 1,6 m qui domine le point. On y monte par une rampe côté base, et Zip peut y grimper d'un double saut.
+- **Entre chaque base et le point** : le train fantôme (il coupe la vue depuis la base), la fontaine, le stand de chamboule-tout et des caisses.
+- **Bases** : une cour fermée avec trois sorties, sous une arche d'entrée.
+- **Décor de fond** : grande roue qui tourne, montagnes russes, chapiteau, tour de chute libre et arbres. Le toit du manège tourne aussi. L'ambiance est celle d'une fin d'après-midi dorée.
+
+**Performances.** La carte est construite par code à partir de formes simples (`scripts/world/map_builder.gd`). Ces formes sont fusionnées par matériau et par zone : la carte entière ajoute environ 25 appels de dessin à une partie. Les nacelles de la grande roue forment un seul MultiMesh. Les collisions sont regroupées dans un seul corps statique, et rien de ce qui tourne n'a de collision.
+
+L'entraînement reste dans l'arène grise. Les trois armes tirent en hitscan, avec une brève traînée lumineuse.
+
+Captures : `tests/shots_map.gd`.
+
 ## Phase 2b : Brikk, Doc Fizz et choix du héros
 
 On choisit son héros avant chaque partie ou entraînement. Chaque équipe compte 1 tank, 2 DPS et 1 soutien.

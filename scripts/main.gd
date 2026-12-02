@@ -5,6 +5,8 @@ extends Node3D
 
 const Palette := preload("res://scripts/core/palette.gd")
 const Arena := preload("res://scripts/world/arena.gd")
+const FeteForaine := preload("res://scripts/world/maps/fete_foraine.gd")
+const PointMarker := preload("res://scripts/world/point_marker.gd")
 const Hero := preload("res://scripts/player/hero.gd")
 const CameraRig := preload("res://scripts/player/camera_rig.gd")
 const TargetDummy := preload("res://scripts/world/target_dummy.gd")
@@ -23,6 +25,7 @@ var rig: CameraRig
 var mode: ControlPointMode ## mode « match » uniquement
 var heroes: Array[Node] = []
 var _sun: DirectionalLight3D
+var _env: Environment
 
 
 func _ready() -> void:
@@ -30,7 +33,11 @@ func _ready() -> void:
 	var arena := Node3D.new()
 	arena.name = "Arena"
 	add_child(arena)
-	Arena.build(arena)
+	if Game.mode == "match":
+		FeteForaine.build(arena)
+		FeteForaine.setup_environment(_env, _sun)
+	else:
+		Arena.build(arena)
 
 	Game.player_team = 0
 	hero = _make_hero(0, "Toi", Game.player_hero)
@@ -99,7 +106,14 @@ func _setup_match() -> void:
 		if h.model:
 			h.model.set_outline_color(Teams.SELF_OUTLINE if h == hero else Teams.color_for(h.team, hero.team))
 	mode.setup(heroes)
+	mode.spawn_z = FeteForaine.SPAWN_Z
 	add_child(mode)
+	var marker := PointMarker.new()
+	marker.mode = mode
+	marker.viewer_team = hero.team
+	marker.radius = ControlPointMode.RADIUS
+	marker.position = ControlPointMode.POINT + Vector3(0, FeteForaine.DECK_Y + 0.03, 0)
+	add_child(marker)
 	var mode_hud := ModeHud.new()
 	mode_hud.mode = mode
 	mode_hud.player = hero
@@ -152,6 +166,7 @@ func _setup_environment() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
+	_env = env
 	add_child(world_env)
 
 	_sun = DirectionalLight3D.new()

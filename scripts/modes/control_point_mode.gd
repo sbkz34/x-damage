@@ -20,8 +20,9 @@ const PERCENT_PER_SECOND := 1.25 ## 80 s de contrôle pour gagner une manche
 const RESPAWN_TIME := 8.0
 const ROUND_END_TIME := 5.0
 const ROUNDS_TO_WIN := 2
-const SPAWN_Z := 27.0
+const SPAWN_Z := 27.0 ## distance des bases au point (arène de test ; chaque carte peut la changer)
 
+var spawn_z := SPAWN_Z
 var heroes: Array[Node] = []
 var phase: Phase = Phase.LOCKED
 var phase_left := LOCK_TIME
@@ -72,7 +73,7 @@ func _physics_process(delta: float) -> void:
 
 func spawn_point(team: int, index: int) -> Vector3:
 	var side := 1.0 if team == 0 else -1.0
-	return Vector3((index - 1.5) * 2.2, 0.05, SPAWN_Z * side)
+	return Vector3((index - 1.5) * 2.2, 0.05, spawn_z * side)
 
 
 func spawn_yaw(team: int) -> float:
