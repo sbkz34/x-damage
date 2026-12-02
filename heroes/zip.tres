@@ -1,0 +1,69 @@
+[gd_resource type="Resource" script_class="HeroData" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://scripts/heroes/hero_data.gd" id="1_hero"]
+[ext_resource type="Script" path="res://scripts/heroes/weapon_data.gd" id="2_weapon"]
+[ext_resource type="Script" path="res://scripts/heroes/ability_data.gd" id="3_ability"]
+
+[sub_resource type="Resource" id="weapon_nailgun"]
+script = ExtResource("2_weapon")
+display_name = "Pistolet à clous"
+kind = 1
+damage = 18
+fire_interval = 0.085
+magazine = 32
+reload_time = 1.3
+spread_deg = 1.0
+max_range = 120.0
+projectile_speed = 110.0
+projectile_gravity = 2.0
+projectile_lifetime = 1.2
+
+[sub_resource type="Resource" id="ability_acceleration"]
+script = ExtResource("3_ability")
+display_name = "Accélération"
+kind = 0
+cooldown = 4.0
+speed = 18.0
+duration = 0.16
+
+[sub_resource type="Resource" id="ability_colis"]
+script = ExtResource("3_ability")
+display_name = "Colis piégé"
+kind = 1
+cooldown = 8.0
+damage = 90
+radius = 4.0
+min_damage_ratio = 0.35
+throw_speed = 15.0
+throw_up = 4.0
+throw_gravity = 18.0
+fuse = 1.0
+
+[sub_resource type="Resource" id="ultimate_livraison"]
+script = ExtResource("3_ability")
+display_name = "Livraison express"
+kind = 2
+cooldown = 0.0
+speed = 26.0
+duration = 0.2
+count = 3
+gap = 0.15
+damage = 70
+radius = 1.6
+
+[resource]
+script = ExtResource("1_hero")
+display_name = "Zip"
+role = 1
+color = Color(1, 0.8, 0, 1)
+max_hp = 250
+move_speed = 6.2
+jump_velocity = 7.2
+air_jumps = 1
+air_jump_velocity = 6.5
+weapon = SubResource("weapon_nailgun")
+ability_1 = SubResource("ability_acceleration")
+ability_2 = SubResource("ability_colis")
+ultimate = SubResource("ultimate_livraison")
+ult_cost = 900.0
+ult_passive_rate = 5.0

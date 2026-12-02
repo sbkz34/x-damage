@@ -3,18 +3,38 @@
 Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette.
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
-## Phase 0 : socle de réactivité
+## Phase 1 : prototype de combat (Zip)
 
-Cette phase contient une arène grise, un héros de test (capsule), cinq mannequins (dont deux mobiles), un HUD, un overlay de mesure et un menu d'options.
+Zip, DPS mobile, joue avec le kit complet défini dans `heroes/zip.tres` :
+
+| Élément | Effet |
+| --- | --- |
+| Pistolet à clous | Projectiles rapides, 18 dégâts, chargeur de 32, rechargement de 1,3 s |
+| Accélération (LB) | Dash dans la direction du stick, recharge de 4 s |
+| Colis piégé (RB) | Colis lancé qui se colle et explose après 1 s (90 dégâts au centre, rayon 4 m), recharge de 8 s |
+| Passif | Double saut |
+| Livraison express (Y) | 3 dashes qui traversent et blessent les ennemis (70 dégâts chacun). L'ultime se charge en infligeant des dégâts. |
 
 | Action | Manette | Clavier/souris (PC) |
 | --- | --- | --- |
 | Se déplacer / viser | Stick gauche / stick droit | ZQSD / souris |
-| Tirer | RT | Clic gauche |
-| Dash (aptitude 1) | LB | Maj |
-| Sauter | A | Espace |
+| Tirer / recharger | RT / X | Clic gauche / R |
+| Aptitude 1 / aptitude 2 / ultime | LB / RB / Y | Maj / E / A |
+| Sauter (double saut) | A | Espace |
 | Options (pause) | Start | Échap |
 | Afficher/masquer les mesures | Select | F3 |
+
+### Ajouter un héros
+
+Il suffit de créer une fiche `heroes/<nom>.tres` (`HeroData`) avec ses stats, son arme (`WeaponData`) et ses aptitudes (`AbilityData`). Les aptitudes sont construites à partir des briques génériques de `scripts/abilities/` : dash, lancer à retardement et multi-dash.
+
+### Tests
+
+`godot --headless --import`, puis par exemple `godot --headless -s res://tests/kit_test.gd --fixed-fps 120`.
+
+## Phase 0 : socle de réactivité
+
+Arène grise, mannequins (dont deux mobiles), overlay de mesure, menu d'options et aide à la visée.
 
 ### Réactivité : choix techniques
 

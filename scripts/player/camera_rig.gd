@@ -73,6 +73,7 @@ func _update_transform() -> void:
 	var desired := pivot + b * SHOULDER
 	var query := PhysicsRayQueryParameters3D.create(pivot, desired)
 	query.exclude = [target.get_rid()]
+	query.collision_mask = 1 # seulement le décor : les personnages ne repoussent pas la caméra
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var cam_pos := desired
 	if not hit.is_empty():

@@ -21,6 +21,7 @@ func _ready() -> void:
 
 	hero = Hero.new()
 	hero.name = "Hero"
+	hero.data = load("res://heroes/zip.tres")
 	hero.position = Vector3(0, 0, 20)
 	add_child(hero)
 	rig = CameraRig.new()

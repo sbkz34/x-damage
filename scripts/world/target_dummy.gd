@@ -4,6 +4,7 @@ extends AnimatableBody3D
 const Palette := preload("res://scripts/core/palette.gd")
 
 const MAX_HP := 200
+const LAYER_CHARACTERS := 2 ## couche 2 : personnages (couche 1 : décor)
 const FLASH_TIME := 0.08
 const RESPAWN_TIME := 1.5
 
@@ -21,7 +22,9 @@ var _hp_label: Label3D
 
 
 func _ready() -> void:
+	collision_layer = LAYER_CHARACTERS
 	add_to_group("aim_targets")
+	add_to_group("damageable")
 	_origin = position
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -70,7 +73,7 @@ func _process(delta: float) -> void:
 		if _respawn <= 0.0:
 			hp = MAX_HP
 			_mesh.visible = true
-			collision_layer = 1
+			collision_layer = LAYER_CHARACTERS
 			_update_label()
 
 
