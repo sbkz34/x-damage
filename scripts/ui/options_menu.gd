@@ -23,6 +23,7 @@ func _ready() -> void:
 		_percent("deadzone_move", "Zone morte stick gauche", 0.02, 0.25, 0.01),
 		_choice("curve", "Courbe de visée", [0, 1, 2], ["Linéaire", "Expo douce", "Expo forte"]),
 		_choice("invert_y", "Inverser l'axe vertical", [false, true], ["Non", "Oui"]),
+		_choice("aim_assist", "Aide à la visée", [0, 1, 2, 3], ["Désactivée", "Faible", "Moyenne", "Forte"]),
 		_choice("fps_cap", "Limite d'images", [60, 90, 120, 0], ["60 FPS", "90 FPS", "120 FPS", "Illimitée"]),
 		_choice("vsync", "Synchronisation verticale", [0, 1, 2], ["Désactivée", "Activée", "Mailbox"]),
 		_percent("render_scale", "Échelle de rendu", 0.7, 1.0, 0.05),

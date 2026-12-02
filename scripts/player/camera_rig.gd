@@ -11,10 +11,13 @@ const PITCH_MIN := -1.31 ## -75°
 const PITCH_MAX := 1.22 ## 70°
 const WALL_MARGIN := 0.25
 
+const AimAssist := preload("res://scripts/player/aim_assist.gd")
+
 var target: CharacterBody3D
 var yaw := 0.0
 var pitch := -0.14
 var camera: Camera3D
+var _assist := AimAssist.new()
 
 
 func _ready() -> void:
@@ -42,9 +45,13 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	var look := Controls.get_look_stick()
+	var assist := _assist.process(camera, target.get_rid() if target else RID(), look,
+		Controls.get_move(), Settings.aim_assist)
+	look = assist.look
 	var inv := -1.0 if Settings.invert_y else 1.0
-	yaw = wrapf(yaw - look.x * deg_to_rad(Settings.sens_x_deg) * delta, -PI, PI)
-	pitch = clampf(pitch - look.y * inv * deg_to_rad(Settings.sens_y_deg) * delta, PITCH_MIN, PITCH_MAX)
+	yaw = wrapf(yaw - look.x * deg_to_rad(Settings.sens_x_deg) * delta + assist.yaw, -PI, PI)
+	pitch = clampf(pitch - look.y * inv * deg_to_rad(Settings.sens_y_deg) * delta + assist.pitch,
+		PITCH_MIN, PITCH_MAX)
 	_update_transform()
 
 

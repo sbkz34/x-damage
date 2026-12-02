@@ -21,6 +21,7 @@ var _hp_label: Label3D
 
 
 func _ready() -> void:
+	add_to_group("aim_targets")
 	_origin = position
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -71,6 +72,15 @@ func _process(delta: float) -> void:
 			_mesh.visible = true
 			collision_layer = 1
 			_update_label()
+
+
+## Interface « cible » lue par l'aide à la visée.
+func is_targetable() -> bool:
+	return hp > 0
+
+
+func aim_point() -> Vector3:
+	return get_global_transform_interpolated().origin + Vector3.UP * 1.1
 
 
 ## Retourne true si ce tir élimine le mannequin.
