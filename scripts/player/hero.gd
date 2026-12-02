@@ -9,6 +9,7 @@ const Palette := preload("res://scripts/core/palette.gd")
 const CameraRig := preload("res://scripts/player/camera_rig.gd")
 const Weapon := preload("res://scripts/weapons/weapon.gd")
 const AbilityFactory := preload("res://scripts/abilities/factory.gd")
+const HeroModel := preload("res://scripts/player/hero_model.gd")
 
 signal hit_confirmed(killed: bool)
 signal ability_used(slot: StringName)
@@ -23,6 +24,7 @@ const SLOTS: Array[StringName] = [&"ability_1", &"ability_2", &"ultimate"]
 var data: HeroData
 var rig: CameraRig
 var weapon: Weapon
+var model: HeroModel ## modèle 3D animé (null = capsule de prototypage)
 var abilities := {} ## slot -> brique d'aptitude
 var hp := 0
 var ult_charge := 0.0
@@ -47,6 +49,11 @@ func _ready() -> void:
 	abilities[&"ability_1"] = AbilityFactory.create(data.ability_1, self)
 	abilities[&"ability_2"] = AbilityFactory.create(data.ability_2, self)
 	abilities[&"ultimate"] = AbilityFactory.create(data.ultimate, self)
+	if model:
+		weapon.reload_started.connect(model.play_reload)
+		ability_used.connect(func(slot: StringName) -> void:
+			if slot == &"ability_2":
+				model.play_throw())
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -148,6 +155,13 @@ func can_shoot() -> bool:
 	return not (ult and ult.is_active())
 
 
+## Bout du canon, position lissée (affichage) : point de départ des projectiles.
+func muzzle_position() -> Vector3:
+	if model and model.gun_tip:
+		return model.gun_tip.get_global_transform_interpolated().origin
+	return get_global_transform_interpolated() * Weapon.MUZZLE
+
+
 func ult_ratio() -> float:
 	return ult_charge / data.ult_cost if data.ult_cost > 0.0 else 1.0
 
@@ -171,7 +185,11 @@ func _build_body() -> void:
 	add_child(shape)
 
 	if data.model_scene:
-		add_child(data.model_scene.instantiate())
+		model = HeroModel.new()
+		model.hero = self
+		add_child(model)
+		model.setup(data.model_scene, data.outfit_script)
+		model.position.y = data.model_lift
 		return
 	# Capsule de prototypage en attendant le modèle 3D.
 	var body := MeshInstance3D.new()

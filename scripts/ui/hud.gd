@@ -1,18 +1,62 @@
 extends CanvasLayer
-## HUD de combat : réticule et indicateur de touche, points de vie, munitions, aptitudes, ultime.
-## L'échelle suit le réglage « Échelle du HUD ».
+## HUD de combat, inspiré de Marvel Rivals :
+## - barre de vie segmentée en bas au centre ;
+## - aptitudes en bas à droite, avec l'icône de la touche manette sous chaque aptitude ;
+## - ultime en cercle avec jauge, munitions au-dessus des aptitudes.
+## Tout est dessiné par code (aucune texture). L'échelle suit le réglage « Échelle du HUD ».
+
+const YELLOW := Color(1.0, 0.8, 0.0)
+const PINK := Color(1.0, 0.24, 0.43)
+const SKEW := 10.0 ## inclinaison des formes (style « parallélogramme »)
 
 var hero: Node
 
 var _root: Control
 var _crosshair: Crosshair
-var _hp_label: Label
-var _hp_bar: ProgressBar
-var _ammo_label: Label
-var _reload_label: Label
-var _slots := {} ## slot -> {panel, key, name, value, style}
+var _health: HealthBar
+var _ammo: AmmoCounter
+var _icons := {} ## slot -> AbilityIcon
 
 
+# ---------------------------------------------------------------- Formes partagées
+class HUDShapes:
+	static func parallelogram(ci: CanvasItem, r: Rect2, color: Color, skew: float) -> void:
+		if r.size.x <= 0.0 or r.size.y <= 0.0:
+			return
+		var pts := PackedVector2Array([
+			Vector2(r.position.x + skew, r.position.y), Vector2(r.end.x, r.position.y),
+			Vector2(r.end.x - skew, r.end.y), Vector2(r.position.x, r.end.y)])
+		ci.draw_colored_polygon(pts, color)
+
+	## Icône de touche manette (disposition Xbox, comme la GameSir X5 Lite) :
+	## LB/RB en pastille claire, A/B/X/Y en rond de couleur.
+	static func button_badge(ci: CanvasItem, font: Font, center: Vector2, label: String) -> void:
+		var colors := {"A": Color(0.33, 0.75, 0.3), "B": Color(0.86, 0.25, 0.25),
+			"X": Color(0.25, 0.5, 0.9), "Y": Color(0.96, 0.77, 0.1)}
+		if colors.has(label):
+			ci.draw_circle(center, 14.0, Color(0.05, 0.05, 0.08))
+			ci.draw_circle(center, 12.0, colors[label])
+			var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			ci.draw_string(font, center + Vector2(-tw * 0.5, 6), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.08, 0.08, 0.1))
+		else:
+			var sb := StyleBoxFlat.new()
+			sb.bg_color = Color(0.92, 0.92, 0.95)
+			sb.border_color = Color(0.05, 0.05, 0.08)
+			sb.set_border_width_all(2)
+			sb.set_corner_radius_all(12)
+			ci.draw_style_box(sb, Rect2(center - Vector2(22, 12), Vector2(44, 24)))
+			var tw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+			ci.draw_string(font, center + Vector2(-tw * 0.5, 5), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(0.08, 0.08, 0.1))
+
+	static func text(ci: CanvasItem, font: Font, pos: Vector2, s: String, font_size: int, color: Color) -> void:
+		ci.draw_string_outline(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, 6, Color(0, 0, 0, 0.7))
+		ci.draw_string(font, pos, s, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+
+	static func width(font: Font, s: String, font_size: int) -> float:
+		return font.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+
+
+# ---------------------------------------------------------------- Réticule
 class Crosshair extends Control:
 	var hit_t := 0.0
 	var kill := false
@@ -40,6 +84,181 @@ class Crosshair extends Control:
 				draw_line(c + d * 9.0, c + d * 18.0, col, 3.0)
 
 
+# ---------------------------------------------------------------- Barre de vie (bas, centre)
+class HealthBar extends Control:
+	const SEGMENT_HP := 25
+	var hp := -1
+	var max_hp := 0
+	var hero_name := ""
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(460, 74)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_values(value: int, maximum: int, display_name: String) -> void:
+		if value != hp or maximum != max_hp or display_name != hero_name:
+			hp = value
+			max_hp = maximum
+			hero_name = display_name
+			queue_redraw()
+
+	func _draw() -> void:
+		var font := ThemeDB.fallback_font
+		var w := size.x
+		var low := hp <= max_hp * 0.3
+		HUDShapes.text(self, font, Vector2(SKEW + 4, 28), hero_name.to_upper(), 20, Color(1, 1, 1, 0.85))
+		var max_text := " / %d" % max_hp
+		var max_w := HUDShapes.width(font, max_text, 18)
+		var hp_text := "%d" % hp
+		var hp_w := HUDShapes.width(font, hp_text, 32)
+		HUDShapes.text(self, font, Vector2(w - SKEW - max_w, 30), max_text, 18, Color(1, 1, 1, 0.6))
+		HUDShapes.text(self, font, Vector2(w - SKEW - max_w - hp_w, 30), hp_text, 32,
+			Color(1.0, 0.35, 0.35) if low else Color.WHITE)
+		var y0 := 40.0
+		var h := 22.0
+		HUDShapes.parallelogram(self, Rect2(0, y0 - 4, w, h + 8), Color(0, 0, 0, 0.55), SKEW)
+		var segments := maxi(1, ceili(float(max_hp) / SEGMENT_HP))
+		var gap := 4.0
+		var seg_w := (w - 2 * SKEW - gap * (segments - 1)) / segments
+		var fill := float(hp) / SEGMENT_HP
+		for i in segments:
+			var x := SKEW + i * (seg_w + gap)
+			HUDShapes.parallelogram(self, Rect2(x, y0, seg_w, h), Color(1, 1, 1, 0.12), SKEW * 0.5)
+			var part := clampf(fill - i, 0.0, 1.0)
+			if part > 0.0:
+				HUDShapes.parallelogram(self, Rect2(x, y0, seg_w * part, h),
+					Color(1.0, 0.35, 0.35) if low else Color(0.97, 0.97, 0.97), SKEW * 0.5)
+
+
+# ---------------------------------------------------------------- Munitions
+class AmmoCounter extends Control:
+	var ammo := 0
+	var magazine := 0
+	var reloading := 0.0
+	var reload_total := 1.0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(240, 64)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func set_values(a: int, m: int, reload_left: float, reload_time: float) -> void:
+		ammo = a
+		magazine = m
+		reloading = reload_left
+		reload_total = reload_time
+		queue_redraw()
+
+	func _draw() -> void:
+		var font := ThemeDB.fallback_font
+		var w := size.x
+		var low := ammo <= magazine / 5
+		var mag_text := "/ %d" % magazine
+		var mag_w := HUDShapes.width(font, mag_text, 20)
+		var ammo_text := "%d" % ammo
+		var ammo_w := HUDShapes.width(font, ammo_text, 44)
+		HUDShapes.text(self, font, Vector2(w - mag_w, 44), mag_text, 20, Color(1, 1, 1, 0.6))
+		HUDShapes.text(self, font, Vector2(w - mag_w - ammo_w - 8, 44), ammo_text, 44,
+			Color(1.0, 0.4, 0.4) if low else Color.WHITE)
+		var bx := w - mag_w - ammo_w - 30
+		for i in 3:
+			HUDShapes.parallelogram(self, Rect2(bx - i * 10, 20, 6, 24), Color(1, 1, 1, 0.75 - i * 0.2), 3)
+		if reloading > 0.0:
+			var ratio := 1.0 - reloading / maxf(reload_total, 0.01)
+			HUDShapes.parallelogram(self, Rect2(w - 200, 54, 200, 6), Color(0, 0, 0, 0.5), 3)
+			HUDShapes.parallelogram(self, Rect2(w - 200, 54, 200 * ratio, 6), YELLOW, 3)
+			HUDShapes.text(self, font, Vector2(w - 200, 50), "RECHARGEMENT", 14, YELLOW)
+
+
+# ---------------------------------------------------------------- Icône d'aptitude
+class AbilityIcon extends Control:
+	var glyph := "" ## "dash", "parcel", "ult"
+	var button := "" ## "LB", "RB", "Y"
+	var ability_name := ""
+	var is_ult := false
+	var cooldown_ratio := 0.0 ## part restante de la recharge (0 = prête)
+	var cooldown_text := ""
+	var ult_ratio := 0.0
+	var available := false
+	var active := false
+	var _pulse := 0.0
+
+	func _init(g: String, b: String, n: String, ult := false) -> void:
+		glyph = g
+		button = b
+		ability_name = n
+		is_ult = ult
+		custom_minimum_size = Vector2(124, 150) if ult else Vector2(96, 136)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	func _process(delta: float) -> void:
+		_pulse = fmod(_pulse + delta, 1.2)
+		queue_redraw()
+
+	func _draw() -> void:
+		var font := ThemeDB.fallback_font
+		if is_ult:
+			_draw_ult(font)
+		else:
+			_draw_tile(font)
+		var name_w := HUDShapes.width(font, ability_name, 13)
+		HUDShapes.text(self, font, Vector2(size.x * 0.5 - name_w * 0.5, 13), ability_name, 13, Color(1, 1, 1, 0.8))
+
+	func _draw_tile(font: Font) -> void:
+		var side := size.x - 16
+		var rect := Rect2(8, 24, side, side)
+		HUDShapes.parallelogram(self, rect.grow(3), YELLOW if available else Color(1, 1, 1, 0.3), SKEW)
+		HUDShapes.parallelogram(self, rect, Color(0.08, 0.07, 0.13, 0.85), SKEW)
+		var center := rect.get_center()
+		_draw_glyph(center, 22.0, Color.WHITE if available else Color(1, 1, 1, 0.35))
+		if not available:
+			var h := rect.size.y * cooldown_ratio
+			HUDShapes.parallelogram(self, Rect2(rect.position.x, rect.end.y - h, rect.size.x, h),
+				Color(0, 0, 0, 0.45), SKEW * h / rect.size.y)
+			var tw := HUDShapes.width(font, cooldown_text, 30)
+			HUDShapes.text(self, font, center + Vector2(-tw * 0.5, 11), cooldown_text, 30, Color.WHITE)
+		HUDShapes.button_badge(self, font, Vector2(center.x, rect.end.y + 16), button)
+
+	func _draw_ult(font: Font) -> void:
+		var center := Vector2(size.x * 0.5, 78)
+		var radius := 46.0
+		if available:
+			draw_circle(center, radius + 9, Color(YELLOW, 0.35 + 0.25 * sin(_pulse / 1.2 * TAU)))
+		draw_circle(center, radius, Color(0.08, 0.07, 0.13, 0.88))
+		draw_arc(center, radius - 4, 0, TAU, 48, Color(1, 1, 1, 0.15), 6, true)
+		var ratio := 1.0 if active else ult_ratio
+		if ratio > 0.0:
+			draw_arc(center, radius - 4, -PI / 2, -PI / 2 + TAU * ratio, 48,
+				YELLOW if available or active else Color(1, 0.85, 0.3, 0.85), 6, true)
+		_draw_glyph(center + Vector2(0, -8), 20.0, YELLOW if available else Color(1, 1, 1, 0.55))
+		var label := "EN COURS" if active else ("PRÊT" if available else "%d %%" % floori(ult_ratio * 100.0))
+		var fs := 16 if active or available else 20
+		var tw := HUDShapes.width(font, label, fs)
+		draw_string(font, center + Vector2(-tw * 0.5, 28), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
+			YELLOW if available or active else Color.WHITE)
+		HUDShapes.button_badge(self, font, Vector2(center.x, center.y + radius + 8), button)
+
+	func _draw_glyph(c: Vector2, s: float, col: Color) -> void:
+		match glyph:
+			"dash": # double chevron
+				for k in 2:
+					var o := Vector2(-s * 0.45 + k * s * 0.6, 0)
+					draw_polyline(PackedVector2Array([c + o + Vector2(-s * 0.3, -s * 0.6),
+						c + o + Vector2(s * 0.25, 0), c + o + Vector2(-s * 0.3, s * 0.6)]), col, 5.0, true)
+			"parcel": # colis avec ruban et mèche
+				var r := Rect2(c - Vector2(s * 0.7, s * 0.45), Vector2(s * 1.4, s * 1.1))
+				draw_rect(r, col, false, 4.0)
+				draw_line(Vector2(c.x, r.position.y), Vector2(c.x, r.end.y), col, 3.0)
+				draw_line(Vector2(r.position.x, c.y + s * 0.1), Vector2(r.end.x, c.y + s * 0.1), col, 3.0)
+				draw_line(Vector2(c.x, r.position.y), c + Vector2(s * 0.4, -s * 0.9), PINK, 3.0)
+				draw_circle(c + Vector2(s * 0.45, -s * 0.95), 3.5, PINK)
+			"ult": # triple chevron « livraison express »
+				for k in 3:
+					var o := Vector2(-s * 0.7 + k * s * 0.55, 0)
+					draw_polyline(PackedVector2Array([c + o + Vector2(-s * 0.25, -s * 0.55),
+						c + o + Vector2(s * 0.2, 0), c + o + Vector2(-s * 0.25, s * 0.55)]), col, 4.5, true)
+
+
+# ---------------------------------------------------------------- Construction
 func _ready() -> void:
 	layer = 10
 	_root = Control.new()
@@ -52,9 +271,38 @@ func _ready() -> void:
 	_crosshair.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_crosshair)
 
-	_build_health()
-	_build_ammo()
-	_build_abilities()
+	# Barre de vie : en bas, au centre
+	_health = HealthBar.new()
+	_health.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	_health.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_health.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_health.position.y -= 24.0
+	_root.add_child(_health)
+
+	# Munitions puis aptitudes : en bas à droite
+	var right := VBoxContainer.new()
+	right.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	right.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	right.position += Vector2(-28, -10)
+	right.alignment = BoxContainer.ALIGNMENT_END
+	right.add_theme_constant_override("separation", 2)
+	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(right)
+	_ammo = AmmoCounter.new()
+	_ammo.size_flags_horizontal = Control.SIZE_SHRINK_END
+	right.add_child(_ammo)
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_END
+	row.add_theme_constant_override("separation", 6)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	right.add_child(row)
+	for d in [[&"ability_1", "dash", "LB", false], [&"ability_2", "parcel", "RB", false], [&"ultimate", "ult", "Y", true]]:
+		var ability_data: AbilityData = hero.data.get(String(d[0])) if hero else null
+		var icon := AbilityIcon.new(d[1], d[2], ability_data.display_name if ability_data else "", d[3])
+		icon.size_flags_vertical = Control.SIZE_SHRINK_END
+		row.add_child(icon)
+		_icons[d[0]] = icon
 
 	if hero:
 		hero.hit_confirmed.connect(_crosshair.show_hit)
@@ -66,130 +314,26 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if hero == null:
 		return
-	_hp_label.text = "%s   %d" % [hero.data.display_name.to_upper(), hero.hp]
-	_hp_bar.value = float(hero.hp) / hero.data.max_hp * 100.0
-
+	_health.set_values(hero.hp, hero.data.max_hp, hero.data.display_name)
 	var w = hero.weapon
-	_ammo_label.text = "%d / %d" % [w.ammo, w.data.magazine]
-	_ammo_label.modulate = Color(1.0, 0.45, 0.45) if w.ammo <= w.data.magazine / 5 else Color.WHITE
-	_reload_label.visible = w.is_reloading()
-	if w.is_reloading():
-		_reload_label.text = "RECHARGEMENT  %.1f s" % w.reload_left
-
-	for slot in _slots:
-		var ui: Dictionary = _slots[slot]
+	_ammo.set_values(w.ammo, w.data.magazine, w.reload_left, w.data.reload_time)
+	for slot in _icons:
+		var icon: AbilityIcon = _icons[slot]
 		var ability = hero.abilities.get(slot)
 		if ability == null:
-			ui.panel.visible = false
+			icon.visible = false
 			continue
-		var slot_ready := false
+		icon.active = ability.is_active()
 		if slot == &"ultimate":
-			var ratio: float = hero.ult_ratio()
-			slot_ready = ratio >= 1.0
-			ui.value.text = "PRÊT" if slot_ready else "%d %%" % floori(ratio * 100.0)
-			if ability.is_active():
-				ui.value.text = "EN COURS"
+			icon.ult_ratio = hero.ult_ratio()
+			icon.available = icon.ult_ratio >= 1.0 and not icon.active
 		else:
-			slot_ready = ability.cooldown_left <= 0.0
-			ui.value.text = "PRÊT" if slot_ready else "%.1f" % ability.cooldown_left
-		var style: StyleBoxFlat = ui.style
-		style.border_color = Color(1.0, 0.8, 0.0) if slot_ready else Color(1, 1, 1, 0.25)
-		style.bg_color = Color(1.0, 0.8, 0.0, 0.22) if slot_ready else Color(0, 0, 0, 0.45)
-		ui.value.modulate = Color(1.0, 0.9, 0.4) if slot_ready else Color(1, 1, 1, 0.8)
+			icon.available = ability.cooldown_left <= 0.0
+			icon.cooldown_ratio = ability.cooldown_left / maxf(ability.data.cooldown, 0.01)
+			icon.cooldown_text = ("%d" % ceili(ability.cooldown_left)) if ability.cooldown_left >= 1.0 \
+				else ("%.1f" % ability.cooldown_left)
 
 
 func _apply_scale() -> void:
 	_root.pivot_offset = _root.size * 0.5
 	_root.scale = Vector2.ONE * Settings.hud_scale
-
-
-func _build_health() -> void:
-	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	box.position += Vector2(32, -36)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(box)
-	_hp_label = _make_label(24)
-	box.add_child(_hp_label)
-	_hp_bar = ProgressBar.new()
-	_hp_bar.custom_minimum_size = Vector2(260, 14)
-	_hp_bar.show_percentage = false
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = Color(0.95, 0.95, 0.95)
-	fill.set_corner_radius_all(4)
-	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color(0, 0, 0, 0.5)
-	bg.set_corner_radius_all(4)
-	_hp_bar.add_theme_stylebox_override("fill", fill)
-	_hp_bar.add_theme_stylebox_override("background", bg)
-	box.add_child(_hp_bar)
-
-
-func _build_ammo() -> void:
-	var box := VBoxContainer.new()
-	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	box.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	box.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	box.position += Vector2(-36, -36)
-	box.alignment = BoxContainer.ALIGNMENT_END
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(box)
-	_reload_label = _make_label(18)
-	_reload_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	box.add_child(_reload_label)
-	_ammo_label = _make_label(40)
-	_ammo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	box.add_child(_ammo_label)
-	var hint := _make_label(15)
-	hint.text = "X recharger"
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hint.modulate.a = 0.7
-	box.add_child(hint)
-
-
-func _build_abilities() -> void:
-	var row := HBoxContainer.new()
-	row.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	row.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	row.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	row.position.y -= 28.0
-	row.add_theme_constant_override("separation", 12)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_root.add_child(row)
-	var keys := {&"ability_1": "LB", &"ability_2": "RB", &"ultimate": "Y"}
-	for slot in [&"ability_1", &"ability_2", &"ultimate"]:
-		var ability_data: AbilityData = null
-		if hero:
-			ability_data = hero.data.get(String(slot))
-		var panel := PanelContainer.new()
-		panel.custom_minimum_size = Vector2(150, 0) if slot != &"ultimate" else Vector2(170, 0)
-		var style := StyleBoxFlat.new()
-		style.set_corner_radius_all(10)
-		style.set_border_width_all(2)
-		style.set_content_margin_all(8)
-		panel.add_theme_stylebox_override("panel", style)
-		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		row.add_child(panel)
-		var v := VBoxContainer.new()
-		v.add_theme_constant_override("separation", 0)
-		panel.add_child(v)
-		var key := _make_label(15)
-		key.text = keys[slot] + ("  ULTIME" if slot == &"ultimate" else "")
-		key.modulate.a = 0.75
-		v.add_child(key)
-		var name_label := _make_label(18)
-		name_label.text = ability_data.display_name if ability_data else "—"
-		v.add_child(name_label)
-		var value := _make_label(22)
-		v.add_child(value)
-		_slots[slot] = {panel = panel, key = key, name = name_label, value = value, style = style}
-
-
-func _make_label(font_size: int) -> Label:
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_constant_override("outline_size", 6)
-	label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.8))
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return label

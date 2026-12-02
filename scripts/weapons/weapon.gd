@@ -6,6 +6,7 @@ const Palette := preload("res://scripts/core/palette.gd")
 const Projectile := preload("res://scripts/weapons/projectile.gd")
 
 signal shot
+signal reload_started
 
 const MUZZLE := Vector3(0.42, 1.2, -0.7) ## position du canon par rapport au héros
 
@@ -31,7 +32,8 @@ func _ready() -> void:
 	flash.height = 0.24
 	_muzzle.mesh = flash
 	_muzzle.material_override = Palette.toon(Palette.FLASH, true)
-	_muzzle.position = MUZZLE
+	_muzzle.top_level = true
+	_muzzle.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_muzzle.visible = false
 	add_child(_muzzle)
 
@@ -65,6 +67,7 @@ func start_reload() -> void:
 	if reload_left > 0.0 or ammo >= data.magazine:
 		return
 	reload_left = data.reload_time
+	reload_started.emit()
 
 
 func show_impact(at: Vector3) -> void:
@@ -125,7 +128,7 @@ func _shoot() -> void:
 			show_impact(hit.position)
 	else:
 		# Le projectile part du canon et converge vers le point visé au centre de l'écran.
-		var muzzle_pos: Vector3 = hero.get_global_transform_interpolated() * MUZZLE
+		var muzzle_pos: Vector3 = hero.muzzle_position()
 		var dir := (aim_point - muzzle_pos).normalized()
 		if dir.dot(cam_dir) < 0.5:
 			dir = cam_dir
@@ -133,6 +136,7 @@ func _shoot() -> void:
 		hero.get_parent().add_child(Projectile.make(muzzle_pos, dir * data.projectile_speed,
 			data.damage, data.projectile_gravity, data.projectile_lifetime, hero))
 
+	_muzzle.global_position = hero.muzzle_position()
 	_muzzle.visible = true
 	_muzzle_t = 0.05
 	_sound.play()

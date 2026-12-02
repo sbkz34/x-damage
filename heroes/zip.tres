@@ -1,8 +1,10 @@
-[gd_resource type="Resource" script_class="HeroData" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="HeroData" load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/heroes/hero_data.gd" id="1_hero"]
 [ext_resource type="Script" path="res://scripts/heroes/weapon_data.gd" id="2_weapon"]
 [ext_resource type="Script" path="res://scripts/heroes/ability_data.gd" id="3_ability"]
+[ext_resource type="PackedScene" path="res://assets/characters/zip/zip_body.gltf" id="4_model"]
+[ext_resource type="Script" path="res://scripts/heroes/visuals/zip_outfit.gd" id="5_outfit"]
 
 [sub_resource type="Resource" id="weapon_nailgun"]
 script = ExtResource("2_weapon")
@@ -67,3 +69,6 @@ ability_2 = SubResource("ability_colis")
 ultimate = SubResource("ultimate_livraison")
 ult_cost = 900.0
 ult_passive_rate = 5.0
+model_scene = ExtResource("4_model")
+outfit_script = ExtResource("5_outfit")
+model_lift = 0.07

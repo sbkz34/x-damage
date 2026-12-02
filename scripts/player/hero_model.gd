@@ -1,0 +1,219 @@
+extends Node3D
+## Modèle 3D animé d'un héros (squelette Quaternius) : rendu toon + contour, animations mélangées
+## (jambes = déplacement, buste = visée selon l'angle vertical), accessoires fixés aux os.
+## Purement visuel : rien ici n'influence les contrôles ni la physique.
+
+const SpineTwist := preload("res://scripts/player/spine_twist.gd")
+const ANIMATIONS := "res://assets/animations/ual_standard.glb"
+const SKELETON_PATH := "Armature/Skeleton3D"
+const JOG_REFERENCE_SPEED := 4.5 ## vitesse (m/s) à laquelle l'animation de course est jouée à 1x
+const MAX_LEG_YAW := 1.2 ## 70°
+const OUTLINE_SIZE := 0.012
+
+var hero: Node
+var skeleton: Skeleton3D
+var gun_tip: Node3D ## bout du canon (positionné par la tenue du héros)
+
+var _instance: Node3D
+var _tree: AnimationTree
+var _twist: SkeletonModifier3D
+var _leg_yaw := 0.0
+var _air := 0.0
+var _upper_bones: Array[NodePath] = []
+
+
+func setup(scene: PackedScene, outfit: Script) -> void:
+	_instance = scene.instantiate()
+	_instance.rotation.y = PI # les modèles regardent vers +Z ; le jeu vers -Z
+	add_child(_instance)
+	skeleton = _instance.get_node(SKELETON_PATH)
+	_apply_toon_materials()
+	_collect_upper_body()
+	if outfit:
+		outfit.build(self) # accessoires, positionnés dans une pose de référence
+	_build_animation_tree()
+	_twist = SpineTwist.new()
+	skeleton.add_child(_twist)
+
+
+## Fixe un accessoire à un os. La position et l'orientation voulues sont données dans le repère du
+## héros (avant = -Z) pour une pose de référence : la pose de repos du squelette (par défaut,
+## pieds à plat et tête droite) ou une animation (ex. « Pistol_Aim_Neutral » pour l'arme).
+func attach_to_bone(bone: String, node: Node3D, model_transform: Transform3D,
+		reference_animation := "") -> void:
+	var bone_global := _reference_bone_global(bone, reference_animation)
+	var attachment := BoneAttachment3D.new()
+	attachment.bone_name = bone
+	skeleton.add_child(attachment)
+	attachment.add_child(node)
+	node.transform = bone_global.affine_inverse() * global_transform * model_transform
+
+
+## Position d'un os dans le repère du héros, pour la pose de référence (voir attach_to_bone).
+func bone_position(bone: String, reference_animation := "") -> Vector3:
+	return global_transform.affine_inverse() * _reference_bone_global(bone, reference_animation).origin
+
+
+func _reference_bone_global(bone: String, reference_animation: String) -> Transform3D:
+	var index := skeleton.find_bone(bone)
+	if reference_animation == "":
+		return skeleton.global_transform * skeleton.get_bone_global_rest(index)
+	# Pose d'une animation : on évalue l'animation sur une copie du squelette, sans toucher au vrai.
+	var anim: Animation = (load(ANIMATIONS) as AnimationLibrary).get_animation(reference_animation)
+	var local_poses := {}
+	for t in anim.get_track_count():
+		var path := anim.track_get_path(t)
+		var b := skeleton.find_bone(path.get_concatenated_subnames())
+		if b < 0:
+			continue
+		var pose: Transform3D = local_poses.get(b, skeleton.get_bone_rest(b))
+		match anim.track_get_type(t):
+			Animation.TYPE_POSITION_3D:
+				pose.origin = anim.position_track_interpolate(t, 0.0)
+			Animation.TYPE_ROTATION_3D:
+				pose.basis = Basis(anim.rotation_track_interpolate(t, 0.0)).scaled(pose.basis.get_scale())
+		local_poses[b] = pose
+	var result: Transform3D = local_poses.get(index, skeleton.get_bone_rest(index))
+	var parent := skeleton.get_bone_parent(index)
+	while parent >= 0:
+		result = local_poses.get(parent, skeleton.get_bone_rest(parent)) * result
+		parent = skeleton.get_bone_parent(parent)
+	return skeleton.global_transform * result
+
+
+func play_reload() -> void:
+	_tree.set("parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+
+func play_throw() -> void:
+	_tree.set("parameters/throw/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+
+func _process(delta: float) -> void:
+	if hero == null or _tree == null:
+		return
+	var local_v: Vector3 = hero.global_basis.inverse() * hero.velocity
+	var speed := Vector2(local_v.x, local_v.z).length()
+	var on_floor: bool = hero.is_on_floor()
+
+	# Jambes : elles s'orientent vers la direction du déplacement ; en marche arrière, l'animation
+	# de course est jouée à l'envers. Le buste compense pour rester face à la visée.
+	var target_leg_yaw := 0.0
+	var direction := 1.0
+	if speed > 0.5 and on_floor:
+		var move_angle := atan2(local_v.x, -local_v.z) # 0 = avant, positif = droite
+		if absf(move_angle) > deg_to_rad(110.0):
+			direction = -1.0
+			move_angle = wrapf(move_angle - PI, -PI, PI)
+		target_leg_yaw = clampf(move_angle, -MAX_LEG_YAW, MAX_LEG_YAW)
+	_leg_yaw = lerp_angle(_leg_yaw, target_leg_yaw, minf(1.0, 14.0 * delta))
+	_instance.rotation.y = PI - _leg_yaw
+	_twist.yaw = _leg_yaw
+
+	var move_speed: float = hero.data.move_speed
+	_tree.set("parameters/run/blend_amount", clampf(speed / move_speed, 0.0, 1.0))
+	_tree.set("parameters/sprint/blend_amount", clampf((speed - move_speed) / 8.0, 0.0, 1.0))
+	_tree.set("parameters/run_speed/scale", direction * clampf(speed / JOG_REFERENCE_SPEED, 0.7, 2.0))
+	_air = move_toward(_air, 0.0 if on_floor else 1.0, 8.0 * delta)
+	_tree.set("parameters/air/blend_amount", _air)
+	var pitch: float = hero.rig.pitch if hero.rig else 0.0
+	_tree.set("parameters/aim/blend_amount", clampf(pitch / 0.8, -1.0, 1.0))
+
+
+func _apply_toon_materials() -> void:
+	var outline := StandardMaterial3D.new()
+	outline.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	outline.albedo_color = Color(0.05, 0.04, 0.08)
+	outline.cull_mode = BaseMaterial3D.CULL_FRONT
+	outline.grow = true
+	outline.grow_amount = OUTLINE_SIZE
+	for mi in _instance.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := mi as MeshInstance3D
+		for s in mesh_instance.mesh.get_surface_count():
+			var src := mesh_instance.get_active_material(s)
+			var mat: StandardMaterial3D = src.duplicate() if src is StandardMaterial3D else StandardMaterial3D.new()
+			mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+			mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+			mat.metallic = 0.0
+			mat.roughness = 1.0
+			mat.rim_enabled = true
+			mat.rim = 0.25
+			mat.rim_tint = 0.6
+			if mesh_instance.name != "Eyes":
+				mat.next_pass = outline
+			mesh_instance.set_surface_override_material(s, mat)
+		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+
+
+func _collect_upper_body() -> void:
+	var root_bone := skeleton.find_bone("spine_01")
+	for i in skeleton.get_bone_count():
+		var b := i
+		while b >= 0 and b != root_bone:
+			b = skeleton.get_bone_parent(b)
+		if b == root_bone:
+			_upper_bones.append(NodePath(SKELETON_PATH + ":" + skeleton.get_bone_name(i)))
+
+
+func _build_animation_tree() -> void:
+	var lib: AnimationLibrary = load(ANIMATIONS)
+	var bt := AnimationNodeBlendTree.new()
+	var anim := func(node_name: String, animation: String) -> void:
+		var n := AnimationNodeAnimation.new()
+		n.animation = animation
+		bt.add_node(node_name, n)
+	anim.call("idle", "Pistol_Idle")
+	anim.call("jog", "Jog_Fwd")
+	anim.call("sprint_anim", "Sprint")
+	anim.call("jump", "Jump")
+	anim.call("aim_down", "Pistol_Aim_Down")
+	anim.call("aim_neutral", "Pistol_Aim_Neutral")
+	anim.call("aim_up", "Pistol_Aim_Up")
+	anim.call("reload_anim", "Pistol_Reload")
+	anim.call("throw_anim", "Spell_Simple_Shoot")
+
+	bt.add_node("run_speed", AnimationNodeTimeScale.new())
+	bt.add_node("run", AnimationNodeBlend2.new())
+	bt.add_node("sprint", AnimationNodeBlend2.new())
+	bt.add_node("air", AnimationNodeBlend2.new())
+	bt.add_node("aim", AnimationNodeBlend3.new())
+	var upper := AnimationNodeBlend2.new()
+	var reload := AnimationNodeOneShot.new()
+	var throw := AnimationNodeOneShot.new()
+	throw.fadein_time = 0.05
+	throw.fadeout_time = 0.15
+	reload.fadein_time = 0.1
+	reload.fadeout_time = 0.2
+	for n in [upper, reload, throw]:
+		n.filter_enabled = true
+		for path in _upper_bones:
+			n.set_filter_path(path, true)
+	bt.add_node("upper", upper)
+	bt.add_node("reload", reload)
+	bt.add_node("throw", throw)
+
+	bt.connect_node("run_speed", 0, "jog")
+	bt.connect_node("run", 0, "idle")
+	bt.connect_node("run", 1, "run_speed")
+	bt.connect_node("sprint", 0, "run")
+	bt.connect_node("sprint", 1, "sprint_anim")
+	bt.connect_node("air", 0, "sprint")
+	bt.connect_node("air", 1, "jump")
+	bt.connect_node("aim", 0, "aim_down")
+	bt.connect_node("aim", 1, "aim_neutral")
+	bt.connect_node("aim", 2, "aim_up")
+	bt.connect_node("upper", 0, "air")
+	bt.connect_node("upper", 1, "aim")
+	bt.connect_node("reload", 0, "upper")
+	bt.connect_node("reload", 1, "reload_anim")
+	bt.connect_node("throw", 0, "reload")
+	bt.connect_node("throw", 1, "throw_anim")
+	bt.connect_node("output", 0, "throw")
+
+	_tree = AnimationTree.new()
+	_tree.root_node = NodePath("..")
+	_tree.add_animation_library("", lib)
+	_tree.tree_root = bt
+	_instance.add_child(_tree)
+	_tree.set("parameters/upper/blend_amount", 1.0)
+	_tree.active = true

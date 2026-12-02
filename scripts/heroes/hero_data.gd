@@ -22,3 +22,5 @@ enum Role { TANK, DPS, SUPPORT }
 @export var ult_passive_rate := 5.0 ## points gagnés par seconde
 @export_group("Visuel")
 @export var model_scene: PackedScene ## modèle 3D (vide = capsule de prototypage)
+@export var outfit_script: Script ## accessoires du héros (fonction statique build(model))
+@export var model_lift := 0.0 ## décalage vertical du modèle (ex. rollers)

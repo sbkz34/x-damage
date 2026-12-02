@@ -24,6 +24,10 @@ Zip, DPS mobile, joue avec le kit complet défini dans `heroes/zip.tres` :
 | Options (pause) | Start | Échap |
 | Afficher/masquer les mesures | Select | F3 |
 
+### HUD
+
+Le HUD s'inspire de Marvel Rivals : barre de vie segmentée en bas au centre, aptitudes en bas à droite avec l'icône de la touche manette (LB, RB, Y), ultime en cercle avec sa jauge, munitions au-dessus.
+
 ### Ajouter un héros
 
 Il suffit de créer une fiche `heroes/<nom>.tres` (`HeroData`) avec ses stats, son arme (`WeaponData`) et ses aptitudes (`AbilityData`). Les aptitudes sont construites à partir des briques génériques de `scripts/abilities/` : dash, lancer à retardement et multi-dash.
@@ -58,6 +62,12 @@ Arène grise, mannequins (dont deux mobiles), overlay de mesure, menu d'options 
 En local : Godot 4.7.2, les modèles d'export et le SDK Android, puis
 `godot --headless --export-debug "Android" build/x-damage.apk`.
 
-## Assets prévus
+## Assets
 
-Héros : Quaternius, *Universal Base Characters* et *Universal Animation Library* (licence CC0).
+- **Personnages et animations** : Quaternius, *Universal Base Characters* et *Universal Animation Library* (licence CC0, voir `assets/LICENSE-Quaternius-CC0.txt`). Les personnages et les animations partagent le même squelette, donc pas de retargeting. Seules les 21 animations utilisées sont gardées.
+- **Tenue de Zip** : la texture est générée par `tools/bake_zip_texture.py`, qui repeint les zones du corps dans l'espace UV. `tools/prep_assets.py` prépare le modèle et la bibliothèque d'animations.
+- **Accessoires** (pistolet, casque, rollers) : formes simples fixées aux os, dans `scripts/heroes/visuals/zip_outfit.gd`.
+
+## Captures de contrôle
+
+Sous un écran virtuel : `xvfb-run godot --rendering-driver opengl3 -s res://tests/shots_back.gd`. Les images sont enregistrées dans `user://`.
