@@ -1,4 +1,6 @@
 extends "res://scripts/abilities/ability.gd"
+
+const Teams := preload("res://scripts/core/teams.gd")
 ## Série de dashes vers l'endroit visé ; chaque dash blesse une fois chaque ennemi traversé.
 ## Entre deux dashes, le héros reste suspendu un court instant et peut changer de direction en visant.
 
@@ -53,10 +55,14 @@ func _start_dash() -> void:
 	_dir = aim.normalized() if aim.length() > 0.01 else hero.forward_flat()
 
 
+func cancel() -> void:
+	_active = false
+
+
 func _damage_contacts() -> void:
 	var center: Vector3 = hero.global_position + Vector3.UP * 0.9
 	for node in hero.get_tree().get_nodes_in_group("damageable"):
-		if node in _hit or not node.is_targetable():
+		if node in _hit or not node.is_targetable() or not Teams.are_enemies(hero, node):
 			continue
 		if center.distance_to(node.aim_point()) <= data.radius:
 			_hit.append(node)

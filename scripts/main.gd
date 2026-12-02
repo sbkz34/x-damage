@@ -1,5 +1,7 @@
 extends Node3D
-## Scène de la phase 0 : arène grise, héros de test, mannequins, HUD, mesures et options.
+## Scène de jeu. Deux modes, choisis dans le menu principal :
+## - « training » : arène grise, mannequins d'entraînement ;
+## - « match » : 4v4 en Point de contrôle, le joueur et 3 bots alliés contre 4 bots.
 
 const Palette := preload("res://scripts/core/palette.gd")
 const Arena := preload("res://scripts/world/arena.gd")
@@ -9,19 +11,28 @@ const TargetDummy := preload("res://scripts/world/target_dummy.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const PerfOverlay := preload("res://scripts/ui/perf_overlay.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
+const PlayerInput := preload("res://scripts/player/player_input.gd")
+const BotBrain := preload("res://scripts/bots/bot_brain.gd")
+const ControlPointMode := preload("res://scripts/modes/control_point_mode.gd")
+const ModeHud := preload("res://scripts/ui/mode_hud.gd")
+const Teams := preload("res://scripts/core/teams.gd")
 
-var hero: Hero
+var hero: Hero ## héros du joueur
 var rig: CameraRig
+var mode: ControlPointMode ## mode « match » uniquement
+var heroes: Array[Node] = []
 var _sun: DirectionalLight3D
 
 
 func _ready() -> void:
 	_setup_environment()
-	Arena.build(self)
+	var arena := Node3D.new()
+	arena.name = "Arena"
+	add_child(arena)
+	Arena.build(arena)
 
-	hero = Hero.new()
+	hero = _make_hero(0, "Toi")
 	hero.name = "Hero"
-	hero.data = load("res://heroes/zip.tres")
 	hero.position = Vector3(0, 0, 20)
 	add_child(hero)
 	rig = CameraRig.new()
@@ -30,11 +41,15 @@ func _ready() -> void:
 	add_child(rig)
 	hero.rig = rig
 
-	_add_dummy(Vector3(-3, 0, 0), 0.0)
-	_add_dummy(Vector3(3, 0, 0), 0.0)
-	_add_dummy(Vector3(0, 0, -6), 3.5) # mannequin mobile, pour le suivi de cible
-	_add_dummy(Vector3(-18, 2.5, -15), 0.0) # sur la plateforme
-	_add_dummy(Vector3(12, 0, 16), 2.0)
+	if Game.mode == "match":
+		_bake_navigation(arena)
+		_setup_match()
+	else:
+		_add_dummy(Vector3(-3, 0, 0), 0.0)
+		_add_dummy(Vector3(3, 0, 0), 0.0)
+		_add_dummy(Vector3(0, 0, -6), 3.5) # mannequin mobile, pour le suivi de cible
+		_add_dummy(Vector3(-18, 2.5, -15), 0.0) # sur la plateforme
+		_add_dummy(Vector3(12, 0, 16), 2.0)
 
 	var hud := Hud.new()
 	hud.hero = hero
@@ -44,6 +59,56 @@ func _ready() -> void:
 
 	Settings.changed.connect(_on_settings_changed)
 	_on_settings_changed()
+
+
+func _make_hero(team: int, display_name: String) -> Hero:
+	var h := Hero.new()
+	h.data = load("res://heroes/zip.tres")
+	h.team = team
+	h.display_name = display_name
+	return h
+
+
+func _setup_match() -> void:
+	mode = ControlPointMode.new()
+	mode.name = "Mode"
+	heroes.append(hero)
+	var names := [["Bleu 1", "Bleu 2", "Bleu 3"], ["Rouge 1", "Rouge 2", "Rouge 3", "Rouge 4"]]
+	for team in 2:
+		for n in names[team]:
+			var bot := _make_hero(team, n)
+			var brain := BotBrain.new()
+			brain.setup(bot, mode, Settings.bot_difficulty)
+			add_child(bot)
+			heroes.append(bot)
+	for h in heroes:
+		if h.model:
+			h.model.set_outline_color(Teams.SELF_OUTLINE if h == hero else Teams.color_for(h.team, hero.team))
+	mode.setup(heroes)
+	add_child(mode)
+	var mode_hud := ModeHud.new()
+	mode_hud.mode = mode
+	mode_hud.player = hero
+	add_child(mode_hud)
+
+
+## Maillage de navigation des bots, calculé au lancement à partir des collisions du décor.
+func _bake_navigation(arena: Node3D) -> void:
+	var nav := NavigationMesh.new()
+	nav.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
+	nav.geometry_collision_mask = 1
+	nav.agent_radius = 0.5
+	nav.agent_height = 2.0
+	nav.agent_max_climb = 0.25
+	nav.agent_max_slope = 40.0
+	nav.cell_size = 0.25
+	nav.cell_height = 0.25
+	var source := NavigationMeshSourceGeometryData3D.new()
+	NavigationServer3D.parse_source_geometry_data(nav, source, arena)
+	NavigationServer3D.bake_from_source_geometry_data(nav, source)
+	var region := NavigationRegion3D.new()
+	region.navigation_mesh = nav
+	add_child(region)
 
 
 func _unhandled_input(event: InputEvent) -> void:

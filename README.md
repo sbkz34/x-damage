@@ -3,6 +3,18 @@
 Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette.
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 2a : 4v4 contre des bots, mode Point de contrôle
+
+Le menu principal propose une **partie 4v4** (toi et 3 bots contre 4 bots) ou l'**entraînement** avec les mannequins.
+
+- **Point de contrôle** : le point se déverrouille 6 s après le début de la manche. Il se capture en 8 s seul, et plus vite à plusieurs, à condition qu'aucun ennemi ne soit sur la zone. L'équipe qui le tient gagne 1,25 % par seconde, et la manche se gagne à 100 %. Elle ne peut pas se terminer tant que le point est contesté (prolongation). La partie se joue en 2 manches gagnantes.
+- **Combat** : pas de tir ami, et les projectiles traversent les alliés. Après une élimination, on réapparaît au bout de 8 s.
+- **Contours d'équipe** : bleu pour les alliés, rouge pour les ennemis.
+- **Bots** : ils pilotent leur héros comme une manette (`scripts/bots/bot_brain.gd`). Ils se déplacent avec le maillage de navigation calculé au lancement. Leur visée est « humaine » : temps de réaction, vitesse de rotation limitée et erreur variable. Ils utilisent aussi les aptitudes. Trois difficultés sont disponibles (menu principal ou options).
+- **HUD du mode** : état du point et pourcentages en haut, manches gagnées, consigne, fil des éliminations, barres de vie au-dessus des têtes (ennemis seulement s'ils sont visibles), indicateur de direction des dégâts, réapparition, victoire ou défaite.
+
+Test : `godot --headless -s res://tests/match_test.gd --fixed-fps 120` simule une partie entre bots.
+
 ## Phase 1 : prototype de combat (Zip)
 
 Zip, DPS mobile, joue avec le kit complet défini dans `heroes/zip.tres` :

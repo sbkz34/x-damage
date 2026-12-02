@@ -20,3 +20,7 @@ func physics_update(delta: float) -> void:
 
 func is_active() -> bool:
 	return _left > 0.0
+
+
+func cancel() -> void:
+	_left = 0.0

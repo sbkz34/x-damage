@@ -45,7 +45,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	var look := Controls.get_look_stick()
-	var assist := _assist.process(camera, target.get_rid() if target else RID(), look,
+	var assist := _assist.process(camera, target, look,
 		Controls.get_move(), Settings.aim_assist)
 	look = assist.look
 	var inv := -1.0 if Settings.invert_y else 1.0

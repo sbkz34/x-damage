@@ -83,6 +83,10 @@ func _setup_actions() -> void:
 	_action("menu_left", [_btn(JOY_BUTTON_DPAD_LEFT), _axis(JOY_AXIS_LEFT_X, -1.0), _key(KEY_LEFT)], 0.6)
 	_action("menu_right", [_btn(JOY_BUTTON_DPAD_RIGHT), _axis(JOY_AXIS_LEFT_X, 1.0), _key(KEY_RIGHT)], 0.6)
 	_action("menu_back", [_btn(JOY_BUTTON_B), _key(KEY_BACKSPACE)])
+	# Menus Godot (boutons) : croix directionnelle et A de la manette.
+	for pair in [["ui_up", JOY_BUTTON_DPAD_UP], ["ui_down", JOY_BUTTON_DPAD_DOWN],
+			["ui_left", JOY_BUTTON_DPAD_LEFT], ["ui_right", JOY_BUTTON_DPAD_RIGHT], ["ui_accept", JOY_BUTTON_A]]:
+		InputMap.action_add_event(pair[0], _btn(pair[1]))
 
 
 func _action(action: StringName, events: Array, deadzone := 0.5) -> void:

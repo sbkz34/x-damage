@@ -20,6 +20,8 @@ var _twist: SkeletonModifier3D
 var _leg_yaw := 0.0
 var _air := 0.0
 var _upper_bones: Array[NodePath] = []
+var _outline: StandardMaterial3D
+var _dead := false
 
 
 func setup(scene: PackedScene, outfit: Script) -> void:
@@ -81,6 +83,18 @@ func _reference_bone_global(bone: String, reference_animation: String) -> Transf
 	return skeleton.global_transform * result
 
 
+## Couleur du contour : noir pour le joueur, bleu pour ses alliés, rouge pour ses ennemis.
+func set_outline_color(color: Color) -> void:
+	_outline.albedo_color = color
+
+
+func set_dead(dead: bool) -> void:
+	_dead = dead
+	if dead:
+		_tree.set("parameters/death_seek/seek_request", 0.0)
+	_tree.set("parameters/dead/blend_amount", 1.0 if dead else 0.0)
+
+
 func play_reload() -> void:
 	_tree.set("parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
@@ -91,6 +105,9 @@ func play_throw() -> void:
 
 func _process(delta: float) -> void:
 	if hero == null or _tree == null:
+		return
+	if _dead:
+		_twist.yaw = 0.0
 		return
 	var local_v: Vector3 = hero.global_basis.inverse() * hero.velocity
 	var speed := Vector2(local_v.x, local_v.z).length()
@@ -122,6 +139,7 @@ func _process(delta: float) -> void:
 
 func _apply_toon_materials() -> void:
 	var outline := StandardMaterial3D.new()
+	_outline = outline
 	outline.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	outline.albedo_color = Color(0.05, 0.04, 0.08)
 	outline.cull_mode = BaseMaterial3D.CULL_FRONT
@@ -171,6 +189,9 @@ func _build_animation_tree() -> void:
 	anim.call("aim_up", "Pistol_Aim_Up")
 	anim.call("reload_anim", "Pistol_Reload")
 	anim.call("throw_anim", "Spell_Simple_Shoot")
+	anim.call("death_anim", "Death01")
+	bt.add_node("death_seek", AnimationNodeTimeSeek.new())
+	bt.add_node("dead", AnimationNodeBlend2.new())
 
 	bt.add_node("run_speed", AnimationNodeTimeScale.new())
 	bt.add_node("run", AnimationNodeBlend2.new())
@@ -208,7 +229,10 @@ func _build_animation_tree() -> void:
 	bt.connect_node("reload", 1, "reload_anim")
 	bt.connect_node("throw", 0, "reload")
 	bt.connect_node("throw", 1, "throw_anim")
-	bt.connect_node("output", 0, "throw")
+	bt.connect_node("death_seek", 0, "death_anim")
+	bt.connect_node("dead", 0, "throw")
+	bt.connect_node("dead", 1, "death_seek")
+	bt.connect_node("output", 0, "dead")
 
 	_tree = AnimationTree.new()
 	_tree.root_node = NodePath("..")

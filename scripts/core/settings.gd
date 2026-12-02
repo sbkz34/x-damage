@@ -22,6 +22,7 @@ var curve := 1
 var invert_y := false
 var aim_assist := 2 ## 0 désactivée, 1 faible, 2 moyenne, 3 forte (manette uniquement)
 var mouse_sens := 0.12 ## degrés par pixel (tests sur PC uniquement)
+var bot_difficulty := 1 ## 0 facile, 1 normal, 2 difficile
 
 # Performances (par défaut : réglages validés sur le Poco X8 Pro)
 var fps_cap := 120 ## 0 = illimité
@@ -36,7 +37,7 @@ var latency_flash := false
 
 const KEYS := [
 	"sens_x_deg", "sens_y_deg", "deadzone_look", "deadzone_move", "curve", "invert_y",
-	"aim_assist", "mouse_sens", "fps_cap", "vsync", "render_scale", "shadows", "hud_scale",
+	"aim_assist", "mouse_sens", "bot_difficulty", "fps_cap", "vsync", "render_scale", "shadows", "hud_scale",
 	"show_perf", "latency_flash",
 ]
 

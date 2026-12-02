@@ -70,6 +70,11 @@ func start_reload() -> void:
 	reload_started.emit()
 
 
+func refill() -> void:
+	ammo = data.magazine
+	reload_left = 0.0
+
+
 func show_impact(at: Vector3) -> void:
 	_impact.global_position = at
 	_impact.visible = true
@@ -85,7 +90,7 @@ func _process(delta: float) -> void:
 			ammo = data.magazine
 	# Tir maintenu : cadence exacte quel que soit le framerate (plusieurs tirs par image si besoin).
 	var guard := 0
-	while Input.is_action_pressed("fire") and _fire_cd <= 0.0 and guard < 3:
+	while hero.controller and hero.controller.is_fire_held() and _fire_cd <= 0.0 and guard < 3:
 		guard += 1
 		if not _try_fire(true):
 			break
@@ -117,7 +122,11 @@ func _shoot() -> void:
 	var cam_origin: Vector3 = rig.aim_origin()
 	var cam_dir: Vector3 = rig.aim_direction()
 	var query := PhysicsRayQueryParameters3D.create(cam_origin, cam_origin + cam_dir * data.max_range)
-	query.exclude = [hero.get_rid()]
+	var exclude: Array[RID] = [hero.get_rid()]
+	for h in get_tree().get_nodes_in_group("heroes"):
+		if h != hero and h.get("team") == hero.team:
+			exclude.append(h.get_rid())
+	query.exclude = exclude
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var aim_point: Vector3 = hit.position if not hit.is_empty() else cam_origin + cam_dir * data.max_range
 

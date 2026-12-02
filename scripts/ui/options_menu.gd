@@ -24,6 +24,7 @@ func _ready() -> void:
 		_choice("curve", "Courbe de visée", [0, 1, 2], ["Linéaire", "Expo douce", "Expo forte"]),
 		_choice("invert_y", "Inverser l'axe vertical", [false, true], ["Non", "Oui"]),
 		_choice("aim_assist", "Aide à la visée", [0, 1, 2, 3], ["Désactivée", "Faible", "Moyenne", "Forte"]),
+		_choice("bot_difficulty", "Difficulté des bots (partie suivante)", [0, 1, 2], ["Facile", "Normale", "Difficile"]),
 		_choice("fps_cap", "Limite d'images", [60, 90, 120, 0], ["60 FPS", "90 FPS", "120 FPS", "Illimitée"]),
 		_choice("vsync", "Synchronisation verticale", [0, 1, 2], ["Désactivée", "Activée", "Mailbox"]),
 		_percent("render_scale", "Échelle de rendu", 0.7, 1.0, 0.05),
@@ -31,6 +32,7 @@ func _ready() -> void:
 		_percent("hud_scale", "Échelle du HUD", 0.8, 1.3, 0.05),
 		_choice("show_perf", "Overlay de mesure", [false, true], ["Masqué", "Affiché"]),
 		_choice("latency_flash", "Flash test de latence", [false, true], ["Non", "Oui"]),
+		{key = "", label = "Quitter vers le menu principal  (A)", action = Game.back_to_menu},
 	]
 	_build_ui()
 	visible = false
@@ -41,6 +43,9 @@ func _process(delta: float) -> void:
 		_toggle()
 		return
 	if not visible:
+		return
+	if Input.is_action_just_pressed("jump") and _rows[_selected].has("action"):
+		_rows[_selected].action.call()
 		return
 	for action in ["menu_up", "menu_down", "menu_left", "menu_right"]:
 		if Input.is_action_just_pressed(action):
@@ -79,6 +84,8 @@ func _navigate(action: String) -> void:
 
 func _change(step: int) -> void:
 	var row := _rows[_selected]
+	if row.has("action"):
+		return
 	var values: Array = row.values
 	var i := clampi(_current_index(row) + step, 0, values.size() - 1)
 	Settings.set(row.key, values[i])
@@ -111,9 +118,12 @@ static func _is_number(v: Variant) -> bool:
 func _refresh() -> void:
 	for i in _rows.size():
 		var row := _rows[i]
-		var value_text: String = row.labels[_current_index(row)]
 		var selected := i == _selected
-		_labels[i].text = ("▶  " if selected else "    ") + "%s   ‹ %s ›" % [row.label, value_text]
+		if row.has("action"):
+			_labels[i].text = ("▶  " if selected else "    ") + row.label
+		else:
+			var value_text: String = row.labels[_current_index(row)]
+			_labels[i].text = ("▶  " if selected else "    ") + "%s   ‹ %s ›" % [row.label, value_text]
 		_labels[i].modulate = Color(1.0, 0.85, 0.2) if selected else Color(1, 1, 1, 0.85)
 
 

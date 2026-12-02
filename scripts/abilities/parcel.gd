@@ -3,6 +3,7 @@ extends Node3D
 ## puis explose (dégâts de zone dégressifs, bloqués par les murs).
 
 const Palette := preload("res://scripts/core/palette.gd")
+const Teams := preload("res://scripts/core/teams.gd")
 
 var data: AbilityData
 var thrower: Node
@@ -59,15 +60,16 @@ func _explode() -> void:
 	var center := global_position
 	var space := get_world_3d().direct_space_state
 	for node in get_tree().get_nodes_in_group("damageable"):
-		if not node.is_targetable():
+		if not node.is_targetable() or not Teams.are_enemies(thrower, node):
 			continue
 		var point: Vector3 = node.aim_point()
 		var dist := center.distance_to(point)
 		if dist > data.radius:
 			continue
 		var query := PhysicsRayQueryParameters3D.create(center, point)
+		query.collision_mask = 1 # seuls les murs protègent de l'explosion
 		var hit := space.intersect_ray(query)
-		if not hit.is_empty() and hit.collider != node:
+		if not hit.is_empty():
 			continue # protégé par un mur
 		var ratio := lerpf(1.0, data.min_damage_ratio, dist / data.radius)
 		if is_instance_valid(thrower):

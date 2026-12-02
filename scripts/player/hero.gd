@@ -10,9 +10,14 @@ const CameraRig := preload("res://scripts/player/camera_rig.gd")
 const Weapon := preload("res://scripts/weapons/weapon.gd")
 const AbilityFactory := preload("res://scripts/abilities/factory.gd")
 const HeroModel := preload("res://scripts/player/hero_model.gd")
+const PlayerInput := preload("res://scripts/player/player_input.gd")
+const Teams := preload("res://scripts/core/teams.gd")
 
 signal hit_confirmed(killed: bool)
 signal ability_used(slot: StringName)
+signal damaged(amount: int, attacker: Node)
+signal died(victim: Node, killer: Node)
+signal respawned
 
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 22.0
@@ -22,7 +27,13 @@ const BUFFER_MS := 100
 const SLOTS: Array[StringName] = [&"ability_1", &"ability_2", &"ultimate"]
 
 var data: HeroData
-var rig: CameraRig
+var team := 0
+var display_name := "" ## nom affiché (fil des éliminations, au-dessus de la tête)
+## Visée : caméra du joueur ou visée du bot. Expose yaw, pitch, aim_origin(), aim_direction().
+var rig
+## Entrées : PlayerInput ou cerveau de bot. Expose get_move() et is_fire_held().
+var controller: Node
+var alive := true
 var weapon: Weapon
 var model: HeroModel ## modèle 3D animé (null = capsule de prototypage)
 var abilities := {} ## slot -> brique d'aptitude
@@ -38,6 +49,15 @@ var _air_jumps_left := 0
 func _ready() -> void:
 	if data == null:
 		data = load("res://heroes/zip.tres")
+	if display_name == "":
+		display_name = data.display_name
+	if controller == null:
+		controller = PlayerInput.new()
+		controller.hero = self
+		add_child(controller)
+	add_to_group("heroes")
+	add_to_group("damageable")
+	add_to_group("aim_targets")
 	hp = data.max_hp
 	collision_layer = 2 # personnages
 	collision_mask = 1 | 2 # décor + personnages
@@ -56,20 +76,30 @@ func _ready() -> void:
 				model.play_throw())
 
 
-func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("jump"):
-		_jump_pressed_ms = Time.get_ticks_msec()
-	elif event.is_action_pressed("fire"):
-		weapon.trigger()
-	elif event.is_action_pressed("reload"):
-		weapon.start_reload()
-	else:
-		for slot in SLOTS:
-			if event.is_action_pressed(slot):
-				_pending[slot] = Time.get_ticks_msec()
+## Appui sur une action (joueur ou bot). Mémorisé 100 ms s'il ne peut pas partir tout de suite.
+func press(action: StringName) -> void:
+	if not alive:
+		return
+	match action:
+		&"jump":
+			_jump_pressed_ms = Time.get_ticks_msec()
+		&"fire":
+			weapon.trigger()
+		&"reload":
+			weapon.start_reload()
+		_:
+			if action in SLOTS:
+				_pending[action] = Time.get_ticks_msec()
 
 
 func _physics_process(delta: float) -> void:
+	if not alive:
+		# Corps au sol : seule la gravité agit.
+		velocity.x = 0.0
+		velocity.z = 0.0
+		velocity.y -= GRAVITY * delta
+		move_and_slide()
+		return
 	rotation.y = rig.yaw if rig else rotation.y # le héros regarde là où l'on vise
 	var now := Time.get_ticks_msec()
 	ult_charge = minf(data.ult_cost, ult_charge + data.ult_passive_rate * delta)
@@ -140,17 +170,19 @@ func _can_activate(slot: StringName, ability) -> bool:
 
 ## Direction voulue au stick gauche, dans le repère de la caméra (horizontale, longueur ≤ 1).
 func wish_direction() -> Vector3:
-	var input := Controls.get_move()
-	var yaw := rig.yaw if rig else rotation.y
+	var input: Vector2 = controller.get_move() if controller else Vector2.ZERO
+	var yaw: float = rig.yaw if rig else rotation.y
 	return Basis(Vector3.UP, yaw) * Vector3(input.x, 0.0, input.y)
 
 
 func forward_flat() -> Vector3:
-	var yaw := rig.yaw if rig else rotation.y
+	var yaw: float = rig.yaw if rig else rotation.y
 	return Vector3(-sin(yaw), 0.0, -cos(yaw))
 
 
 func can_shoot() -> bool:
+	if not alive:
+		return false
 	var ult = abilities.get(&"ultimate")
 	return not (ult and ult.is_active())
 
@@ -166,13 +198,69 @@ func ult_ratio() -> float:
 	return ult_charge / data.ult_cost if data.ult_cost > 0.0 else 1.0
 
 
-## Point d'entrée unique des dégâts infligés par ce héros : charge l'ultime et confirme la touche.
+## Point d'entrée unique des dégâts infligés par ce héros : pas de tir ami, charge l'ultime,
+## confirme la touche.
 func deal_damage(target: Object, amount: int, at: Vector3) -> void:
-	var killed: bool = target.take_hit(amount, at)
+	if not Teams.are_enemies(self, target):
+		return
+	var killed: bool = target.take_hit(amount, at, self)
 	var ult = abilities.get(&"ultimate")
 	if not (ult and ult.is_active()):
 		ult_charge = minf(data.ult_cost, ult_charge + amount)
 	hit_confirmed.emit(killed)
+
+
+# ---------------------------------------------------------------- Cible (dégâts reçus)
+func is_targetable() -> bool:
+	return alive
+
+
+func aim_point() -> Vector3:
+	return get_global_transform_interpolated().origin + Vector3.UP * 1.1
+
+
+## Retourne true si ce coup élimine le héros.
+func take_hit(amount: int, _at: Vector3, attacker: Node = null) -> bool:
+	if not alive:
+		return false
+	hp = maxi(0, hp - amount)
+	damaged.emit(amount, attacker)
+	if hp == 0:
+		_die(attacker)
+		return true
+	return false
+
+
+func _die(killer: Node) -> void:
+	alive = false
+	_pending.clear()
+	collision_layer = 0
+	collision_mask = 1
+	for ability in abilities.values():
+		if ability and ability.has_method("cancel"):
+			ability.cancel()
+	if model:
+		model.set_dead(true)
+	died.emit(self, killer)
+
+
+## Réapparition : PV pleins, munitions pleines, l'ultime est conservé.
+func respawn(at: Vector3, facing_yaw: float) -> void:
+	alive = true
+	hp = data.max_hp
+	collision_layer = 2
+	collision_mask = 1 | 2
+	velocity = Vector3.ZERO
+	global_position = at
+	rotation.y = facing_yaw
+	if rig:
+		rig.yaw = facing_yaw
+		rig.pitch = 0.0
+	weapon.refill()
+	reset_physics_interpolation()
+	if model:
+		model.set_dead(false)
+	respawned.emit()
 
 
 func _build_body() -> void:

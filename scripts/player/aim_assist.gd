@@ -6,6 +6,8 @@ extends RefCounted
 ## Tout est calculé dans la même image que la lecture du stick : aucun retard ajouté.
 ## Les cibles sont les nœuds du groupe « aim_targets » qui exposent is_targetable() et aim_point().
 
+const Teams := preload("res://scripts/core/teams.gd")
+
 const RANGE := 40.0
 const ASSIST_RADIUS := 1.1 ## rayon (m) autour du centre de la cible dans lequel l'aide agit
 const MAX_CONE := 0.21 ## 12° au maximum, même de très près
@@ -21,14 +23,14 @@ var _prev_pitch := 0.0
 
 ## Modifie l'entrée du stick de visée (ralentissement) et renvoie la correction rotationnelle
 ## (Vector2(yaw, pitch) en radians) à ajouter à la caméra pour cette image.
-func process(cam: Camera3D, exclude: RID, look: Vector2, move: Vector2, level: int) -> Dictionary:
+func process(cam: Camera3D, owner_hero: Node, look: Vector2, move: Vector2, level: int) -> Dictionary:
 	var result := {look = look, yaw = 0.0, pitch = 0.0}
 	level = clampi(level, 0, SLOWDOWN.size() - 1)
 	if level == 0:
 		target = null
 		return result
 
-	var best := _find_target(cam, exclude)
+	var best := _find_target(cam, owner_hero)
 	if best.is_empty():
 		target = null
 		return result
@@ -54,14 +56,14 @@ func process(cam: Camera3D, exclude: RID, look: Vector2, move: Vector2, level: i
 	return result
 
 
-func _find_target(cam: Camera3D, exclude: RID) -> Dictionary:
+func _find_target(cam: Camera3D, owner_hero: Node) -> Dictionary:
 	var origin := cam.global_position
 	var forward := -cam.global_basis.z
 	var space := cam.get_world_3d().direct_space_state
 	var best := {}
 	var best_score := INF
 	for node in cam.get_tree().get_nodes_in_group("aim_targets"):
-		if not node.is_targetable():
+		if not node.is_targetable() or not Teams.are_enemies(owner_hero, node):
 			continue
 		var point: Vector3 = node.aim_point()
 		var to_target := point - origin
@@ -78,7 +80,8 @@ func _find_target(cam: Camera3D, exclude: RID) -> Dictionary:
 			continue
 		# Pas d'aide à travers les murs.
 		var query := PhysicsRayQueryParameters3D.create(origin, point)
-		query.exclude = [exclude]
+		if owner_hero:
+			query.exclude = [owner_hero.get_rid()]
 		var hit := space.intersect_ray(query)
 		if not hit.is_empty() and hit.collider != node:
 			continue

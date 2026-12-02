@@ -3,6 +3,7 @@ extends Node3D
 ## Affichage lissé par l'interpolation physique.
 
 const Palette := preload("res://scripts/core/palette.gd")
+const Teams := preload("res://scripts/core/teams.gd")
 
 static var _mesh: Mesh
 static var _material: Material
@@ -12,6 +13,7 @@ var gravity := 0.0
 var damage := 0
 var lifetime := 1.5
 var shooter: Node ## héros qui a tiré : crédité des dégâts
+var _exclude: Array[RID] = [] ## le tireur et ses alliés : les projectiles les traversent
 
 
 static func make(from: Vector3, vel: Vector3, dmg: int, grav: float, life: float, owner_hero: Node) -> Node3D:
@@ -37,6 +39,10 @@ func _ready() -> void:
 	mi.material_override = _material
 	add_child(mi)
 	global_position = get_meta("spawn_position")
+	if is_instance_valid(shooter):
+		for h in get_tree().get_nodes_in_group("heroes"):
+			if h == shooter or not Teams.are_enemies(shooter, h):
+				_exclude.append(h.get_rid())
 	_orient()
 	reset_physics_interpolation()
 
@@ -49,8 +55,7 @@ func _physics_process(delta: float) -> void:
 	var from := global_position
 	var to := from + velocity * delta
 	var query := PhysicsRayQueryParameters3D.create(from, to)
-	if is_instance_valid(shooter):
-		query.exclude = [shooter.get_rid()]
+	query.exclude = _exclude
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		var collider: Object = hit.collider

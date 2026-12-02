@@ -87,7 +87,7 @@ func aim_point() -> Vector3:
 
 
 ## Retourne true si ce tir élimine le mannequin.
-func take_hit(damage: int, at: Vector3) -> bool:
+func take_hit(damage: int, at: Vector3, _attacker: Node = null) -> bool:
 	if hp <= 0:
 		return false
 	hp -= damage

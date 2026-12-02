@@ -33,5 +33,10 @@ func overrides_movement() -> bool:
 	return is_active()
 
 
+## Interrompt l'aptitude (mort du héros).
+func cancel() -> void:
+	pass
+
+
 func _on_activate() -> void:
 	pass

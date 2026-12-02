@@ -1,0 +1,266 @@
+extends CanvasLayer
+## HUD du mode Point de contrôle :
+## - en haut au centre : état du point, pourcentages des deux équipes, manches gagnées, consigne ;
+## - fil des éliminations en haut à gauche ;
+## - barres de vie au-dessus des têtes (ennemis visibles en rouge, alliés en bleu) ;
+## - indicateur de direction des dégâts reçus ;
+## - messages au centre : élimination et réapparition, fin de manche, victoire ou défaite.
+
+const Teams := preload("res://scripts/core/teams.gd")
+const ControlPointMode := preload("res://scripts/modes/control_point_mode.gd")
+
+const FEED_TIME := 6.0
+const DAMAGE_TIME := 0.9
+
+var mode: ControlPointMode
+var player: Node
+
+var _overlay: Overlay
+var _feed: Array[Dictionary] = []
+var _damage: Array[Dictionary] = []
+var _visible_enemies := {}
+var _los_t := 0.0
+var _round_banner := ""
+var _round_banner_t := 0.0
+
+
+class Overlay extends Control:
+	var hud: Node
+
+	func _draw() -> void:
+		hud.draw_overlay(self)
+
+
+func _ready() -> void:
+	layer = 9
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_overlay = Overlay.new()
+	_overlay.hud = self
+	_overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_overlay)
+	mode.kill_feed.connect(_on_kill)
+	mode.round_over.connect(_on_round_over)
+	player.damaged.connect(_on_player_damaged)
+
+
+func _process(delta: float) -> void:
+	for e in _feed:
+		e.t -= delta
+	_feed = _feed.filter(func(e: Dictionary) -> bool: return e.t > 0.0)
+	for e in _damage:
+		e.t -= delta
+	_damage = _damage.filter(func(e: Dictionary) -> bool: return e.t > 0.0)
+	_round_banner_t = maxf(0.0, _round_banner_t - delta)
+	_los_t -= delta
+	if _los_t <= 0.0:
+		_los_t = 0.1
+		_refresh_visibility()
+	if mode.phase == ControlPointMode.Phase.MATCH_END and mode.phase_left <= 0.0:
+		Game.back_to_menu()
+	_overlay.queue_redraw()
+
+
+func _on_kill(killer: Node, victim: Node) -> void:
+	_feed.push_front({killer = killer, victim = victim, t = FEED_TIME})
+	if _feed.size() > 5:
+		_feed.resize(5)
+
+
+func _on_round_over(winner: int) -> void:
+	if mode.phase == ControlPointMode.Phase.MATCH_END:
+		return
+	_round_banner = "MANCHE GAGNÉE" if winner == player.team else "MANCHE PERDUE"
+	_round_banner_t = ControlPointMode.ROUND_END_TIME
+
+
+func _on_player_damaged(_amount: int, attacker: Node) -> void:
+	if attacker is Node3D:
+		_damage.append({pos = attacker.global_position, t = DAMAGE_TIME})
+
+
+func _refresh_visibility() -> void:
+	_visible_enemies.clear()
+	var cam := player.get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var space: PhysicsDirectSpaceState3D = player.get_world_3d().direct_space_state
+	for h in mode.heroes:
+		if h == player or not h.alive or not Teams.are_enemies(player, h):
+			continue
+		var query := PhysicsRayQueryParameters3D.create(cam.global_position, h.aim_point())
+		query.collision_mask = 1
+		if space.intersect_ray(query).is_empty():
+			_visible_enemies[h] = true
+
+
+# ---------------------------------------------------------------- Dessin
+func draw_overlay(c: Control) -> void:
+	var font := ThemeDB.fallback_font
+	var cam := player.get_viewport().get_camera_3d()
+	if cam:
+		_draw_overheads(c, font, cam)
+	_draw_damage(c)
+	_draw_top(c, font)
+	_draw_feed(c, font)
+	_draw_center(c, font)
+
+
+func _team_color(team: int) -> Color:
+	return Teams.color_for(team, player.team)
+
+
+func _draw_top(c: Control, font: Font) -> void:
+	var cx := c.size.x * 0.5
+	var mine: int = player.team
+	var theirs := 1 - mine
+	var y := 22.0
+	_bar(c, font, Rect2(cx - 230, y, 180, 34), mode.percent[mine], _team_color(mine), true)
+	_bar(c, font, Rect2(cx + 50, y, 180, 34), mode.percent[theirs], _team_color(theirs), false)
+	# Manches gagnées
+	for i in ControlPointMode.ROUNDS_TO_WIN:
+		_diamond(c, Vector2(cx - 220 + i * 18, y + 48), mode.rounds[mine] > i, _team_color(mine))
+		_diamond(c, Vector2(cx + 220 - i * 18, y + 48), mode.rounds[theirs] > i, _team_color(theirs))
+	# Point central
+	var center := Vector2(cx, y + 17)
+	var fill := Color(0.35, 0.35, 0.4, 0.85) if mode.owner_team < 0 else _team_color(mode.owner_team).darkened(0.25)
+	c.draw_circle(center, 30, Color(0, 0, 0, 0.55))
+	c.draw_circle(center, 26, fill)
+	for t in 2:
+		if mode.capture[t] > 0.0:
+			c.draw_arc(center, 29, -PI / 2, -PI / 2 + TAU * mode.capture[t], 40, _team_color(t), 5, true)
+	if mode.contested:
+		var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 120.0)
+		c.draw_arc(center, 33, 0, TAU, 40, Color(1, 1, 1, pulse), 3, true)
+	_text_centered(c, font, center + Vector2(0, 9), "A", 26, Color.WHITE)
+	# Consigne
+	_text_centered(c, font, Vector2(cx, y + 86), _instruction(), 18, Color(1, 1, 1, 0.92))
+
+
+func _instruction() -> String:
+	var mine: int = player.team
+	match mode.phase:
+		ControlPointMode.Phase.LOCKED:
+			return "Le point s'ouvre dans %d" % ceili(mode.phase_left)
+		ControlPointMode.Phase.ROUND_END, ControlPointMode.Phase.MATCH_END:
+			return ""
+	if mode.contested:
+		return "PROLONGATION" if mode.owner_team >= 0 and mode.percent[mode.owner_team] >= 99.0 else "POINT CONTESTÉ"
+	if mode.capture[mine] > 0.0:
+		return "CAPTURE EN COURS"
+	if mode.capture[1 - mine] > 0.0:
+		return "L'ENNEMI PREND LE POINT"
+	if mode.owner_team == mine:
+		return "DÉFENDEZ LE POINT"
+	if mode.owner_team == 1 - mine:
+		return "REPRENEZ LE POINT"
+	return "PRENEZ LE POINT"
+
+
+func _bar(c: Control, font: Font, r: Rect2, pct: float, color: Color, left: bool) -> void:
+	_parallelogram(c, r, Color(0, 0, 0, 0.55), 10)
+	var w := r.size.x * pct / 100.0
+	var fill_rect := Rect2(r.position.x if left else r.end.x - w, r.position.y, w, r.size.y)
+	_parallelogram(c, fill_rect, Color(color, 0.85), 10)
+	_text_centered(c, font, r.get_center() + Vector2(0, 8), "%d %%" % floori(pct), 22, Color.WHITE)
+
+
+func _diamond(c: Control, p: Vector2, filled: bool, color: Color) -> void:
+	var pts := PackedVector2Array([p + Vector2(0, -6), p + Vector2(6, 0), p + Vector2(0, 6), p + Vector2(-6, 0)])
+	if filled:
+		c.draw_colored_polygon(pts, color)
+	pts.append(pts[0])
+	c.draw_polyline(pts, Color(1, 1, 1, 0.8), 1.5, true)
+
+
+func _draw_feed(c: Control, font: Font) -> void:
+	var y := 34.0
+	for e in _feed:
+		var a: float = clampf(e.t, 0.0, 1.0)
+		var killer: Node = e.killer
+		var victim: Node = e.victim
+		var x := 24.0
+		var k_name: String = killer.display_name if killer and killer.get("display_name") else "?"
+		var k_col := _team_color(killer.team) if killer and killer.get("team") != null else Color.WHITE
+		c.draw_rect(Rect2(16, y - 20, 330, 28), Color(0, 0, 0, 0.45 * a))
+		c.draw_string(font, Vector2(x, y), k_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(k_col.lightened(0.2), a))
+		x += font.get_string_size(k_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 10
+		c.draw_string(font, Vector2(x, y), "›››", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1, 0.8 * a))
+		x += 36
+		c.draw_string(font, Vector2(x, y), victim.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17,
+			Color(_team_color(victim.team).lightened(0.2), a))
+		y += 32
+
+
+func _draw_overheads(c: Control, font: Font, cam: Camera3D) -> void:
+	for h in mode.heroes:
+		if h == player or not h.alive:
+			continue
+		var ally: bool = not Teams.are_enemies(player, h)
+		if not ally and not _visible_enemies.has(h):
+			continue
+		var world: Vector3 = h.aim_point() + Vector3.UP * 1.0
+		if cam.is_position_behind(world):
+			continue
+		var dist := cam.global_position.distance_to(world)
+		if dist > 45.0:
+			continue
+		var p := cam.unproject_position(world)
+		var color := _team_color(h.team)
+		var w := 64.0
+		var ratio: float = float(h.hp) / h.data.max_hp
+		_parallelogram(c, Rect2(p.x - w * 0.5, p.y, w, 7), Color(0, 0, 0, 0.6), 3)
+		_parallelogram(c, Rect2(p.x - w * 0.5, p.y, w * ratio, 7), color, 3)
+		_text_centered(c, font, p + Vector2(0, -5), h.display_name, 14, color.lightened(0.35))
+
+
+func _draw_damage(c: Control) -> void:
+	if _damage.is_empty() or player.rig == null:
+		return
+	var center := c.size * 0.5
+	for e in _damage:
+		var to: Vector3 = e.pos - player.global_position
+		var local := Basis(Vector3.UP, player.rig.yaw).inverse() * to
+		var angle := atan2(local.x, -local.z) # 0 = devant, positif = à droite
+		var a: float = e.t / DAMAGE_TIME
+		var screen_angle := -PI / 2 + angle
+		c.draw_arc(center, 130, screen_angle - 0.35, screen_angle + 0.35, 16, Color(1, 0.15, 0.15, 0.85 * a), 10, true)
+
+
+func _draw_center(c: Control, font: Font) -> void:
+	var center := c.size * 0.5
+	if mode.phase == ControlPointMode.Phase.MATCH_END:
+		var win: bool = mode.winner == player.team
+		_panel_text(c, font, center + Vector2(0, -60), "VICTOIRE" if win else "DÉFAITE", 64,
+			Color(1.0, 0.8, 0.0) if win else Teams.RED)
+		_text_centered(c, font, center + Vector2(0, -10), "%d - %d" % [mode.rounds[player.team], mode.rounds[1 - player.team]], 26, Color.WHITE)
+		_text_centered(c, font, center + Vector2(0, 24), "Retour au menu dans %d" % ceili(maxf(mode.phase_left, 0.0)), 18, Color(1, 1, 1, 0.8))
+		return
+	if _round_banner_t > 0.0:
+		_panel_text(c, font, center + Vector2(0, -70), _round_banner, 48, Color(1.0, 0.8, 0.0))
+		_text_centered(c, font, center + Vector2(0, -28), "Manche %d dans %d" % [mode.round_number + 1, ceili(mode.phase_left)], 18, Color.WHITE)
+	if not player.alive:
+		var killer: Node = mode.killer_of(player)
+		var by: String = (" PAR " + killer.display_name.to_upper()) if killer and killer != player else ""
+		_panel_text(c, font, center + Vector2(0, 70), "ÉLIMINÉ" + by, 30, Teams.RED.lightened(0.2))
+		_text_centered(c, font, center + Vector2(0, 104), "Réapparition dans %d" % ceili(mode.respawn_left(player)), 20, Color.WHITE)
+
+
+func _panel_text(c: Control, font: Font, p: Vector2, text: String, size: int, color: Color) -> void:
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	_parallelogram(c, Rect2(p.x - w * 0.5 - 30, p.y - size * 0.95, w + 60, size * 1.25), Color(0, 0, 0, 0.55), 14)
+	_text_centered(c, font, p, text, size, color)
+
+
+func _text_centered(c: Control, font: Font, p: Vector2, text: String, size: int, color: Color) -> void:
+	var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+	c.draw_string_outline(font, Vector2(p.x - w * 0.5, p.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 6, Color(0, 0, 0, 0.75))
+	c.draw_string(font, Vector2(p.x - w * 0.5, p.y), text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)
+
+
+func _parallelogram(c: Control, r: Rect2, color: Color, skew: float) -> void:
+	if r.size.x <= 0.0 or r.size.y <= 0.0:
+		return
+	c.draw_colored_polygon(PackedVector2Array([
+		Vector2(r.position.x + skew, r.position.y), Vector2(r.end.x, r.position.y),
+		Vector2(r.end.x - skew, r.end.y), Vector2(r.position.x, r.end.y)]), color)
