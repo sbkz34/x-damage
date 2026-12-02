@@ -70,7 +70,7 @@ func _cycle_difficulty() -> void:
 
 
 func _refresh_difficulty() -> void:
-	_difficulty_button.text = "DIFFICULTÉ DES BOTS  ‹ %s ›" % DIFFICULTIES[clampi(Settings.bot_difficulty, 0, 2)].to_upper()
+	_difficulty_button.text = "DIFFICULTÉ DES BOTS  < %s >" % DIFFICULTIES[clampi(Settings.bot_difficulty, 0, 2)].to_upper()
 
 
 func _button(text: String, action: Callable) -> Button:

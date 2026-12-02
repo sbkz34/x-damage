@@ -4,6 +4,11 @@ extends Node
 const MENU_SCENE := "res://scenes/menu.tscn"
 const GAME_SCENE := "res://scenes/main.tscn"
 
+## Dernier événement de jeu marquant, affiché par l'overlay de mesure quand une image est trop
+## longue : sert à identifier ce qui provoque une saccade sur le téléphone.
+var last_event := ""
+var last_event_ms := 0
+
 var mode := "training" ## "match" (4v4 contre des bots) ou "training" (mannequins)
 
 
@@ -17,3 +22,8 @@ func back_to_menu() -> void:
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	get_tree().change_scene_to_file(MENU_SCENE)
+
+
+func mark(event: String) -> void:
+	last_event = event
+	last_event_ms = Time.get_ticks_msec()

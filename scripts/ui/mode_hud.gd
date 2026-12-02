@@ -8,6 +8,7 @@ extends CanvasLayer
 
 const Teams := preload("res://scripts/core/teams.gd")
 const ControlPointMode := preload("res://scripts/modes/control_point_mode.gd")
+const CameraRig := preload("res://scripts/player/camera_rig.gd")
 
 const FEED_TIME := 6.0
 const DAMAGE_TIME := 0.9
@@ -185,8 +186,8 @@ func _draw_feed(c: Control, font: Font) -> void:
 		c.draw_rect(Rect2(16, y - 20, 330, 28), Color(0, 0, 0, 0.45 * a))
 		c.draw_string(font, Vector2(x, y), k_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(k_col.lightened(0.2), a))
 		x += font.get_string_size(k_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 10
-		c.draw_string(font, Vector2(x, y), "›››", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1, 0.8 * a))
-		x += 36
+		c.draw_string(font, Vector2(x, y), ">", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1, 0.8 * a))
+		x += 22
 		c.draw_string(font, Vector2(x, y), victim.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 17,
 			Color(_team_color(victim.team).lightened(0.2), a))
 		y += 32
@@ -197,7 +198,8 @@ func _draw_overheads(c: Control, font: Font, cam: Camera3D) -> void:
 		if h == player or not h.alive:
 			continue
 		var ally: bool = not Teams.are_enemies(player, h)
-		if not ally and not _visible_enemies.has(h):
+		var is_killer: bool = player.rig.view == CameraRig.View.KILLCAM and h == player.rig.killer
+		if not ally and not _visible_enemies.has(h) and not is_killer:
 			continue
 		var world: Vector3 = h.aim_point() + Vector3.UP * 1.0
 		if cam.is_position_behind(world):
@@ -211,7 +213,11 @@ func _draw_overheads(c: Control, font: Font, cam: Camera3D) -> void:
 		var ratio: float = float(h.hp) / h.data.max_hp
 		_parallelogram(c, Rect2(p.x - w * 0.5, p.y, w, 7), Color(0, 0, 0, 0.6), 3)
 		_parallelogram(c, Rect2(p.x - w * 0.5, p.y, w * ratio, 7), color, 3)
-		_text_centered(c, font, p + Vector2(0, -5), h.display_name, 14, color.lightened(0.35))
+		_text_centered(c, font, p + Vector2(0, -5), h.display_name, 18 if is_killer else 14, color.lightened(0.35))
+		if is_killer:
+			# Repère du tueur pendant la kill cam, visible à travers les murs
+			var tip := p + Vector2(0, -30)
+			c.draw_colored_polygon(PackedVector2Array([tip, tip + Vector2(-10, -16), tip + Vector2(10, -16)]), Teams.RED)
 
 
 func _draw_damage(c: Control) -> void:
@@ -240,10 +246,20 @@ func _draw_center(c: Control, font: Font) -> void:
 		_panel_text(c, font, center + Vector2(0, -70), _round_banner, 48, Color(1.0, 0.8, 0.0))
 		_text_centered(c, font, center + Vector2(0, -28), "Manche %d dans %d" % [mode.round_number + 1, ceili(mode.phase_left)], 18, Color.WHITE)
 	if not player.alive:
-		var killer: Node = mode.killer_of(player)
-		var by: String = (" PAR " + killer.display_name.to_upper()) if killer and killer != player else ""
-		_panel_text(c, font, center + Vector2(0, 70), "ÉLIMINÉ" + by, 30, Teams.RED.lightened(0.2))
-		_text_centered(c, font, center + Vector2(0, 104), "Réapparition dans %d" % ceili(mode.respawn_left(player)), 20, Color.WHITE)
+		var respawn_text := "Réapparition dans %d" % ceili(mode.respawn_left(player))
+		var rig = player.rig
+		if rig.view == CameraRig.View.KILLCAM:
+			var killer: Node = mode.killer_of(player)
+			var by: String = (" PAR " + killer.display_name.to_upper()) if killer and killer != player else ""
+			_panel_text(c, font, Vector2(center.x, c.size.y - 190), "ÉLIMINÉ" + by, 30, Teams.RED.lightened(0.2))
+			if killer and killer.get("hp") != null and killer.alive:
+				_text_centered(c, font, Vector2(center.x, c.size.y - 152), "%s  ·  %d PV restants" % [killer.data.display_name, killer.hp], 18, Color(1, 1, 1, 0.85))
+			_text_centered(c, font, Vector2(center.x, c.size.y - 124), respawn_text, 18, Color.WHITE)
+		else:
+			var who: String = rig.spectated.display_name if rig.spectated else "aucun allié en vie"
+			_panel_text(c, font, Vector2(center.x, c.size.y - 190), "SPECTATEUR  ·  " + who.to_upper(), 24, Teams.BLUE.lightened(0.3))
+			_text_centered(c, font, Vector2(center.x, c.size.y - 152), "LB / RB : changer d'allié", 16, Color(1, 1, 1, 0.75))
+			_text_centered(c, font, Vector2(center.x, c.size.y - 124), respawn_text, 20, Color.WHITE)
 
 
 func _panel_text(c: Control, font: Font, p: Vector2, text: String, size: int, color: Color) -> void:

@@ -57,6 +57,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _explode() -> void:
+	Game.mark("explosion du colis")
 	var center := global_position
 	var space := get_world_3d().direct_space_state
 	for node in get_tree().get_nodes_in_group("damageable"):

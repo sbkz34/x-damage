@@ -16,6 +16,7 @@ const BotBrain := preload("res://scripts/bots/bot_brain.gd")
 const ControlPointMode := preload("res://scripts/modes/control_point_mode.gd")
 const ModeHud := preload("res://scripts/ui/mode_hud.gd")
 const Teams := preload("res://scripts/core/teams.gd")
+const Warmup := preload("res://scripts/core/warmup.gd")
 
 var hero: Hero ## héros du joueur
 var rig: CameraRig
@@ -59,6 +60,10 @@ func _ready() -> void:
 
 	Settings.changed.connect(_on_settings_changed)
 	_on_settings_changed()
+
+	var warmup := Warmup.new()
+	warmup.camera = rig.camera
+	add_child(warmup)
 
 
 func _make_hero(team: int, display_name: String) -> Hero:

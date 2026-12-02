@@ -6,6 +6,7 @@ extends CanvasLayer
 const SAMPLES := 240
 const REFRESH := 0.25
 const FLASH_FRAMES := 3
+const HITCH_MS := 40.0 ## au-delà, l'image compte comme une saccade
 
 var _times := PackedFloat32Array()
 var _index := 0
@@ -16,6 +17,8 @@ var _flash_frames := 0
 var _panel: PanelContainer
 var _label: Label
 var _flash: ColorRect
+var _hitches := 0
+var _last_hitch := ""
 
 
 func _ready() -> void:
@@ -64,6 +67,11 @@ func _process(delta: float) -> void:
 	_times[_index] = ms
 	_index = (_index + 1) % SAMPLES
 	_count = mini(_count + 1, SAMPLES)
+	if ms > HITCH_MS and _count > 30:
+		_hitches += 1
+		var age := Time.get_ticks_msec() - Game.last_event_ms
+		var cause := Game.last_event if Game.last_event != "" and age < 500 else "cause inconnue"
+		_last_hitch = "%d ms (%s)" % [roundi(ms), cause]
 
 	if _flash_frames > 0:
 		_flash_frames -= 1
@@ -106,6 +114,8 @@ func _refresh_text() -> void:
 			Engine.physics_ticks_per_second, roundi(Settings.render_scale * 100.0),
 			vsync_names[clampi(Settings.vsync, 0, 2)]],
 	]
+	if _hitches > 0:
+		lines.append("Saccades > %d ms : %d · dernière : %s" % [roundi(HITCH_MS), _hitches, _last_hitch])
 	_label.text = "\n".join(lines)
 	var goal := float(target if target > 0 else 120)
 	if fps >= goal * 0.95:

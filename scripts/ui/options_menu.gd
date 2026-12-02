@@ -120,10 +120,10 @@ func _refresh() -> void:
 		var row := _rows[i]
 		var selected := i == _selected
 		if row.has("action"):
-			_labels[i].text = ("▶  " if selected else "    ") + row.label
+			_labels[i].text = (">  " if selected else "    ") + row.label
 		else:
 			var value_text: String = row.labels[_current_index(row)]
-			_labels[i].text = ("▶  " if selected else "    ") + "%s   ‹ %s ›" % [row.label, value_text]
+			_labels[i].text = (">  " if selected else "    ") + "%s   < %s >" % [row.label, value_text]
 		_labels[i].modulate = Color(1.0, 0.85, 0.2) if selected else Color(1, 1, 1, 0.85)
 
 

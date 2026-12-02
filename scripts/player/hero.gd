@@ -117,6 +117,7 @@ func _physics_process(delta: float) -> void:
 				if slot == &"ultimate":
 					ult_charge = 0.0
 				ability.activate()
+				Game.mark(String(slot))
 				ability_used.emit(slot)
 
 	var overridden := false
@@ -204,6 +205,8 @@ func deal_damage(target: Object, amount: int, at: Vector3) -> void:
 	if not Teams.are_enemies(self, target):
 		return
 	var killed: bool = target.take_hit(amount, at, self)
+	if killed:
+		Game.mark("élimination")
 	var ult = abilities.get(&"ultimate")
 	if not (ult and ult.is_active()):
 		ult_charge = minf(data.ult_cost, ult_charge + amount)
@@ -232,6 +235,7 @@ func take_hit(amount: int, _at: Vector3, attacker: Node = null) -> bool:
 
 
 func _die(killer: Node) -> void:
+	Game.mark("mort de " + display_name)
 	alive = false
 	_pending.clear()
 	collision_layer = 0
@@ -260,6 +264,7 @@ func respawn(at: Vector3, facing_yaw: float) -> void:
 	reset_physics_interpolation()
 	if model:
 		model.set_dead(false)
+	Game.mark("réapparition")
 	respawned.emit()
 
 
