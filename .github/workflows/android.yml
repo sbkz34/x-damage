@@ -8,6 +8,9 @@ on:
 env:
   GODOT_VERSION: 4.7.2
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -64,3 +67,14 @@ jobs:
         with:
           name: x-damage-apk
           path: build/x-damage.apk
+
+      # Release « derniere-version » : APK téléchargeable directement depuis le téléphone.
+      - name: Publier la dernière version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="Build automatique du commit ${GITHUB_SHA::7} : $(git log -1 --format=%s)"
+          gh release delete derniere-version --yes --cleanup-tag || true
+          gh release create derniere-version build/x-damage.apk \
+            --title "X Damage — dernière version (${GITHUB_SHA::7})" \
+            --notes "$notes" --prerelease --target "$GITHUB_SHA"

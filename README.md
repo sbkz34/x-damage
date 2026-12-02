@@ -33,7 +33,8 @@ Cette phase contient une arène grise, un héros de test (capsule), cinq mannequ
 
 ## Build de l'APK
 
-À chaque push sur `main`, GitHub Actions produit un APK (artefact `x-damage-apk`, onglet Actions).
+À chaque push sur `main`, GitHub Actions produit un APK et le publie dans la release
+[derniere-version](https://github.com/sbkz34/x-damage/releases/tag/derniere-version), à télécharger directement depuis le téléphone.
 En local : Godot 4.7.2, les modèles d'export et le SDK Android, puis
 `godot --headless --export-debug "Android" build/x-damage.apk`.
 
