@@ -1,0 +1,72 @@
+extends Node
+## Réglages joueur (visée, performances, affichage), sauvegardés dans user://settings.cfg.
+
+signal changed
+
+const PATH := "user://settings.cfg"
+const SECTION := "settings"
+## Exposants de la courbe de réponse du stick de visée : linéaire, expo douce, expo forte.
+const CURVE_EXPONENTS := [1.0, 1.6, 2.2]
+const VSYNC_MODES := [
+	DisplayServer.VSYNC_DISABLED,
+	DisplayServer.VSYNC_ENABLED,
+	DisplayServer.VSYNC_MAILBOX,
+]
+
+# Visée manette
+var sens_x_deg := 240.0 ## vitesse de rotation horizontale à fond de stick (°/s)
+var sens_y_deg := 160.0 ## vitesse de rotation verticale à fond de stick (°/s)
+var deadzone_look := 0.08
+var deadzone_move := 0.12
+var curve := 1
+var invert_y := false
+var mouse_sens := 0.12 ## degrés par pixel (tests sur PC uniquement)
+
+# Performances
+var fps_cap := 120 ## 0 = illimité
+var vsync := 1
+var render_scale := 1.0
+var shadows := true
+
+# Affichage
+var hud_scale := 1.0
+var show_perf := true
+var latency_flash := false
+
+const KEYS := [
+	"sens_x_deg", "sens_y_deg", "deadzone_look", "deadzone_move", "curve", "invert_y",
+	"mouse_sens", "fps_cap", "vsync", "render_scale", "shadows", "hud_scale",
+	"show_perf", "latency_flash",
+]
+
+
+func _ready() -> void:
+	load_settings()
+	apply()
+
+
+func curve_exponent() -> float:
+	return CURVE_EXPONENTS[clampi(curve, 0, CURVE_EXPONENTS.size() - 1)]
+
+
+func apply() -> void:
+	Engine.max_fps = fps_cap
+	DisplayServer.window_set_vsync_mode(VSYNC_MODES[clampi(vsync, 0, VSYNC_MODES.size() - 1)])
+	get_tree().root.scaling_3d_scale = render_scale
+	changed.emit()
+
+
+func load_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(PATH) != OK:
+		return
+	for key in KEYS:
+		if cfg.has_section_key(SECTION, key):
+			set(key, cfg.get_value(SECTION, key))
+
+
+func save_settings() -> void:
+	var cfg := ConfigFile.new()
+	for key in KEYS:
+		cfg.set_value(SECTION, key, get(key))
+	cfg.save(PATH)
