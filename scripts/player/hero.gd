@@ -21,6 +21,8 @@ signal died(victim: Node, killer: Node)
 signal respawned
 signal heal_confirmed(target: Node, amount: int) ## émis par le soigneur
 signal healed(amount: int) ## émis par le héros soigné (y compris par lui-même)
+signal damage_dealt(target: Node, amount: int) ## émis par l'attaquant
+signal eliminated(target: Node) ## émis par l'auteur de l'élimination
 
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 22.0
@@ -54,6 +56,8 @@ var _slow := 0.0
 var _slow_t := 0.0
 var _stun_t := 0.0
 var _knock_t := 0.0
+var _recent_attackers := {} ## attaquant -> instant (ms) du dernier dégât reçu de lui
+var _recent_healers := {} ## soigneur -> instant (ms) du dernier soin reçu de lui
 
 
 func _ready() -> void:
@@ -231,7 +235,9 @@ func deal_damage(target: Object, amount: int, at: Vector3) -> void:
 	if not Teams.are_enemies(self, target):
 		return
 	var killed: bool = target.take_hit(amount, at, self)
+	damage_dealt.emit(target, amount)
 	if killed:
+		eliminated.emit(target)
 		Game.mark("élimination")
 	var ult = abilities.get(&"ultimate")
 	if not (ult and ult.is_active()):
@@ -257,6 +263,8 @@ func take_hit(amount: int, _at: Vector3, attacker: Node = null) -> bool:
 		to.y = 0.0
 		if to.length() > 0.01 and forward_flat().angle_to(to.normalized()) < deg_to_rad(60.0):
 			amount = roundi(amount * (1.0 - data.frontal_armor))
+	if attacker:
+		_recent_attackers[attacker] = Time.get_ticks_msec()
 	var absorbed := mini(amount, floori(shield))
 	shield -= absorbed
 	amount -= absorbed
@@ -305,6 +313,8 @@ func heal(amount: float, healer: Node = null) -> void:
 		healer.ult_charge = minf(healer.data.ult_cost, healer.ult_charge + applied)
 	if applied + shielded > 0:
 		healed.emit(applied + shielded)
+		if healer and healer != self:
+			_recent_healers[healer] = Time.get_ticks_msec()
 	if healer and healer != self and applied + shielded > 0:
 		healer.heal_confirmed.emit(self, applied + shielded)
 
@@ -324,6 +334,17 @@ func knockback(impulse: Vector3) -> void:
 	_knock_t = 0.35
 
 
+## Vrai si `who` a blessé ce héros, ou soigné `killer`, dans les `window_ms` dernières millisecondes
+## (règle de l'assistance d'élimination).
+func assisted_by(who: Node, killer: Node, window_ms := 6000) -> bool:
+	var now := Time.get_ticks_msec()
+	if now - _recent_attackers.get(who, -100000) <= window_ms:
+		return true
+	if killer and killer.get("_recent_healers") != null:
+		return now - killer._recent_healers.get(who, -100000) <= window_ms
+	return false
+
+
 func is_stunned() -> bool:
 	return _stun_t > 0.0
 
@@ -332,6 +353,7 @@ func is_stunned() -> bool:
 func respawn(at: Vector3, facing_yaw: float) -> void:
 	alive = true
 	hp = data.max_hp
+	_recent_attackers.clear()
 	shield = 0.0
 	_slow_t = 0.0
 	_stun_t = 0.0

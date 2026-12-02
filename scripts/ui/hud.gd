@@ -8,6 +8,8 @@ extends CanvasLayer
 const YELLOW := Color(1.0, 0.8, 0.0)
 const PINK := Color(1.0, 0.24, 0.43)
 const FloatText := preload("res://scripts/world/float_text.gd")
+const Sfx := preload("res://scripts/core/sfx.gd")
+const Teams := preload("res://scripts/core/teams.gd")
 const SKEW := 10.0 ## inclinaison des formes (style « parallélogramme »)
 
 var hero: Node
@@ -18,7 +20,11 @@ var _health: HealthBar
 var _ammo: AmmoCounter
 var _icons := {} ## slot -> AbilityIcon
 var _heal_numbers := {} ## allié -> soin cumulé à afficher (regroupé pour ne pas créer un texte par tir)
+var _damage_numbers := {} ## cible -> dégâts cumulés à afficher
 var _heal_t := 0.0
+var _badges: Badges
+var _sounds := {} ## nom -> AudioStreamPlayer
+var _sound_last := {} ## nom -> instant (ms) du dernier déclenchement, pour ne pas saturer
 
 
 # ---------------------------------------------------------------- Formes partagées
@@ -332,6 +338,64 @@ class AbilityIcon extends Control:
 						c + o + Vector2(s * 0.2, 0), c + o + Vector2(-s * 0.25, s * 0.55)]), col, 4.5, true)
 
 
+# ---------------------------------------------------------------- Icônes d'élimination / d'assistance
+class Badges extends Control:
+	const LIFE := 2.2
+	var entries: Array[Dictionary] = [] ## {kind: "kill"|"assist", name, t}
+
+	func add(kind: String, victim_name: String) -> void:
+		entries.push_front({kind = kind, name = victim_name, t = LIFE})
+		if entries.size() > 3:
+			entries.resize(3)
+
+	func _process(delta: float) -> void:
+		for e in entries:
+			e.t -= delta
+		entries = entries.filter(func(e: Dictionary) -> bool: return e.t > 0.0)
+		queue_redraw()
+
+	func _draw() -> void:
+		if entries.is_empty():
+			return
+		var font := ThemeDB.fallback_font
+		var spacing := 150.0
+		var x0 := size.x * 0.5 - (entries.size() - 1) * spacing * 0.5
+		var y := size.y * 0.5 + 112.0
+		for i in entries.size():
+			var e: Dictionary = entries[i]
+			var age: float = LIFE - e.t
+			var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - age / 0.15) # apparition qui « claque »
+			var alpha := clampf(e.t / 0.4, 0.0, 1.0)
+			var c := Vector2(x0 + i * spacing, y)
+			var kill: bool = e.kind == "kill"
+			var r := (30.0 if kill else 24.0) * pop
+			var col := Color(0.95, 0.2, 0.25, alpha) if kill else Color(1.0, 0.8, 0.0, alpha)
+			# Losange
+			var pts := PackedVector2Array([c + Vector2(0, -r), c + Vector2(r, 0), c + Vector2(0, r), c + Vector2(-r, 0)])
+			draw_colored_polygon(pts, Color(0, 0, 0, 0.6 * alpha))
+			var inner := PackedVector2Array()
+			for p in pts:
+				inner.append(c + (p - c) * 0.84)
+			draw_colored_polygon(inner, col)
+			var white := Color(1, 1, 1, alpha)
+			if kill:
+				# Tête de mort stylisée
+				var s := r * 0.42
+				draw_circle(c + Vector2(0, -s * 0.25), s * 0.8, white)
+				draw_rect(Rect2(c + Vector2(-s * 0.45, s * 0.3), Vector2(s * 0.9, s * 0.5)), white)
+				draw_circle(c + Vector2(-s * 0.32, -s * 0.25), s * 0.24, col)
+				draw_circle(c + Vector2(s * 0.32, -s * 0.25), s * 0.24, col)
+			else:
+				# Main tendue : un « + »
+				draw_line(c + Vector2(-r * 0.4, 0), c + Vector2(r * 0.4, 0), white, 5.0)
+				draw_line(c + Vector2(0, -r * 0.4), c + Vector2(0, r * 0.4), white, 5.0)
+			var label := "ÉLIMINATION" if kill else "ASSISTANCE"
+			var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
+			HUDShapes.text(self, font, c + Vector2(-lw * 0.5, r + 22), label, 16, Color(col, alpha))
+			var nw := font.get_string_size(e.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			HUDShapes.text(self, font, c + Vector2(-nw * 0.5, r + 40), e.name, 14, Color(1, 1, 1, 0.85 * alpha))
+
+
 # ---------------------------------------------------------------- Construction
 func _ready() -> void:
 	layer = 10
@@ -379,11 +443,37 @@ func _ready() -> void:
 		row.add_child(icon)
 		_icons[d[0]] = icon
 
+	_badges = Badges.new()
+	_badges.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_badges)
+	for sound in [["hit", Sfx.hit(), -9.0], ["heal", Sfx.heal(), -7.0], ["kill", Sfx.kill(), -3.0], ["assist", Sfx.assist(), -5.0]]:
+		var p := AudioStreamPlayer.new()
+		p.stream = sound[1]
+		p.volume_db = sound[2]
+		p.max_polyphony = 3
+		add_child(p)
+		_sounds[sound[0]] = p
+
 	if hero:
 		hero.hit_confirmed.connect(_crosshair.show_hit)
+		hero.damage_dealt.connect(func(target: Node, amount: int) -> void:
+			_play("hit", 45)
+			_damage_numbers[target] = _damage_numbers.get(target, 0) + amount)
+		hero.eliminated.connect(func(target: Node) -> void:
+			_play("kill", 0)
+			_badges.add("kill", _name_of(target)))
+		# Assistances : un ennemi éliminé par un autre, qu'on a blessé (ou dont on a soigné le tueur)
+		for h in get_tree().get_nodes_in_group("heroes"):
+			if h != hero and Teams.are_enemies(hero, h):
+				h.died.connect(func(victim: Node, killer: Node) -> void:
+					if killer != hero and victim.assisted_by(hero, killer):
+						_play("assist", 0)
+						_badges.add("assist", _name_of(victim)))
 		hero.healed.connect(_health.show_healed)
 		hero.heal_confirmed.connect(func(target: Node, amount: int) -> void:
 			_crosshair.show_heal()
+			_play("heal", 60)
 			_heal_numbers[target] = _heal_numbers.get(target, 0) + amount)
 	Settings.changed.connect(_apply_scale)
 	get_viewport().size_changed.connect(_apply_scale)
@@ -393,14 +483,20 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if hero == null:
 		return
+	# Chiffres de soins et de dégâts, regroupés par cible toutes les 0,2 s
 	_heal_t -= delta
-	if _heal_t <= 0.0 and not _heal_numbers.is_empty():
-		_heal_t = 0.25
+	if _heal_t <= 0.0:
+		_heal_t = 0.2
 		for target in _heal_numbers:
 			if is_instance_valid(target):
 				FloatText.spawn(target, target.aim_point() + Vector3.UP * 0.9, "+%d" % _heal_numbers[target],
 					Color(0.45, 1.0, 0.6), 96)
 		_heal_numbers.clear()
+		for target in _damage_numbers:
+			if is_instance_valid(target):
+				FloatText.spawn(target, target.aim_point() + Vector3.UP * 0.7, "%d" % _damage_numbers[target],
+					Color(1.0, 0.92, 0.55), 80)
+		_damage_numbers.clear()
 	_health.set_values(hero.hp, hero.data.max_hp, hero.data.display_name, floori(hero.shield))
 	var w = hero.weapon
 	_ammo.set_values(w.ammo, w.data.magazine, w.reload_left, w.data.reload_time)
@@ -419,6 +515,20 @@ func _process(delta: float) -> void:
 			icon.cooldown_ratio = ability.cooldown_left / maxf(ability.data.cooldown, 0.01)
 			icon.cooldown_text = ("%d" % ceili(ability.cooldown_left)) if ability.cooldown_left >= 1.0 \
 				else ("%.1f" % ability.cooldown_left)
+
+
+func _play(sound: String, min_interval_ms: int) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _sound_last.get(sound, -100000) < min_interval_ms:
+		return
+	_sound_last[sound] = now
+	_sounds[sound].play()
+
+
+func _name_of(target: Node) -> String:
+	if target.get("display_name") != null:
+		return target.display_name
+	return "Mannequin"
 
 
 func _apply_scale() -> void:

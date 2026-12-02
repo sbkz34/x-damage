@@ -92,7 +92,6 @@ func take_hit(damage: int, at: Vector3, _attacker: Node = null) -> bool:
 		return false
 	hp -= damage
 	_flash = FLASH_TIME
-	_spawn_damage_number(damage, at)
 	if hp <= 0:
 		hp = 0
 		_mesh.visible = false
@@ -102,6 +101,10 @@ func take_hit(damage: int, at: Vector3, _attacker: Node = null) -> bool:
 		return true
 	_update_label()
 	return false
+
+
+func aim_label_name() -> String:
+	return "Mannequin"
 
 
 func _update_label() -> void:
