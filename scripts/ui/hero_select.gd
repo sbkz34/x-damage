@@ -5,6 +5,7 @@ extends Control
 signal chosen(hero_id: String)
 signal cancelled
 
+const Sfx := preload("res://scripts/core/sfx.gd")
 const HEROES := ["brikk", "zip", "doc_fizz"]
 const ROLE_NAMES := ["TANK", "DPS", "SOUTIEN"]
 const ROLE_COLORS := [Color(0.95, 0.55, 0.15), Color(1.0, 0.3, 0.4), Color(0.35, 0.95, 0.55)]
@@ -56,13 +57,17 @@ func _input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_left") or event.is_action_pressed("menu_left"):
 		_selected = wrapi(_selected - 1, 0, HEROES.size())
+		Sfx.play_2d(self, "ui_move", -10.0)
 		_refresh()
 	elif event.is_action_pressed("ui_right") or event.is_action_pressed("menu_right"):
 		_selected = wrapi(_selected + 1, 0, HEROES.size())
+		Sfx.play_2d(self, "ui_move", -10.0)
 		_refresh()
 	elif event.is_action_pressed("ui_accept") or event.is_action_pressed("jump"):
+		Sfx.play_2d(self, "ui_ok", -4.0)
 		chosen.emit(HEROES[_selected])
 	elif event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu_back"):
+		Sfx.play_2d(self, "ui_back", -6.0)
 		cancelled.emit()
 	else:
 		return

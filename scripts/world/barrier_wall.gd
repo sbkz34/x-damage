@@ -4,6 +4,7 @@ extends StaticBody3D
 
 const Palette := preload("res://scripts/core/palette.gd")
 const Teams := preload("res://scripts/core/teams.gd")
+const Sfx := preload("res://scripts/core/sfx.gd")
 const LAYER_BARRIER := 4
 
 var team := 0
@@ -69,6 +70,7 @@ func take_hit(amount: int, _at: Vector3, _attacker: Node = null) -> bool:
 	_flash = 0.08
 	if hp <= 0:
 		Game.mark("mur détruit")
+		Sfx.play_3d(get_parent(), "barrier_break", global_position + Vector3.UP, 0.0, 60.0)
 		queue_free()
 		return true
 	return false

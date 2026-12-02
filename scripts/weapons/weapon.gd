@@ -4,6 +4,7 @@ extends Node3D
 
 const Palette := preload("res://scripts/core/palette.gd")
 const Projectile := preload("res://scripts/weapons/projectile.gd")
+const Sfx := preload("res://scripts/core/sfx.gd")
 
 signal shot
 signal reload_started
@@ -20,7 +21,7 @@ var _muzzle: MeshInstance3D
 var _muzzle_t := 0.0
 var _impact: MeshInstance3D
 var _impact_t := 0.0
-var _sound: AudioStreamPlayer
+var _sound: Node ## AudioStreamPlayer (joueur) ou AudioStreamPlayer3D (autres héros), créé au premier tir
 var _rng := RandomNumberGenerator.new()
 
 
@@ -48,11 +49,6 @@ func _ready() -> void:
 	_impact.visible = false
 	add_child(_impact)
 
-	_sound = AudioStreamPlayer.new()
-	_sound.stream = _make_shot_sound()
-	_sound.max_polyphony = 4
-	_sound.volume_db = -6.0
-	add_child(_sound)
 
 
 func is_reloading() -> bool:
@@ -67,6 +63,7 @@ func start_reload() -> void:
 	if reload_left > 0.0 or ammo >= data.magazine:
 		return
 	reload_left = data.reload_time
+	Sfx.play_hero(hero, "reload", -6.0)
 	reload_started.emit()
 
 
@@ -152,8 +149,26 @@ func _shoot() -> void:
 	_muzzle.global_position = hero.muzzle_position()
 	_muzzle.visible = true
 	_muzzle_t = 0.05
-	_sound.play()
+	_play_shot()
 	shot.emit()
+
+
+func _play_shot() -> void:
+	if _sound == null:
+		if Sfx.is_local(hero):
+			var p := AudioStreamPlayer.new()
+			p.volume_db = data.shot_volume_db
+			_sound = p
+		else:
+			var p3 := AudioStreamPlayer3D.new()
+			p3.volume_db = data.shot_volume_db
+			p3.unit_size = 10.0
+			p3.max_distance = 60.0
+			_sound = p3
+		_sound.stream = Sfx.stream(data.shot_sound)
+		_sound.max_polyphony = 4
+		add_child(_sound)
+	_sound.play()
 
 
 func _apply_spread(dir: Vector3) -> Vector3:
@@ -165,22 +180,3 @@ func _apply_spread(dir: Vector3) -> Vector3:
 	var a := _rng.randf() * TAU
 	return (dir + side * tan(r) * cos(a) + up * tan(r) * sin(a)).normalized()
 
-
-## Petit « clac » généré par code (aucun fichier audio pour l'instant).
-static func _make_shot_sound() -> AudioStreamWAV:
-	var rate := 22050
-	var count := int(rate * 0.05)
-	var data_bytes := PackedByteArray()
-	data_bytes.resize(count * 2)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	for i in count:
-		var envelope := pow(1.0 - float(i) / count, 4.0)
-		var sample := (rng.randf_range(-1.0, 1.0) * 0.6 + sin(i * 0.35) * 0.4) * envelope
-		data_bytes.encode_s16(i * 2, int(sample * 22000.0))
-	var wav := AudioStreamWAV.new()
-	wav.format = AudioStreamWAV.FORMAT_16_BITS
-	wav.mix_rate = rate
-	wav.stereo = false
-	wav.data = data_bytes
-	return wav

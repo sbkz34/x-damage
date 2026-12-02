@@ -2,6 +2,7 @@ extends "res://scripts/abilities/ability.gd"
 ## Bond vers l'endroit visé (14 m au plus), puis impact au sol : dégâts dégressifs, projection et
 ## étourdissement des ennemis dans la zone.
 
+const Sfx := preload("res://scripts/core/sfx.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 const Palette := preload("res://scripts/core/palette.gd")
 const MAX_DISTANCE := 14.0
@@ -65,6 +66,8 @@ func _slam() -> void:
 			node.knockback(out * data.knockback * ratio + Vector3.UP * 6.0)
 			node.apply_stun(data.stun)
 	_shockwave(center)
+	if data.impact_sound != "":
+		Sfx.play_3d(hero.get_parent(), data.impact_sound, center, 0.0, 70.0)
 
 
 func _shockwave(at: Vector3) -> void:

@@ -2,6 +2,7 @@ extends CanvasLayer
 ## Menu d'options (Start) navigable à la manette. Met le jeu en pause.
 ## Chaque changement est appliqué et sauvegardé immédiatement.
 
+const Sfx := preload("res://scripts/core/sfx.gd")
 const REPEAT_DELAY := 0.35
 const REPEAT_RATE := 0.1
 
@@ -48,6 +49,7 @@ func _process(delta: float) -> void:
 	if not visible:
 		return
 	if Input.is_action_just_pressed("jump") and _rows[_selected].has("action"):
+		Sfx.play_2d(self, "ui_ok", -6.0)
 		_rows[_selected].action.call()
 		return
 	for action in ["menu_up", "menu_down", "menu_left", "menu_right"]:
@@ -66,6 +68,7 @@ func _process(delta: float) -> void:
 
 func _toggle() -> void:
 	visible = not visible
+	Sfx.play_2d(self, "ui_ok" if visible else "ui_back", -6.0)
 	get_tree().paused = visible
 	if visible:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -73,6 +76,7 @@ func _toggle() -> void:
 
 
 func _navigate(action: String) -> void:
+	Sfx.play_2d(self, "ui_move", -10.0)
 	match action:
 		"menu_up":
 			_selected = wrapi(_selected - 1, 0, _rows.size())

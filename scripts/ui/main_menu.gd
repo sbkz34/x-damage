@@ -4,6 +4,7 @@ extends Control
 
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const HeroSelect := preload("res://scripts/ui/hero_select.gd")
+const Sfx := preload("res://scripts/core/sfx.gd")
 const YELLOW := Color(1.0, 0.8, 0.0)
 const PINK := Color(1.0, 0.24, 0.43)
 const DIFFICULTIES := ["Facile", "Normale", "Difficile"]
@@ -53,6 +54,11 @@ func _ready() -> void:
 		_select.visible = false
 		_first_button.grab_focus())
 	play.grab_focus.call_deferred()
+	# Petit son à chaque changement de bouton (on ignore la toute première prise de focus)
+	var startup := Time.get_ticks_msec()
+	get_viewport().gui_focus_changed.connect(func(_c: Control) -> void:
+		if Time.get_ticks_msec() - startup > 300 and visible:
+			Sfx.play_2d(self, "ui_move", -10.0))
 
 
 func _draw() -> void:
@@ -115,5 +121,6 @@ func _button(text: String, action: Callable) -> Button:
 	b.add_theme_color_override("font_focus_color", Color(0.07, 0.05, 0.12))
 	b.add_theme_color_override("font_hover_color", Color(0.07, 0.05, 0.12))
 	b.add_theme_color_override("font_pressed_color", Color(0.07, 0.05, 0.12))
+	b.pressed.connect(func() -> void: Sfx.play_2d(self, "ui_ok", -6.0))
 	b.pressed.connect(action)
 	return b

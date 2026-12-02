@@ -22,3 +22,8 @@ enum Kind { HITSCAN, PROJECTILE }
 @export var splash_radius := 0.0 ## dégâts de zone autour de l'impact (0 = aucun)
 @export var splash_ratio := 0.5 ## dégâts de zone au centre (part des dégâts directs)
 @export var heal := 0 ## > 0 : les projectiles soignent les alliés touchés
+@export_group("Sons")
+@export var shot_sound := "nail_shot" ## nom dans assets/sfx (sans _N.ogg)
+@export var shot_volume_db := -4.0
+@export var impact_sound := "" ## son à l'impact d'un projectile (vide = aucun)
+@export var impact_volume_db := -2.0

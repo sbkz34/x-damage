@@ -19,6 +19,7 @@ max_range = 120.0
 projectile_speed = 110.0
 projectile_gravity = 2.0
 projectile_lifetime = 1.2
+shot_sound = "nail_shot"
 
 [sub_resource type="Resource" id="ability_acceleration"]
 script = ExtResource("3_ability")
@@ -28,6 +29,7 @@ kind = 0
 cooldown = 4.0
 speed = 18.0
 duration = 0.16
+sound = "dash"
 
 [sub_resource type="Resource" id="ability_colis"]
 script = ExtResource("3_ability")
@@ -42,6 +44,8 @@ throw_speed = 15.0
 throw_up = 4.0
 throw_gravity = 18.0
 fuse = 1.0
+sound = "throw"
+impact_sound = "explosion"
 
 [sub_resource type="Resource" id="ultimate_livraison"]
 script = ExtResource("3_ability")
@@ -55,6 +59,7 @@ count = 3
 gap = 0.15
 damage = 70
 radius = 1.6
+sound = "ult_dash"
 
 [resource]
 script = ExtResource("1_hero")

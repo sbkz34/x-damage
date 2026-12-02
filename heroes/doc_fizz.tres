@@ -21,6 +21,8 @@ projectile_speed = 70.0
 projectile_lifetime = 1.0
 projectile_size = 0.18
 projectile_color = Color(0.35, 0.95, 0.55, 1)
+shot_sound = "soda_shot"
+shot_volume_db = -8.0
 
 [sub_resource type="Resource" id="ability_can"]
 script = ExtResource("3_ability")
@@ -35,6 +37,8 @@ fuse = 3.0
 throw_speed = 16.0
 throw_up = 3.0
 object_color = Color(0.35, 0.95, 0.55, 1)
+sound = "throw"
+impact_sound = "splash"
 
 [sub_resource type="Resource" id="ability_gas"]
 script = ExtResource("3_ability")
@@ -50,6 +54,8 @@ fuse = 3.0
 throw_speed = 15.0
 throw_up = 4.0
 object_color = Color(0.65, 0.35, 0.95, 1)
+sound = "throw"
+impact_sound = "splash"
 
 [sub_resource type="Resource" id="ultimate_fountain"]
 script = ExtResource("3_ability")
@@ -62,6 +68,7 @@ radius = 7.0
 zone_duration = 6.0
 placed_on_self = true
 object_color = Color(0.35, 0.95, 0.55, 1)
+sound = "fountain"
 
 [resource]
 script = ExtResource("1_hero")

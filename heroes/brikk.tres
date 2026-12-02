@@ -22,6 +22,9 @@ projectile_size = 0.7
 projectile_color = Color(0.82, 0.38, 0.22, 1)
 splash_radius = 2.0
 splash_ratio = 0.5
+shot_sound = "brick_shot"
+shot_volume_db = -2.0
+impact_sound = "brick_impact"
 
 [sub_resource type="Resource" id="ability_wall"]
 script = ExtResource("3_ability")
@@ -33,6 +36,7 @@ duration = 8.0
 hp = 600
 width = 4.0
 height = 2.5
+sound = "barrier_up"
 
 [sub_resource type="Resource" id="ability_ram"]
 script = ExtResource("3_ability")
@@ -46,6 +50,7 @@ damage = 50
 radius = 1.6
 knockback = 12.0
 stun = 0.3
+sound = "charge"
 
 [sub_resource type="Resource" id="ultimate_demolition"]
 script = ExtResource("3_ability")
@@ -58,6 +63,8 @@ radius = 8.0
 min_damage_ratio = 0.5
 knockback = 10.0
 stun = 1.0
+sound = "dash"
+impact_sound = "slam"
 
 [resource]
 script = ExtResource("1_hero")

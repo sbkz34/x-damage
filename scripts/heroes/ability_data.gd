@@ -39,6 +39,9 @@ enum Kind {
 @export var knockback := 0.0 ## vitesse de projection (m/s)
 @export var zone_duration := 0.0 ## durée de la zone (s) ; 0 = pas de zone
 @export var placed_on_self := false ## la zone apparaît aux pieds du héros au lieu d'être lancée
+@export_group("Sons")
+@export var sound := "" ## à l'activation (nom dans assets/sfx)
+@export var impact_sound := "" ## explosion / impact au sol / zone
 @export_group("Mur")
 @export var hp := 0
 @export var width := 4.0

@@ -6,6 +6,7 @@ extends Node3D
 
 const Palette := preload("res://scripts/core/palette.gd")
 const Teams := preload("res://scripts/core/teams.gd")
+const Sfx := preload("res://scripts/core/sfx.gd")
 
 static var _cache := {} ## couleur + taille -> [mesh, matériau], partagés entre projectiles
 
@@ -99,6 +100,8 @@ func _impact(collider: Object, at: Vector3) -> void:
 				var ratio := weapon.splash_ratio * (1.0 - 0.5 * dist / weapon.splash_radius)
 				shooter.deal_damage(node, roundi(weapon.damage * ratio), node.aim_point())
 	shooter.weapon.show_impact(at)
+	if weapon.impact_sound != "":
+		Sfx.play_3d(get_parent(), weapon.impact_sound, at, weapon.impact_volume_db)
 
 
 func _orient() -> void:

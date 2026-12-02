@@ -7,6 +7,7 @@ extends Node3D
 const Palette := preload("res://scripts/core/palette.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 const ZoneArea := preload("res://scripts/world/zone_area.gd")
+const Sfx := preload("res://scripts/core/sfx.gd")
 
 var data: AbilityData
 var thrower: Node
@@ -111,6 +112,8 @@ func _explode() -> void:
 		if is_instance_valid(thrower):
 			thrower.deal_damage(node, roundi(data.damage * ratio), point)
 	_spawn_blast(center)
+	if data.impact_sound != "":
+		Sfx.play_3d(get_parent(), data.impact_sound, center, 0.0, 70.0)
 	queue_free()
 
 

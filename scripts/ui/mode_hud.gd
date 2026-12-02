@@ -6,6 +6,7 @@ extends CanvasLayer
 ## - indicateur de direction des dégâts reçus ;
 ## - messages au centre : élimination et réapparition, fin de manche, victoire ou défaite.
 
+const Sfx := preload("res://scripts/core/sfx.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 const ControlPointMode := preload("res://scripts/modes/control_point_mode.gd")
 const CameraRig := preload("res://scripts/player/camera_rig.gd")
@@ -42,6 +43,8 @@ func _ready() -> void:
 	add_child(_overlay)
 	mode.kill_feed.connect(_on_kill)
 	mode.round_over.connect(_on_round_over)
+	mode.match_over.connect(func(winner: int) -> void:
+		Sfx.play_2d(self, "point_won" if winner == player.team else "point_lost", 0.0))
 	player.damaged.connect(_on_player_damaged)
 
 
@@ -71,6 +74,7 @@ func _on_kill(killer: Node, victim: Node) -> void:
 func _on_round_over(winner: int) -> void:
 	if mode.phase == ControlPointMode.Phase.MATCH_END:
 		return
+	Sfx.play_2d(self, "point_won" if winner == player.team else "point_lost", -2.0)
 	_round_banner = "MANCHE GAGNÉE" if winner == player.team else "MANCHE PERDUE"
 	_round_banner_t = ControlPointMode.ROUND_END_TIME
 

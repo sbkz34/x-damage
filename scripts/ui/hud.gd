@@ -447,9 +447,11 @@ func _ready() -> void:
 	_badges.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_badges)
-	for sound in [["hit", Sfx.hit(), -9.0], ["heal", Sfx.heal(), -7.0], ["kill", Sfx.kill(), -3.0], ["assist", Sfx.assist(), -5.0]]:
+	# Sons de retour (banque Kenney) : nom interne, son, volume
+	for sound in [["hit", "hit", -5.0], ["heal", "heal_hit", -5.0], ["kill_bell", "kill_bell", -1.0],
+			["kill_glass", "kill_glass", -7.0], ["assist", "assist", -2.0], ["hurt", "hurt", -9.0]]:
 		var p := AudioStreamPlayer.new()
-		p.stream = sound[1]
+		p.stream = Sfx.stream(sound[1], 1.03)
 		p.volume_db = sound[2]
 		p.max_polyphony = 3
 		add_child(p)
@@ -461,7 +463,8 @@ func _ready() -> void:
 			_play("hit", 45)
 			_damage_numbers[target] = _damage_numbers.get(target, 0) + amount)
 		hero.eliminated.connect(func(target: Node) -> void:
-			_play("kill", 0)
+			_play("kill_bell", 0)
+			_play("kill_glass", 0)
 			_badges.add("kill", _name_of(target)))
 		# Assistances : un ennemi éliminé par un autre, qu'on a blessé (ou dont on a soigné le tueur)
 		for h in get_tree().get_nodes_in_group("heroes"):
@@ -470,6 +473,7 @@ func _ready() -> void:
 					if killer != hero and victim.assisted_by(hero, killer):
 						_play("assist", 0)
 						_badges.add("assist", _name_of(victim)))
+		hero.damaged.connect(func(_amount: int, _attacker: Node) -> void: _play("hurt", 140))
 		hero.healed.connect(_health.show_healed)
 		hero.heal_confirmed.connect(func(target: Node, amount: int) -> void:
 			_crosshair.show_heal()

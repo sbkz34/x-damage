@@ -5,6 +5,7 @@ extends Node3D
 ## glyphes à générer) peut provoquer une saccade.
 
 const Palette := preload("res://scripts/core/palette.gd")
+const Sfx := preload("res://scripts/core/sfx.gd")
 
 const FRAMES := 4
 const CHARSET := "ABCDEFGHIJKLMNOPQRSTUVWXYZÉÈÀÂÊÎÔÛÇabcdefghijklmnopqrstuvwxyzéèàâêîôûç0123456789%/<>:·.,'-()"
@@ -29,6 +30,7 @@ class Cover extends Control:
 
 
 func _ready() -> void:
+	Sfx.preload_all()
 	_cover = CanvasLayer.new()
 	_cover.layer = 200
 	var c := Cover.new()

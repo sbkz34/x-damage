@@ -13,6 +13,8 @@ const HeroModel := preload("res://scripts/player/hero_model.gd")
 const PlayerInput := preload("res://scripts/player/player_input.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 const FloatText := preload("res://scripts/world/float_text.gd")
+const Sfx := preload("res://scripts/core/sfx.gd")
+const STRIDE := 1.9 ## mètres parcourus entre deux bruits de pas
 
 signal hit_confirmed(killed: bool)
 signal ability_used(slot: StringName)
@@ -57,6 +59,7 @@ var _slow_t := 0.0
 var _stun_t := 0.0
 var _knock_t := 0.0
 var _recent_attackers := {} ## attaquant -> instant (ms) du dernier dégât reçu de lui
+var _stride := 0.0
 var _recent_healers := {} ## soigneur -> instant (ms) du dernier soin reçu de lui
 
 
@@ -147,6 +150,8 @@ func _physics_process(delta: float) -> void:
 				if slot == &"ultimate":
 					ult_charge = 0.0
 				ability.activate()
+				if ability.data.sound != "":
+					Sfx.play_hero(self, ability.data.sound, -2.0)
 				Game.mark(String(slot))
 				ability_used.emit(slot)
 
@@ -167,6 +172,7 @@ func _move(delta: float, now: int) -> void:
 		_air_jumps_left = data.air_jumps
 	else:
 		_coyote = maxf(0.0, _coyote - delta)
+	_footsteps(delta, on_floor)
 	var wish := wish_direction() * data.move_speed * (1.0 - (_slow if _slow_t > 0.0 else 0.0))
 	var accel := GROUND_ACCEL if on_floor else AIR_ACCEL
 	var h := Vector2(velocity.x, velocity.z).move_toward(Vector2(wish.x, wish.z), accel * delta)
@@ -186,6 +192,20 @@ func _move(delta: float, now: int) -> void:
 			velocity.y = data.air_jump_velocity
 			velocity.x = wish.x
 			velocity.z = wish.z
+
+
+## Bruits de pas (pas pour Zip, qui roule sur ses rollers).
+func _footsteps(delta: float, on_floor: bool) -> void:
+	if not on_floor or data.model_lift > 0.0:
+		_stride = 0.0
+		return
+	_stride += Vector2(velocity.x, velocity.z).length() * delta
+	if _stride >= STRIDE:
+		_stride = 0.0
+		if Sfx.is_local(self):
+			Sfx.play_2d(self, "step", -16.0)
+		else:
+			Sfx.play_3d(self, "step", global_position, -8.0, 28.0)
 
 
 func _can_activate(slot: StringName, ability) -> bool:
@@ -287,6 +307,7 @@ func _die(killer: Node) -> void:
 			ability.cancel()
 	if model:
 		model.set_dead(true)
+	Sfx.play_hero(self, "death", -3.0)
 	died.emit(self, killer)
 
 
