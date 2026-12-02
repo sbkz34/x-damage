@@ -13,7 +13,7 @@ func _init(owner_hero: Node3D) -> void:
 
 
 func aim_origin() -> Vector3:
-	return hero.global_position + Vector3.UP * EYE_HEIGHT
+	return hero.global_position + Vector3.UP * hero.data.camera_height
 
 
 func aim_direction() -> Vector3:

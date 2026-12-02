@@ -16,3 +16,9 @@ enum Kind { HITSCAN, PROJECTILE }
 @export var projectile_speed := 100.0
 @export var projectile_gravity := 0.0
 @export var projectile_lifetime := 1.5
+@export var projectile_size := 0.45 ## longueur (m) du projectile affiché
+@export var projectile_color := Color(1.0, 0.95, 0.7)
+@export_group("Effets")
+@export var splash_radius := 0.0 ## dégâts de zone autour de l'impact (0 = aucun)
+@export var splash_ratio := 0.5 ## dégâts de zone au centre (part des dégâts directs)
+@export var heal := 0 ## > 0 : les projectiles soignent les alliés touchés

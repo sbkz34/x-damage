@@ -8,6 +8,16 @@ enum Role { TANK, DPS, SUPPORT }
 @export var role: Role = Role.DPS
 @export var color := Color(1, 0.8, 0)
 @export var max_hp := 250
+@export var frontal_armor := 0.0 ## réduction des dégâts reçus de face (0,2 = -20 %)
+@export var overheal_max := 0 ## soin en trop converti en bouclier (jusqu'à cette valeur)
+@export var description := "" ## résumé affiché à l'écran de choix
+@export var passive := "" ## passif, en une ligne
+@export_group("Gabarit")
+@export var body_radius := 0.4
+@export var body_height := 1.8
+@export var camera_height := 1.55
+@export var camera_distance := 3.2
+@export var model_scale := 1.0
 @export_group("Déplacement")
 @export var move_speed := 6.0
 @export var jump_velocity := 7.2

@@ -9,6 +9,8 @@ const GAME_SCENE := "res://scenes/main.tscn"
 var last_event := ""
 var last_event_ms := 0
 
+var player_team := 0
+var player_hero := "zip" ## fiche choisie à l'écran de sélection (heroes/<nom>.tres)
 var mode := "training" ## "match" (4v4 contre des bots) ou "training" (mannequins)
 
 

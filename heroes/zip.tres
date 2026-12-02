@@ -23,6 +23,7 @@ projectile_lifetime = 1.2
 [sub_resource type="Resource" id="ability_acceleration"]
 script = ExtResource("3_ability")
 display_name = "Accélération"
+icon = "dash"
 kind = 0
 cooldown = 4.0
 speed = 18.0
@@ -31,6 +32,7 @@ duration = 0.16
 [sub_resource type="Resource" id="ability_colis"]
 script = ExtResource("3_ability")
 display_name = "Colis piégé"
+icon = "parcel"
 kind = 1
 cooldown = 8.0
 damage = 90
@@ -44,6 +46,7 @@ fuse = 1.0
 [sub_resource type="Resource" id="ultimate_livraison"]
 script = ExtResource("3_ability")
 display_name = "Livraison express"
+icon = "ult"
 kind = 2
 cooldown = 0.0
 speed = 26.0
@@ -55,8 +58,10 @@ radius = 1.6
 
 [resource]
 script = ExtResource("1_hero")
+passive = "Double saut"
 display_name = "Zip"
 role = 1
+description = "Coursière en rollers. Rapide et mobile, elle harcèle de loin et finit les cibles affaiblies."
 color = Color(1, 0.8, 0, 1)
 max_hp = 250
 move_speed = 6.2

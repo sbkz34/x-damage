@@ -51,6 +51,19 @@ func attach_to_bone(bone: String, node: Node3D, model_transform: Transform3D,
 	node.transform = bone_global.affine_inverse() * global_transform * model_transform
 
 
+## Ajoute un maillage riggé sur le même squelette (cheveux, barbe), avec le rendu toon et le contour.
+func add_rigged_mesh(scene: PackedScene) -> void:
+	var holder := scene.instantiate()
+	for mi in holder.find_children("*", "MeshInstance3D", true, false):
+		var mesh_instance := mi as MeshInstance3D
+		mesh_instance.get_parent().remove_child(mesh_instance)
+		mesh_instance.owner = null
+		skeleton.add_child(mesh_instance)
+		mesh_instance.skeleton = NodePath("..")
+		_toon(mesh_instance, true)
+	holder.free()
+
+
 ## Position d'un os dans le repère du héros, pour la pose de référence (voir attach_to_bone).
 func bone_position(bone: String, reference_animation := "") -> Vector3:
 	return global_transform.affine_inverse() * _reference_bone_global(bone, reference_animation).origin
@@ -146,21 +159,24 @@ func _apply_toon_materials() -> void:
 	outline.grow = true
 	outline.grow_amount = OUTLINE_SIZE
 	for mi in _instance.find_children("*", "MeshInstance3D", true, false):
-		var mesh_instance := mi as MeshInstance3D
-		for s in mesh_instance.mesh.get_surface_count():
-			var src := mesh_instance.get_active_material(s)
-			var mat: StandardMaterial3D = src.duplicate() if src is StandardMaterial3D else StandardMaterial3D.new()
-			mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-			mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-			mat.metallic = 0.0
-			mat.roughness = 1.0
-			mat.rim_enabled = true
-			mat.rim = 0.25
-			mat.rim_tint = 0.6
-			if mesh_instance.name != "Eyes":
-				mat.next_pass = outline
-			mesh_instance.set_surface_override_material(s, mat)
-		mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_toon(mi, not String(mi.name).begins_with("Eye") and not String(mi.name).begins_with("Face"))
+
+
+func _toon(mesh_instance: MeshInstance3D, with_outline: bool) -> void:
+	for s in mesh_instance.mesh.get_surface_count():
+		var src := mesh_instance.get_active_material(s)
+		var mat: StandardMaterial3D = src.duplicate() if src is StandardMaterial3D else StandardMaterial3D.new()
+		mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		mat.metallic = 0.0
+		mat.roughness = 1.0
+		mat.rim_enabled = true
+		mat.rim = 0.25
+		mat.rim_tint = 0.6
+		if with_outline:
+			mat.next_pass = _outline
+		mesh_instance.set_surface_override_material(s, mat)
+	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func _collect_upper_body() -> void:

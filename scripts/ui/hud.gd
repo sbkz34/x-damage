@@ -90,16 +90,18 @@ class HealthBar extends Control:
 	var hp := -1
 	var max_hp := 0
 	var hero_name := ""
+	var shield := 0
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(460, 74)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	func set_values(value: int, maximum: int, display_name: String) -> void:
-		if value != hp or maximum != max_hp or display_name != hero_name:
+	func set_values(value: int, maximum: int, display_name: String, shield_value := 0) -> void:
+		if value != hp or maximum != max_hp or display_name != hero_name or shield_value != shield:
 			hp = value
 			max_hp = maximum
 			hero_name = display_name
+			shield = shield_value
 			queue_redraw()
 
 	func _draw() -> void:
@@ -114,6 +116,10 @@ class HealthBar extends Control:
 		HUDShapes.text(self, font, Vector2(w - SKEW - max_w, 30), max_text, 18, Color(1, 1, 1, 0.6))
 		HUDShapes.text(self, font, Vector2(w - SKEW - max_w - hp_w, 30), hp_text, 32,
 			Color(1.0, 0.35, 0.35) if low else Color.WHITE)
+		if shield > 0:
+			var sh_text := "+%d" % shield
+			HUDShapes.text(self, font, Vector2(w - SKEW - max_w - hp_w - HUDShapes.width(font, sh_text, 22) - 8, 30),
+				sh_text, 22, Color(0.45, 0.85, 1.0))
 		var y0 := 40.0
 		var h := 22.0
 		HUDShapes.parallelogram(self, Rect2(0, y0 - 4, w, h + 8), Color(0, 0, 0, 0.55), SKEW)
@@ -128,6 +134,10 @@ class HealthBar extends Control:
 			if part > 0.0:
 				HUDShapes.parallelogram(self, Rect2(x, y0, seg_w * part, h),
 					Color(1.0, 0.35, 0.35) if low else Color(0.97, 0.97, 0.97), SKEW * 0.5)
+		if shield > 0:
+			# Bouclier : fine bande bleue au-dessus de la barre
+			HUDShapes.parallelogram(self, Rect2(SKEW, y0 - 9, (w - 2 * SKEW) * minf(1.0, float(shield) / max_hp), 5),
+				Color(0.45, 0.85, 1.0), 3)
 
 
 # ---------------------------------------------------------------- Munitions
@@ -251,6 +261,35 @@ class AbilityIcon extends Control:
 				draw_line(Vector2(r.position.x, c.y + s * 0.1), Vector2(r.end.x, c.y + s * 0.1), col, 3.0)
 				draw_line(Vector2(c.x, r.position.y), c + Vector2(s * 0.4, -s * 0.9), PINK, 3.0)
 				draw_circle(c + Vector2(s * 0.45, -s * 0.95), 3.5, PINK)
+			"wall": # mur de briques
+				for row in 3:
+					for k in 3:
+						var off := 0.5 if row % 2 == 1 else 0.0
+						var bx := c.x - s * 0.9 + (k + off) * s * 0.6
+						if bx + s * 0.55 > c.x + s * 0.95:
+							continue
+						draw_rect(Rect2(bx, c.y - s * 0.75 + row * s * 0.5, s * 0.55, s * 0.42), col, false, 2.5)
+			"charge": # bélier : flèche épaisse et impact
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.8, -s * 0.25), c + Vector2(s * 0.2, -s * 0.25),
+					c + Vector2(s * 0.2, -s * 0.6), c + Vector2(s * 0.8, 0), c + Vector2(s * 0.2, s * 0.6),
+					c + Vector2(s * 0.2, s * 0.25), c + Vector2(-s * 0.8, s * 0.25)]), col)
+			"slam": # impact au sol : poing et ondes
+				draw_rect(Rect2(c + Vector2(-s * 0.3, -s * 0.8), Vector2(s * 0.6, s * 0.7)), col)
+				draw_arc(c + Vector2(0, s * 0.5), s * 0.45, PI, TAU, 12, col, 3.0)
+				draw_arc(c + Vector2(0, s * 0.5), s * 0.85, PI * 1.08, TAU * 0.96, 16, col, 3.0)
+			"can": # canette avec bulles
+				draw_rect(Rect2(c + Vector2(-s * 0.35, -s * 0.6), Vector2(s * 0.7, s * 1.25)), col, false, 3.5)
+				draw_line(c + Vector2(-s * 0.35, -s * 0.1), c + Vector2(s * 0.35, -s * 0.1), col, 2.5)
+				draw_circle(c + Vector2(s * 0.55, -s * 0.75), 3.5, Color(0.35, 0.95, 0.55))
+				draw_circle(c + Vector2(s * 0.75, -s * 0.35), 2.5, Color(0.35, 0.95, 0.55))
+			"gas": # nuage collant
+				for p in [Vector2(-0.4, 0.1), Vector2(0.0, -0.2), Vector2(0.4, 0.1), Vector2(0.0, 0.3)]:
+					draw_arc(c + p * s, s * 0.38, 0, TAU, 16, col, 3.0)
+			"fountain": # fontaine : jets et bassin
+				draw_line(c + Vector2(-s * 0.8, s * 0.6), c + Vector2(s * 0.8, s * 0.6), col, 4.0)
+				for k in [-1, 0, 1]:
+					draw_arc(c + Vector2(k * s * 0.35, s * 0.6), s * (0.55 if k == 0 else 0.4), PI, PI * 1.9 if k >= 0 else PI * 1.6, 12, col, 3.0)
+				draw_circle(c + Vector2(0, -s * 0.45), 4.0, col)
 			"ult": # triple chevron « livraison express »
 				for k in 3:
 					var o := Vector2(-s * 0.7 + k * s * 0.55, 0)
@@ -299,7 +338,8 @@ func _ready() -> void:
 	right.add_child(row)
 	for d in [[&"ability_1", "dash", "LB", false], [&"ability_2", "parcel", "RB", false], [&"ultimate", "ult", "Y", true]]:
 		var ability_data: AbilityData = hero.data.get(String(d[0])) if hero else null
-		var icon := AbilityIcon.new(d[1], d[2], ability_data.display_name if ability_data else "", d[3])
+		var glyph: String = ability_data.icon if ability_data and ability_data.icon != "" else d[1]
+		var icon := AbilityIcon.new(glyph, d[2], ability_data.display_name if ability_data else "", d[3])
 		icon.size_flags_vertical = Control.SIZE_SHRINK_END
 		row.add_child(icon)
 		_icons[d[0]] = icon
@@ -314,7 +354,7 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	if hero == null:
 		return
-	_health.set_values(hero.hp, hero.data.max_hp, hero.data.display_name)
+	_health.set_values(hero.hp, hero.data.max_hp, hero.data.display_name, floori(hero.shield))
 	var w = hero.weapon
 	_ammo.set_values(w.ammo, w.data.magazine, w.reload_left, w.data.reload_time)
 	for slot in _icons:

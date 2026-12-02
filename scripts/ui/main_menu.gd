@@ -3,25 +3,30 @@ extends Control
 ## Navigable à la manette (croix ou stick, A pour valider) et au doigt.
 
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
+const HeroSelect := preload("res://scripts/ui/hero_select.gd")
 const YELLOW := Color(1.0, 0.8, 0.0)
 const PINK := Color(1.0, 0.24, 0.43)
 const DIFFICULTIES := ["Facile", "Normale", "Difficile"]
 
 var _difficulty_button: Button
 var _options: CanvasLayer
+var _select: Control
+var _pending_mode := ""
+var _first_button: Button
 
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 	var box := VBoxContainer.new()
 	box.position = Vector2(110, 236)
 	box.add_theme_constant_override("separation", 14)
 	add_child(box)
-	var play := _button("PARTIE 4v4  ·  POINT DE CONTRÔLE", func() -> void: Game.start("match"))
+	var play := _button("PARTIE 4v4  ·  POINT DE CONTRÔLE", func() -> void: _choose_hero("match"))
 	box.add_child(play)
-	box.add_child(_button("ENTRAÎNEMENT", func() -> void: Game.start("training")))
+	_first_button = play
+	box.add_child(_button("ENTRAÎNEMENT", func() -> void: _choose_hero("training")))
 	_difficulty_button = _button("", _cycle_difficulty)
 	box.add_child(_difficulty_button)
 	box.add_child(_button("OPTIONS", func() -> void: _options.call("_toggle")))
@@ -37,6 +42,16 @@ func _ready() -> void:
 
 	_options = OptionsMenu.new()
 	add_child(_options)
+
+	_select = HeroSelect.new()
+	_select.visible = false
+	add_child(_select)
+	_select.chosen.connect(func(id: String) -> void:
+		Game.player_hero = id
+		Game.start(_pending_mode))
+	_select.cancelled.connect(func() -> void:
+		_select.visible = false
+		_first_button.grab_focus())
 	play.grab_focus.call_deferred()
 
 
@@ -61,6 +76,14 @@ func _draw() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		queue_redraw()
+
+
+func _choose_hero(mode: String) -> void:
+	_pending_mode = mode
+	_select.visible = true
+	var focused := get_viewport().gui_get_focus_owner()
+	if focused:
+		focused.release_focus()
 
 
 func _cycle_difficulty() -> void:

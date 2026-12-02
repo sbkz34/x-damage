@@ -102,7 +102,7 @@ func _process_death_view(delta: float) -> void:
 	if view == View.KILLCAM:
 		_view_t -= delta
 		if is_instance_valid(killer):
-			var dir: Vector3 = killer.aim_point() - (target.global_position + Vector3.UP * PIVOT_HEIGHT)
+			var dir: Vector3 = killer.aim_point() - (target.global_position + Vector3.UP * target.data.camera_height)
 			_turn_towards(atan2(-dir.x, -dir.z), atan2(dir.y, Vector2(dir.x, dir.z).length()) - 0.08, 5.0, delta)
 		_place(target, _view_yaw, _view_pitch)
 		if _view_t <= 0.0:
@@ -147,11 +147,14 @@ func _turn_towards(to_yaw: float, to_pitch: float, rate: float, delta: float) ->
 
 
 func _place(subject: Node3D, at_yaw: float, at_pitch: float) -> void:
-	var pivot := subject.get_global_transform_interpolated().origin + Vector3.UP * PIVOT_HEIGHT
+	var hd = subject.get("data")
+	var height: float = hd.camera_height if hd else PIVOT_HEIGHT
+	var distance: float = hd.camera_distance if hd else SHOULDER.z
+	var pivot := subject.get_global_transform_interpolated().origin + Vector3.UP * height
 	var b := Basis.from_euler(Vector3(at_pitch, at_yaw, 0.0))
 	global_transform = Transform3D(b, pivot)
 	# La caméra se rapproche si un mur se trouve entre elle et le héros.
-	var desired := pivot + b * SHOULDER
+	var desired := pivot + b * Vector3(SHOULDER.x, SHOULDER.y, distance)
 	var query := PhysicsRayQueryParameters3D.create(pivot, desired)
 	query.exclude = [subject.get_rid()]
 	query.collision_mask = 1 # seulement le décor : les personnages ne repoussent pas la caméra

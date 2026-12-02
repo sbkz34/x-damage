@@ -20,7 +20,8 @@ var mode: Node ## mode de jeu : fournit bot_goal(hero)
 var profile: Dictionary
 var aim: BotAim
 var agent: NavigationAgent3D
-var target: Node3D = null
+var target: Node3D = null ## ennemi visé
+var heal_target: Node3D = null ## allié à soigner (soutien)
 
 var _move := Vector2.ZERO
 var _fire := false
@@ -32,6 +33,9 @@ var _strafe_t := 0.0
 var _noise := Vector2.ZERO
 var _noise_t := 0.0
 var _stuck_t := 0.0
+var _press_slot := &"" ## aptitude à lancer dès que la visée est faite (lancers vers un allié)
+var _press_t := 0.0
+var _forced: Node3D = null
 var _rng := RandomNumberGenerator.new()
 
 
@@ -99,6 +103,18 @@ func _think() -> void:
 		target = best
 		_seen_since = _now()
 
+	# Soutien : soigne l'allié visible le plus blessé si aucun ennemi n'est tout proche.
+	heal_target = null
+	if hero.weapon.data.heal > 0 and (target == null or hero.global_position.distance_to(target.global_position) > 12.0):
+		var worst := 0.9
+		for h in get_tree().get_nodes_in_group("heroes"):
+			if h == hero or not h.alive or Teams.are_enemies(hero, h):
+				continue
+			var ratio: float = float(h.hp) / h.data.max_hp
+			if ratio < worst and hero.global_position.distance_to(h.global_position) < 30.0 and _visible(h):
+				worst = ratio
+				heal_target = h
+
 	_goal = mode.bot_goal(hero) if mode else hero.global_position
 	agent.target_position = _goal
 
@@ -114,18 +130,89 @@ func _think() -> void:
 
 
 func _use_abilities() -> void:
-	var dist_goal: float = hero.global_position.distance_to(_goal)
-	var a1 = hero.abilities.get(&"ability_1")
-	var a2 = hero.abilities.get(&"ability_2")
-	var target_dist: float = hero.global_position.distance_to(target.global_position) if target else INF
-	if target and hero.ult_ratio() >= 1.0 and target_dist < 10.0:
-		hero.press(&"ultimate")
-	elif target and a2 and a2.ready_to_use() and target_dist > 5.0 and target_dist < 16.0:
-		hero.press(&"ability_2")
-	elif a1 and a1.ready_to_use() and (
-			(target == null and dist_goal > 14.0)
-			or (target and hero.hp < hero.data.max_hp * 0.35)):
-		hero.press(&"ability_1")
+	if _press_slot != &"":
+		return
+	for slot in [&"ultimate", &"ability_2", &"ability_1"]:
+		var a = hero.abilities.get(slot)
+		if a == null or not a.ready_to_use():
+			continue
+		if slot == &"ultimate" and hero.ult_ratio() < 1.0:
+			continue
+		var aim_at = _ability_target(a.data)
+		if aim_at == null:
+			continue
+		if aim_at is Node3D:
+			# Lancer vers un allié : on vise d'abord, on lance juste après.
+			_forced = aim_at
+			_press_slot = slot
+			_press_t = 0.35
+		else:
+			hero.press(slot)
+		return
+
+
+## null = ne pas utiliser ; true = utiliser maintenant ; Node3D = viser ce héros puis utiliser.
+func _ability_target(d: AbilityData) -> Variant:
+	var td: float = hero.global_position.distance_to(target.global_position) if target else INF
+	var hp_ratio: float = float(hero.hp) / hero.data.max_hp
+	match d.kind:
+		AbilityData.Kind.DASH:
+			if (target == null and hero.global_position.distance_to(_goal) > 14.0) or (target and hp_ratio < 0.35):
+				return true
+		AbilityData.Kind.MULTI_DASH, AbilityData.Kind.LEAP_SLAM:
+			if target and td < (10.0 if d.kind == AbilityData.Kind.MULTI_DASH else 13.0):
+				return true
+		AbilityData.Kind.THROWABLE:
+			if d.heal > 0:
+				var ally := _injured_ally(18.0, 0.65)
+				if ally:
+					return ally
+			elif target and td > 5.0 and td < 16.0:
+				return true
+		AbilityData.Kind.BARRIER:
+			if target and td < 25.0 and (hp_ratio < 0.75 or _visible_enemies() >= 2):
+				return true
+		AbilityData.Kind.CHARGE:
+			if target and td > 2.5 and td < 9.0:
+				return true
+		AbilityData.Kind.ZONE:
+			if d.placed_on_self:
+				if _injured_allies_near(d.radius, 0.6) >= 2 or (hp_ratio < 0.4 and target):
+					return true
+			elif target and td > 4.0 and td < 14.0:
+				return true
+	return null
+
+
+func _injured_ally(max_dist: float, below: float) -> Node3D:
+	var best: Node3D = null
+	var worst := below
+	for h in get_tree().get_nodes_in_group("heroes"):
+		if h == hero or not h.alive or Teams.are_enemies(hero, h):
+			continue
+		var ratio: float = float(h.hp) / h.data.max_hp
+		if ratio < worst and hero.global_position.distance_to(h.global_position) < max_dist and _visible(h):
+			worst = ratio
+			best = h
+	return best
+
+
+func _injured_allies_near(radius: float, below: float) -> int:
+	var n := 0
+	for h in get_tree().get_nodes_in_group("heroes"):
+		if h.alive and not Teams.are_enemies(hero, h) and float(h.hp) / h.data.max_hp < below \
+				and hero.global_position.distance_to(h.global_position) <= radius:
+			n += 1
+	return n
+
+
+func _visible_enemies() -> int:
+	var n := 0
+	for h in get_tree().get_nodes_in_group("heroes"):
+		if h.alive and Teams.are_enemies(hero, h) and hero.global_position.distance_to(h.global_position) < VIEW_RANGE \
+				and _visible(h):
+			n += 1
+	return n
 
 
 func _visible(h: Node3D) -> bool:
@@ -141,13 +228,16 @@ func _update_aim(delta: float) -> void:
 		_noise = Vector2(_rng.randfn(0.0, profile.error), _rng.randfn(0.0, profile.error * 0.6))
 	var desired_yaw := aim.yaw
 	var desired_pitch := 0.0
-	if target:
+	var focus := _aim_focus()
+	if focus:
 		var origin := aim.aim_origin()
-		var point: Vector3 = target.aim_point()
+		var point: Vector3 = focus.aim_point()
 		var dist := origin.distance_to(point)
-		var speed: float = hero.weapon.data.projectile_speed
-		if hero.weapon.data.kind == WeaponData.Kind.PROJECTILE and speed > 0.0:
-			point += target.velocity * (dist / speed) # anticipation
+		var w: WeaponData = hero.weapon.data
+		if w.kind == WeaponData.Kind.PROJECTILE and w.projectile_speed > 0.0:
+			var t := dist / w.projectile_speed
+			point += focus.velocity * t # anticipation
+			point.y += 0.5 * w.projectile_gravity * t * t # compense la chute du projectile
 		var dir := (point - origin).normalized()
 		desired_yaw = atan2(-dir.x, -dir.z) + deg_to_rad(_noise.x)
 		desired_pitch = asin(clampf(dir.y, -1.0, 1.0)) + deg_to_rad(_noise.y)
@@ -158,6 +248,15 @@ func _update_aim(delta: float) -> void:
 	var turn := deg_to_rad(profile.turn) * delta
 	aim.yaw = wrapf(aim.yaw + clampf(wrapf(desired_yaw - aim.yaw, -PI, PI), -turn, turn), -PI, PI)
 	aim.pitch = move_toward(aim.pitch, desired_pitch, turn)
+
+
+## Qui viser : l'allié d'un lancer en attente, sinon l'allié à soigner, sinon l'ennemi.
+func _aim_focus() -> Node3D:
+	if _press_slot != &"" and is_instance_valid(_forced) and _forced.alive:
+		return _forced
+	if heal_target and heal_target.alive:
+		return heal_target
+	return target
 
 
 func _update_move(delta: float) -> void:
@@ -191,9 +290,17 @@ func _update_move(delta: float) -> void:
 
 func _update_fire() -> void:
 	_fire = false
-	if target == null or not target.alive or hero.weapon.is_reloading():
+	if _press_slot != &"":
+		_press_t -= get_physics_process_delta_time()
+		if _press_t <= 0.0:
+			hero.press(_press_slot)
+			_press_slot = &""
+			_forced = null
 		return
-	if _now() - _seen_since < profile.reaction:
+	var focus := _aim_focus()
+	if focus == null or not focus.alive or hero.weapon.is_reloading():
 		return
-	var to: Vector3 = (target.aim_point() - aim.aim_origin()).normalized()
-	_fire = rad_to_deg(aim.aim_direction().angle_to(to)) < profile.fire_cone
+	if focus == target and _now() - _seen_since < profile.reaction:
+		return
+	var to: Vector3 = (focus.aim_point() - aim.aim_origin()).normalized()
+	_fire = rad_to_deg(aim.aim_direction().angle_to(to)) < profile.fire_cone * (1.5 if focus != target else 1.0)

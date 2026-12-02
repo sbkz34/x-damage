@@ -124,15 +124,20 @@ func _shoot() -> void:
 	var query := PhysicsRayQueryParameters3D.create(cam_origin, cam_origin + cam_dir * data.max_range)
 	var exclude: Array[RID] = [hero.get_rid()]
 	for h in get_tree().get_nodes_in_group("heroes"):
-		if h != hero and h.get("team") == hero.team:
+		if h != hero and h.get("team") == hero.team and data.heal <= 0:
 			exclude.append(h.get_rid())
+	for b in get_tree().get_nodes_in_group("barriers"):
+		if b.team == hero.team:
+			exclude.append(b.get_rid())
 	query.exclude = exclude
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var aim_point: Vector3 = hit.position if not hit.is_empty() else cam_origin + cam_dir * data.max_range
 
 	if data.kind == WeaponData.Kind.HITSCAN:
 		if not hit.is_empty():
-			if hit.collider.has_method("take_hit"):
+			if data.heal > 0 and hit.collider.has_method("heal") and hit.collider.get("team") == hero.team:
+				hit.collider.heal(data.heal, hero)
+			elif hit.collider.has_method("take_hit"):
 				hero.deal_damage(hit.collider, data.damage, hit.position)
 			show_impact(hit.position)
 	else:
@@ -142,8 +147,7 @@ func _shoot() -> void:
 		if dir.dot(cam_dir) < 0.5:
 			dir = cam_dir
 		dir = _apply_spread(dir)
-		hero.get_parent().add_child(Projectile.make(muzzle_pos, dir * data.projectile_speed,
-			data.damage, data.projectile_gravity, data.projectile_lifetime, hero))
+		hero.get_parent().add_child(Projectile.make(muzzle_pos, dir * data.projectile_speed, data, hero))
 
 	_muzzle.global_position = hero.muzzle_position()
 	_muzzle.visible = true

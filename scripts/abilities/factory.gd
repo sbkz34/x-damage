@@ -4,6 +4,10 @@ extends RefCounted
 const Dash := preload("res://scripts/abilities/dash.gd")
 const Throwable := preload("res://scripts/abilities/throwable.gd")
 const MultiDash := preload("res://scripts/abilities/multi_dash.gd")
+const Barrier := preload("res://scripts/abilities/barrier.gd")
+const Charge := preload("res://scripts/abilities/charge.gd")
+const LeapSlam := preload("res://scripts/abilities/leap_slam.gd")
+const Zone := preload("res://scripts/abilities/zone.gd")
 
 
 static func create(data: AbilityData, hero: Node) -> RefCounted:
@@ -17,6 +21,14 @@ static func create(data: AbilityData, hero: Node) -> RefCounted:
 			ability = Throwable.new()
 		AbilityData.Kind.MULTI_DASH:
 			ability = MultiDash.new()
+		AbilityData.Kind.BARRIER:
+			ability = Barrier.new()
+		AbilityData.Kind.CHARGE:
+			ability = Charge.new()
+		AbilityData.Kind.LEAP_SLAM:
+			ability = LeapSlam.new()
+		AbilityData.Kind.ZONE:
+			ability = Zone.new()
 	ability.data = data
 	ability.hero = hero
 	return ability

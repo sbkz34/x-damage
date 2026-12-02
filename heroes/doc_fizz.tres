@@ -1,0 +1,85 @@
+[gd_resource type="Resource" script_class="HeroData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/heroes/hero_data.gd" id="1_hero"]
+[ext_resource type="Script" path="res://scripts/heroes/weapon_data.gd" id="2_weapon"]
+[ext_resource type="Script" path="res://scripts/heroes/ability_data.gd" id="3_ability"]
+[ext_resource type="PackedScene" path="res://assets/characters/doc_fizz/doc_fizz_body.gltf" id="4_model"]
+[ext_resource type="Script" path="res://scripts/heroes/visuals/doc_fizz_outfit.gd" id="5_outfit"]
+
+[sub_resource type="Resource" id="weapon_soda"]
+script = ExtResource("2_weapon")
+display_name = "Pistolet à soda"
+kind = 1
+damage = 14
+heal = 20
+fire_interval = 0.12
+magazine = 40
+reload_time = 1.5
+spread_deg = 0.8
+max_range = 60.0
+projectile_speed = 70.0
+projectile_lifetime = 1.0
+projectile_size = 0.18
+projectile_color = Color(0.35, 0.95, 0.55, 1)
+
+[sub_resource type="Resource" id="ability_can"]
+script = ExtResource("3_ability")
+display_name = "Canette pétillante"
+icon = "can"
+kind = 1
+cooldown = 8.0
+heal = 70
+radius = 4.0
+explode_on_impact = true
+fuse = 3.0
+throw_speed = 16.0
+throw_up = 3.0
+object_color = Color(0.35, 0.95, 0.55, 1)
+
+[sub_resource type="Resource" id="ability_gas"]
+script = ExtResource("3_ability")
+display_name = "Gaz collant"
+icon = "gas"
+kind = 6
+cooldown = 10.0
+radius = 3.5
+slow = 0.4
+zone_duration = 4.0
+explode_on_impact = true
+fuse = 3.0
+throw_speed = 15.0
+throw_up = 4.0
+object_color = Color(0.65, 0.35, 0.95, 1)
+
+[sub_resource type="Resource" id="ultimate_fountain"]
+script = ExtResource("3_ability")
+display_name = "Fontaine géante"
+icon = "fountain"
+kind = 6
+cooldown = 0.0
+heal = 60
+radius = 7.0
+zone_duration = 6.0
+placed_on_self = true
+object_color = Color(0.35, 0.95, 0.55, 1)
+
+[resource]
+script = ExtResource("1_hero")
+passive = "Le soin en trop devient un bouclier (50 max)"
+display_name = "Doc Fizz"
+role = 2
+description = "Chimiste fou de soda. Soigne ses alliés en leur tirant dessus et ralentit les ennemis."
+color = Color(0.35, 0.95, 0.55, 1)
+max_hp = 250
+overheal_max = 50
+move_speed = 6.0
+jump_velocity = 7.2
+air_jumps = 0
+weapon = SubResource("weapon_soda")
+ability_1 = SubResource("ability_can")
+ability_2 = SubResource("ability_gas")
+ultimate = SubResource("ultimate_fountain")
+ult_cost = 1000.0
+ult_passive_rate = 5.0
+model_scene = ExtResource("4_model")
+outfit_script = ExtResource("5_outfit")

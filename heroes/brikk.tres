@@ -1,0 +1,86 @@
+[gd_resource type="Resource" script_class="HeroData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/heroes/hero_data.gd" id="1_hero"]
+[ext_resource type="Script" path="res://scripts/heroes/weapon_data.gd" id="2_weapon"]
+[ext_resource type="Script" path="res://scripts/heroes/ability_data.gd" id="3_ability"]
+[ext_resource type="PackedScene" path="res://assets/characters/brikk/brikk_body.gltf" id="4_model"]
+[ext_resource type="Script" path="res://scripts/heroes/visuals/brikk_outfit.gd" id="5_outfit"]
+
+[sub_resource type="Resource" id="weapon_bricks"]
+script = ExtResource("2_weapon")
+display_name = "Canon à briques"
+kind = 1
+damage = 45
+fire_interval = 0.7
+magazine = 8
+reload_time = 2.0
+max_range = 80.0
+projectile_speed = 45.0
+projectile_gravity = 6.0
+projectile_lifetime = 2.0
+projectile_size = 0.7
+projectile_color = Color(0.82, 0.38, 0.22, 1)
+splash_radius = 2.0
+splash_ratio = 0.5
+
+[sub_resource type="Resource" id="ability_wall"]
+script = ExtResource("3_ability")
+display_name = "Mur de briques"
+icon = "wall"
+kind = 3
+cooldown = 12.0
+duration = 8.0
+hp = 600
+width = 4.0
+height = 2.5
+
+[sub_resource type="Resource" id="ability_ram"]
+script = ExtResource("3_ability")
+display_name = "Coup de bélier"
+icon = "charge"
+kind = 4
+cooldown = 7.0
+speed = 16.0
+duration = 0.5
+damage = 50
+radius = 1.6
+knockback = 12.0
+stun = 0.3
+
+[sub_resource type="Resource" id="ultimate_demolition"]
+script = ExtResource("3_ability")
+display_name = "Démolition"
+icon = "slam"
+kind = 5
+cooldown = 0.0
+damage = 120
+radius = 8.0
+min_damage_ratio = 0.5
+knockback = 10.0
+stun = 1.0
+
+[resource]
+script = ExtResource("1_hero")
+passive = "Blindage : -20 % de dégâts reçus de face"
+display_name = "Brikk"
+role = 0
+description = "Robot de démolition bougon. Encaisse, protège ses alliés avec son mur et disperse les ennemis."
+color = Color(0.95, 0.55, 0.15, 1)
+max_hp = 600
+frontal_armor = 0.2
+body_radius = 0.55
+body_height = 2.1
+camera_height = 1.9
+camera_distance = 3.9
+model_scale = 1.15
+move_speed = 5.2
+jump_velocity = 7.0
+air_jumps = 0
+weapon = SubResource("weapon_bricks")
+ability_1 = SubResource("ability_wall")
+ability_2 = SubResource("ability_ram")
+ultimate = SubResource("ultimate_demolition")
+ult_cost = 1100.0
+ult_passive_rate = 5.0
+model_scene = ExtResource("4_model")
+outfit_script = ExtResource("5_outfit")

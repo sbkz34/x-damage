@@ -38,12 +38,19 @@ var weapon: Weapon
 var model: HeroModel ## modèle 3D animé (null = capsule de prototypage)
 var abilities := {} ## slot -> brique d'aptitude
 var hp := 0
+var shield := 0.0 ## bouclier temporaire (soin en trop de Doc Fizz), absorbé avant les PV
 var ult_charge := 0.0
 
 var _jump_pressed_ms := -100000
 var _pending := {} ## slot -> instant de l'appui (ms), pour le tampon d'entrée
 var _coyote := 0.0
 var _air_jumps_left := 0
+var _heal_frac := 0.0 ## soin fractionnaire en attente (zones de soin)
+var _shield_age := 0.0
+var _slow := 0.0
+var _slow_t := 0.0
+var _stun_t := 0.0
+var _knock_t := 0.0
 
 
 func _ready() -> void:
@@ -78,7 +85,7 @@ func _ready() -> void:
 
 ## Appui sur une action (joueur ou bot). Mémorisé 100 ms s'il ne peut pas partir tout de suite.
 func press(action: StringName) -> void:
-	if not alive:
+	if not alive or _stun_t > 0.0:
 		return
 	match action:
 		&"jump":
@@ -103,6 +110,22 @@ func _physics_process(delta: float) -> void:
 	rotation.y = rig.yaw if rig else rotation.y # le héros regarde là où l'on vise
 	var now := Time.get_ticks_msec()
 	ult_charge = minf(data.ult_cost, ult_charge + data.ult_passive_rate * delta)
+	_slow_t = maxf(0.0, _slow_t - delta)
+	_stun_t = maxf(0.0, _stun_t - delta)
+	_knock_t = maxf(0.0, _knock_t - delta)
+	if shield > 0.0:
+		_shield_age += delta
+		if _shield_age > 3.0:
+			shield = maxf(0.0, shield - 15.0 * delta)
+	if _stun_t > 0.0 or _knock_t > 0.0:
+		# Étourdi ou projeté : pas de contrôle, seule la physique agit.
+		if not is_on_floor():
+			velocity.y -= GRAVITY * delta
+		elif _knock_t <= 0.0:
+			velocity.x = move_toward(velocity.x, 0.0, GROUND_ACCEL * delta)
+			velocity.z = move_toward(velocity.z, 0.0, GROUND_ACCEL * delta)
+		move_and_slide()
+		return
 
 	for slot in SLOTS:
 		var ability = abilities[slot]
@@ -137,7 +160,7 @@ func _move(delta: float, now: int) -> void:
 		_air_jumps_left = data.air_jumps
 	else:
 		_coyote = maxf(0.0, _coyote - delta)
-	var wish := wish_direction() * data.move_speed
+	var wish := wish_direction() * data.move_speed * (1.0 - (_slow if _slow_t > 0.0 else 0.0))
 	var accel := GROUND_ACCEL if on_floor else AIR_ACCEL
 	var h := Vector2(velocity.x, velocity.z).move_toward(Vector2(wish.x, wish.z), accel * delta)
 	velocity.x = h.x
@@ -182,7 +205,7 @@ func forward_flat() -> Vector3:
 
 
 func can_shoot() -> bool:
-	if not alive:
+	if not alive or _stun_t > 0.0:
 		return false
 	var ult = abilities.get(&"ultimate")
 	return not (ult and ult.is_active())
@@ -219,15 +242,23 @@ func is_targetable() -> bool:
 
 
 func aim_point() -> Vector3:
-	return get_global_transform_interpolated().origin + Vector3.UP * 1.1
+	return get_global_transform_interpolated().origin + Vector3.UP * (data.body_height * 0.6)
 
 
 ## Retourne true si ce coup élimine le héros.
 func take_hit(amount: int, _at: Vector3, attacker: Node = null) -> bool:
 	if not alive:
 		return false
+	if data.frontal_armor > 0.0 and attacker is Node3D:
+		var to: Vector3 = attacker.global_position - global_position
+		to.y = 0.0
+		if to.length() > 0.01 and forward_flat().angle_to(to.normalized()) < deg_to_rad(60.0):
+			amount = roundi(amount * (1.0 - data.frontal_armor))
+	var absorbed := mini(amount, floori(shield))
+	shield -= absorbed
+	amount -= absorbed
 	hp = maxi(0, hp - amount)
-	damaged.emit(amount, attacker)
+	damaged.emit(amount + absorbed, attacker)
 	if hp == 0:
 		_die(attacker)
 		return true
@@ -248,10 +279,53 @@ func _die(killer: Node) -> void:
 	died.emit(self, killer)
 
 
+## Soin reçu. Le soigneur gagne de la charge d'ultime ; s'il a le passif « bouclier », le soin en
+## trop devient un bouclier temporaire.
+func heal(amount: float, healer: Node = null) -> void:
+	if not alive or amount <= 0.0:
+		return
+	_heal_frac += amount
+	var whole := floori(_heal_frac)
+	if whole <= 0:
+		return
+	_heal_frac -= whole
+	var applied := mini(whole, data.max_hp - hp)
+	hp += applied
+	var overflow := whole - applied
+	if healer and overflow > 0 and healer.data.overheal_max > 0:
+		shield = minf(healer.data.overheal_max, shield + overflow)
+		_shield_age = 0.0
+	if healer and healer != self and healer.get("ult_charge") != null:
+		healer.ult_charge = minf(healer.data.ult_cost, healer.ult_charge + applied)
+
+
+func apply_slow(amount: float, duration: float) -> void:
+	_slow = maxf(_slow if _slow_t > 0.0 else 0.0, amount)
+	_slow_t = maxf(_slow_t, duration)
+
+
+func apply_stun(duration: float) -> void:
+	_stun_t = maxf(_stun_t, duration)
+	_pending.clear()
+
+
+func knockback(impulse: Vector3) -> void:
+	velocity = impulse
+	_knock_t = 0.35
+
+
+func is_stunned() -> bool:
+	return _stun_t > 0.0
+
+
 ## Réapparition : PV pleins, munitions pleines, l'ultime est conservé.
 func respawn(at: Vector3, facing_yaw: float) -> void:
 	alive = true
 	hp = data.max_hp
+	shield = 0.0
+	_slow_t = 0.0
+	_stun_t = 0.0
+	_knock_t = 0.0
 	collision_layer = 2
 	collision_mask = 1 | 2
 	velocity = Vector3.ZERO
@@ -271,10 +345,10 @@ func respawn(at: Vector3, facing_yaw: float) -> void:
 func _build_body() -> void:
 	var shape := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
-	capsule.radius = 0.4
-	capsule.height = 1.8
+	capsule.radius = data.body_radius
+	capsule.height = data.body_height
 	shape.shape = capsule
-	shape.position.y = 0.9
+	shape.position.y = data.body_height * 0.5
 	add_child(shape)
 
 	if data.model_scene:
@@ -283,6 +357,7 @@ func _build_body() -> void:
 		add_child(model)
 		model.setup(data.model_scene, data.outfit_script)
 		model.position.y = data.model_lift
+		model.scale = Vector3.ONE * data.model_scale
 		return
 	# Capsule de prototypage en attendant le modèle 3D.
 	var body := MeshInstance3D.new()

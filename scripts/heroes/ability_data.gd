@@ -6,9 +6,14 @@ enum Kind {
 	DASH, ## dash dans la direction du stick (speed, duration)
 	THROWABLE, ## objet lancé qui explose après un délai (throw_*, fuse, radius, damage, min_damage_ratio)
 	MULTI_DASH, ## série de dashes qui blessent les ennemis traversés (count, speed, duration, gap, damage, radius)
+	BARRIER, ## mur destructible devant le héros (hp, width, height, duration)
+	CHARGE, ## charge vers l'avant qui blesse et repousse (speed, duration, damage, radius, knockback, stun)
+	LEAP_SLAM, ## bond vers l'endroit visé puis impact au sol (radius, damage, knockback, stun)
+	ZONE, ## zone au sol : soin pour les alliés et/ou ralentissement des ennemis (radius, heal, slow, zone_duration)
 }
 
 @export var display_name := ""
+@export var icon := "" ## pictogramme du HUD : dash, parcel, ult, wall, charge, slam, can, gas, fountain
 @export var kind: Kind = Kind.DASH
 @export var cooldown := 5.0
 @export_group("Mouvement")
@@ -25,3 +30,16 @@ enum Kind {
 @export var throw_up := 4.0
 @export var throw_gravity := 18.0
 @export var fuse := 1.0
+@export var explode_on_impact := false ## explose au premier contact au lieu de se coller
+@export var object_color := Color(0.78, 0.52, 0.28) ## couleur de l'objet lancé
+@export_group("Soin et contrôle")
+@export var heal := 0 ## soin (instantané) ou soin par seconde (zone)
+@export var slow := 0.0 ## ralentissement des ennemis (0,4 = -40 %)
+@export var stun := 0.0 ## étourdissement (s)
+@export var knockback := 0.0 ## vitesse de projection (m/s)
+@export var zone_duration := 0.0 ## durée de la zone (s) ; 0 = pas de zone
+@export var placed_on_self := false ## la zone apparaît aux pieds du héros au lieu d'être lancée
+@export_group("Mur")
+@export var hp := 0
+@export var width := 4.0
+@export var height := 2.5

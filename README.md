@@ -3,6 +3,18 @@
 Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette.
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 2b : Brikk, Doc Fizz et choix du héros
+
+On choisit son héros avant chaque partie ou entraînement. Chaque équipe compte 1 tank, 2 DPS et 1 soutien.
+
+| Héros | Rôle | PV | Arme | LB | RB | Y (ultime) | Passif |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Brikk | Tank | 600 | Canon à briques (lent, dégâts de zone) | Mur de briques (600 PV, 8 s) | Coup de bélier (projette, étourdit) | Démolition (bond + impact 8 m) | -20 % de dégâts de face |
+| Zip | DPS | 250 | Pistolet à clous | Accélération | Colis piégé | Livraison express | Double saut |
+| Doc Fizz | Soutien | 250 | Pistolet à soda (soigne les alliés, blesse les ennemis) | Canette pétillante (soin de zone) | Gaz collant (ralentit de 40 %) | Fontaine géante (60 PV/s pendant 6 s) | Soin en trop transformé en bouclier |
+
+Nouvelles briques d'aptitudes : `barrier`, `charge`, `leap_slam` et `zone`. Les héros gèrent désormais le soin, le bouclier, le ralentissement, l'étourdissement et la projection. Les bots soignent leurs alliés, compensent la chute des projectiles lents et utilisent toutes les aptitudes (`tests/abilities_usage_test.gd`).
+
 ## Phase 2a : 4v4 contre des bots, mode Point de contrôle
 
 Le menu principal propose une **partie 4v4** (toi et 3 bots contre 4 bots) ou l'**entraînement** avec les mannequins.

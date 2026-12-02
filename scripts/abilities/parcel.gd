@@ -1,9 +1,12 @@
 extends Node3D
-## Colis piégé : vol en cloche, se colle à la première surface touchée, clignote de plus en plus vite
-## puis explose (dégâts de zone dégressifs, bloqués par les murs).
+## Objet lancé : vol en cloche, puis explosion. Selon la fiche de l'aptitude :
+## - Colis piégé : se colle, clignote de plus en plus vite, explose (dégâts dégressifs, bloqués par les murs) ;
+## - Canette pétillante : explose à l'impact et soigne les alliés proches ;
+## - Gaz collant : explose à l'impact et laisse une zone qui ralentit les ennemis.
 
 const Palette := preload("res://scripts/core/palette.gd")
 const Teams := preload("res://scripts/core/teams.gd")
+const ZoneArea := preload("res://scripts/world/zone_area.gd")
 
 var data: AbilityData
 var thrower: Node
@@ -18,10 +21,19 @@ func _ready() -> void:
 	top_level = true
 	_fuse = data.fuse
 	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = Vector3(0.35, 0.28, 0.35)
-	mesh.mesh = box
-	_mat = Palette.toon(Color(0.78, 0.52, 0.28))
+	if data.icon == "parcel":
+		var box := BoxMesh.new()
+		box.size = Vector3(0.35, 0.28, 0.35)
+		mesh.mesh = box
+	else:
+		var can := CylinderMesh.new()
+		can.top_radius = 0.09
+		can.bottom_radius = 0.09
+		can.height = 0.26
+		can.radial_segments = 10
+		mesh.mesh = can
+		mesh.rotation.x = PI / 2
+	_mat = Palette.toon(data.object_color)
 	_mat.emission_enabled = true
 	_mat.emission = Color(1.0, 0.2, 0.2)
 	mesh.material_override = _mat
@@ -47,9 +59,13 @@ func _physics_process(delta: float) -> void:
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	if is_instance_valid(thrower):
 		query.exclude = [thrower.get_rid()]
+	query.collision_mask = 1 | 2 # décor et personnages
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		global_position = hit.position + hit.normal * 0.15
+		if data.explode_on_impact:
+			_explode()
+			return
 		_stuck = true
 		return
 	global_position = to
@@ -57,10 +73,29 @@ func _physics_process(delta: float) -> void:
 
 
 func _explode() -> void:
-	Game.mark("explosion du colis")
+	Game.mark("explosion : " + data.display_name)
 	var center := global_position
+	if data.zone_duration > 0.0 and is_instance_valid(thrower):
+		var z := ZoneArea.new()
+		z.owner_hero = thrower
+		z.radius = data.radius
+		z.duration = data.zone_duration
+		z.heal_per_second = 0.0
+		z.slow = data.slow
+		z.color = data.object_color
+		get_parent().add_child(z)
+		var ground := PhysicsRayQueryParameters3D.create(center, center + Vector3.DOWN * 6.0)
+		ground.collision_mask = 1
+		var g := get_world_3d().direct_space_state.intersect_ray(ground)
+		z.global_position = g.position if not g.is_empty() else center
+	if data.heal > 0 and is_instance_valid(thrower):
+		for h in get_tree().get_nodes_in_group("heroes"):
+			if h.alive and not Teams.are_enemies(thrower, h) and center.distance_to(h.aim_point()) <= data.radius:
+				h.heal(data.heal, thrower)
 	var space := get_world_3d().direct_space_state
 	for node in get_tree().get_nodes_in_group("damageable"):
+		if data.damage <= 0:
+			break
 		if not node.is_targetable() or not Teams.are_enemies(thrower, node):
 			continue
 		var point: Vector3 = node.aim_point()
@@ -87,7 +122,7 @@ func _spawn_blast(at: Vector3) -> void:
 	sphere.radial_segments = 24
 	sphere.rings = 12
 	blast.mesh = sphere
-	var mat := Palette.toon(Color(1.0, 0.6, 0.15), true)
+	var mat := Palette.toon(Color(1.0, 0.6, 0.15) if data.damage > 0 else data.object_color, true)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color.a = 0.7
 	blast.material_override = mat

@@ -32,7 +32,8 @@ func _ready() -> void:
 	add_child(arena)
 	Arena.build(arena)
 
-	hero = _make_hero(0, "Toi")
+	Game.player_team = 0
+	hero = _make_hero(0, "Toi", Game.player_hero)
 	hero.name = "Hero"
 	hero.position = Vector3(0, 0, 20)
 	add_child(hero)
@@ -66,9 +67,9 @@ func _ready() -> void:
 	add_child(warmup)
 
 
-func _make_hero(team: int, display_name: String) -> Hero:
+func _make_hero(team: int, display_name: String, hero_id: String) -> Hero:
 	var h := Hero.new()
-	h.data = load("res://heroes/zip.tres")
+	h.data = load("res://heroes/%s.tres" % hero_id)
 	h.team = team
 	h.display_name = display_name
 	return h
@@ -78,10 +79,18 @@ func _setup_match() -> void:
 	mode = ControlPointMode.new()
 	mode.name = "Mode"
 	heroes.append(hero)
-	var names := [["Bleu 1", "Bleu 2", "Bleu 3"], ["Rouge 1", "Rouge 2", "Rouge 3", "Rouge 4"]]
+	# Composition de chaque équipe : 1 tank, 2 DPS, 1 soutien (le joueur prend une des places).
+	var composition := ["brikk", "zip", "zip", "doc_fizz"]
 	for team in 2:
-		for n in names[team]:
-			var bot := _make_hero(team, n)
+		var picks := composition.duplicate()
+		if team == hero.team:
+			picks.erase(Game.player_hero)
+		var used := {}
+		for id in picks:
+			used[id] = used.get(id, 0) + 1
+			var d: HeroData = load("res://heroes/%s.tres" % id)
+			var n: String = d.display_name + ("" if used[id] == 1 else " %d" % used[id])
+			var bot := _make_hero(team, n, id)
 			var brain := BotBrain.new()
 			brain.setup(bot, mode, Settings.bot_difficulty)
 			add_child(bot)
