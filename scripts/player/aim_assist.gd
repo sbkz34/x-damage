@@ -63,7 +63,9 @@ func _find_target(cam: Camera3D, owner_hero: Node) -> Dictionary:
 	var best := {}
 	var best_score := INF
 	for node in cam.get_tree().get_nodes_in_group("aim_targets"):
-		if not node.is_targetable() or not Teams.are_enemies(owner_hero, node):
+		if not node.is_targetable() or node == owner_hero:
+			continue
+		if not Teams.are_enemies(owner_hero, node) and not _healable(owner_hero, node):
 			continue
 		var point: Vector3 = node.aim_point()
 		var to_target := point - origin
@@ -88,3 +90,10 @@ func _find_target(cam: Camera3D, owner_hero: Node) -> Dictionary:
 		best_score = score
 		best = {node = node, dir = dir, angle = angle, cone = cone}
 	return best
+
+
+## Un soigneur (arme qui soigne) est aussi aidé pour viser ses alliés blessés.
+static func _healable(owner_hero: Node, node: Node) -> bool:
+	if owner_hero == null or owner_hero.get("weapon") == null or owner_hero.weapon.data.heal <= 0:
+		return false
+	return node.get("hp") != null and node.hp < node.data.max_hp

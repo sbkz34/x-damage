@@ -7,6 +7,7 @@ extends CanvasLayer
 
 const YELLOW := Color(1.0, 0.8, 0.0)
 const PINK := Color(1.0, 0.24, 0.43)
+const FloatText := preload("res://scripts/world/float_text.gd")
 const SKEW := 10.0 ## inclinaison des formes (style « parallélogramme »)
 
 var hero: Node
@@ -16,6 +17,8 @@ var _crosshair: Crosshair
 var _health: HealthBar
 var _ammo: AmmoCounter
 var _icons := {} ## slot -> AbilityIcon
+var _heal_numbers := {} ## allié -> soin cumulé à afficher (regroupé pour ne pas créer un texte par tir)
+var _heal_t := 0.0
 
 
 # ---------------------------------------------------------------- Formes partagées
@@ -60,11 +63,17 @@ class HUDShapes:
 class Crosshair extends Control:
 	var hit_t := 0.0
 	var kill := false
+	var heal_t := 0.0
 
 	func _process(delta: float) -> void:
-		if hit_t > 0.0:
+		if hit_t > 0.0 or heal_t > 0.0:
 			hit_t = maxf(0.0, hit_t - delta)
+			heal_t = maxf(0.0, heal_t - delta)
 			queue_redraw()
+
+	func show_heal() -> void:
+		heal_t = 0.15
+		queue_redraw()
 
 	func show_hit(killed: bool) -> void:
 		hit_t = 0.14 if killed else 0.1
@@ -82,6 +91,13 @@ class Crosshair extends Control:
 			var col := Color(1.0, 0.25, 0.3) if kill else Color.WHITE
 			for d in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 				draw_line(c + d * 9.0, c + d * 18.0, col, 3.0)
+		if heal_t > 0.0:
+			# Soin confirmé : croix verte
+			var green := Color(0.35, 0.95, 0.55)
+			draw_line(c + Vector2(-14, 0), c + Vector2(14, 0), Color(0, 0, 0, 0.6), 8.0)
+			draw_line(c + Vector2(0, -14), c + Vector2(0, 14), Color(0, 0, 0, 0.6), 8.0)
+			draw_line(c + Vector2(-13, 0), c + Vector2(13, 0), green, 5.0)
+			draw_line(c + Vector2(0, -13), c + Vector2(0, 13), green, 5.0)
 
 
 # ---------------------------------------------------------------- Barre de vie (bas, centre)
@@ -346,14 +362,25 @@ func _ready() -> void:
 
 	if hero:
 		hero.hit_confirmed.connect(_crosshair.show_hit)
+		hero.heal_confirmed.connect(func(target: Node, amount: int) -> void:
+			_crosshair.show_heal()
+			_heal_numbers[target] = _heal_numbers.get(target, 0) + amount)
 	Settings.changed.connect(_apply_scale)
 	get_viewport().size_changed.connect(_apply_scale)
 	_apply_scale()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	if hero == null:
 		return
+	_heal_t -= delta
+	if _heal_t <= 0.0 and not _heal_numbers.is_empty():
+		_heal_t = 0.25
+		for target in _heal_numbers:
+			if is_instance_valid(target):
+				FloatText.spawn(target, target.aim_point() + Vector3.UP * 0.9, "+%d" % _heal_numbers[target],
+					Color(0.45, 1.0, 0.6), 96)
+		_heal_numbers.clear()
 	_health.set_values(hero.hp, hero.data.max_hp, hero.data.display_name, floori(hero.shield))
 	var w = hero.weapon
 	_ammo.set_values(w.ammo, w.data.magazine, w.reload_left, w.data.reload_time)

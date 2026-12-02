@@ -12,12 +12,14 @@ const AbilityFactory := preload("res://scripts/abilities/factory.gd")
 const HeroModel := preload("res://scripts/player/hero_model.gd")
 const PlayerInput := preload("res://scripts/player/player_input.gd")
 const Teams := preload("res://scripts/core/teams.gd")
+const FloatText := preload("res://scripts/world/float_text.gd")
 
 signal hit_confirmed(killed: bool)
 signal ability_used(slot: StringName)
 signal damaged(amount: int, attacker: Node)
 signal died(victim: Node, killer: Node)
 signal respawned
+signal heal_confirmed(target: Node, amount: int) ## émis par le soigneur
 
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 22.0
@@ -292,11 +294,16 @@ func heal(amount: float, healer: Node = null) -> void:
 	var applied := mini(whole, data.max_hp - hp)
 	hp += applied
 	var overflow := whole - applied
+	var shielded := 0
 	if healer and overflow > 0 and healer.data.overheal_max > 0:
+		var before := shield
 		shield = minf(healer.data.overheal_max, shield + overflow)
+		shielded = roundi(shield - before)
 		_shield_age = 0.0
 	if healer and healer != self and healer.get("ult_charge") != null:
 		healer.ult_charge = minf(healer.data.ult_cost, healer.ult_charge + applied)
+	if healer and healer != self and applied + shielded > 0:
+		healer.heal_confirmed.emit(self, applied + shielded)
 
 
 func apply_slow(amount: float, duration: float) -> void:
