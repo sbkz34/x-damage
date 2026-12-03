@@ -298,8 +298,10 @@ func forward_flat() -> Vector3:
 func can_shoot() -> bool:
 	if not alive or _stun_t > 0.0:
 		return false
+	# On ne tire pas pendant un ultime qui prend le contrôle du déplacement (bond de Brikk…) ;
+	# pendant un renforcement (Zip, Gong) ou une zone (Doc Fizz, Bulle), on garde son arme.
 	var ult = abilities.get(&"ultimate")
-	return not (ult and ult.is_active())
+	return not (ult and ult.is_active() and ult.overrides_movement())
 
 
 ## Bout du canon, position lissée (affichage) : point de départ des projectiles.

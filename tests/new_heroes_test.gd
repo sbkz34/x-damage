@@ -43,6 +43,16 @@ func _process(_d):
 			hp0 = h.hp
 			h.deal_damage(dummy, 100, dummy.global_position)
 			check("vol de vie pendant l'ultime (PV %d -> %d)" % [hp0, h.hp], h.hp > hp0)
+			h.global_position = dummy.global_position + Vector3(0, 0, 2.2)
+			h.global_position.y = 0.05
+		46:
+			_face(h, dummy.global_position)
+			dummy.hp = 150
+			hp0 = dummy.hp
+			h.weapon._fire_cd = 0.0
+			h.press(&"fire")
+		50:
+			check("frappe pendant l'ultime, dégâts x1,5 (%d)" % (hp0 - dummy.hp), hp0 - dummy.hp == 72)
 		60:
 			h.change_hero(load("res://heroes/bulle.tres"))
 		62:
