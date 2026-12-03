@@ -129,7 +129,8 @@ func _try_fire(held: bool) -> bool:
 		start_reload()
 		return false
 	_fire_cd = (_fire_cd + data.fire_interval) if held else data.fire_interval
-	ammo -= 1
+	if not hero.has_infinite_ammo():
+		ammo -= 1
 	_shoot()
 	if ammo == 0:
 		start_reload()

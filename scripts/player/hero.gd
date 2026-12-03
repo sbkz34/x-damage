@@ -63,6 +63,11 @@ var _coyote := 0.0
 var _air_jumps_left := 0
 var _heal_frac := 0.0 ## soin fractionnaire en attente (zones de soin)
 var _shield_age := 0.0
+var _buff_t := 0.0 ## renforcement en cours (ultime de Zip)
+var _buff_total := 0.0
+var _buff_speed := 1.0
+var _buff_damage := 1.0
+var _buff_ammo := false
 var _slow := 0.0
 var _slow_t := 0.0
 var _stun_t := 0.0
@@ -165,6 +170,8 @@ func _physics_process(delta: float) -> void:
 	var now := Time.get_ticks_msec()
 	ult_charge = minf(data.ult_cost, ult_charge + data.ult_passive_rate * delta)
 	_slow_t = maxf(0.0, _slow_t - delta)
+	if _buff_t > 0.0:
+		_buff_t = maxf(0.0, _buff_t - delta)
 	_stun_t = maxf(0.0, _stun_t - delta)
 	_knock_t = maxf(0.0, _knock_t - delta)
 	if shield > 0.0:
@@ -198,6 +205,13 @@ func _physics_process(delta: float) -> void:
 					Sfx.play_hero(self, ability.data.sound, -2.0)
 				if slot == &"ultimate":
 					Sfx.play_ult_voice(self, team != Game.player_team)
+				# Effets immédiats de certains ultimes : PV remis au maximum, PV supplémentaires
+				if ability.data.restore_hp and hp < data.max_hp:
+					var restored := data.max_hp - hp
+					hp = data.max_hp
+					healed.emit(restored)
+				if ability.data.bonus_shield > 0:
+					add_shield(ability.data.bonus_shield, ability.data.bonus_shield_hold)
 				Game.mark(String(slot))
 				ability_used.emit(slot)
 
@@ -219,7 +233,8 @@ func _move(delta: float, now: int) -> void:
 	else:
 		_coyote = maxf(0.0, _coyote - delta)
 	_footsteps(delta, on_floor)
-	var wish := wish_direction() * data.move_speed * (1.0 - (_slow if _slow_t > 0.0 else 0.0))
+	var wish := wish_direction() * data.move_speed * (1.0 - (_slow if _slow_t > 0.0 else 0.0)) \
+		* (_buff_speed if _buff_t > 0.0 else 1.0)
 	var accel := GROUND_ACCEL if on_floor else AIR_ACCEL
 	var h := Vector2(velocity.x, velocity.z).move_toward(Vector2(wish.x, wish.z), accel * delta)
 	velocity.x = h.x
@@ -300,6 +315,8 @@ func ult_ratio() -> float:
 func deal_damage(target: Object, amount: int, at: Vector3) -> void:
 	if not Teams.are_enemies(self, target) or target.get("safe") == true:
 		return
+	if _buff_t > 0.0:
+		amount = roundi(amount * _buff_damage)
 	var killed: bool = target.take_hit(amount, at, self)
 	damage_dealt.emit(target, amount)
 	if killed:
@@ -373,7 +390,8 @@ func heal(amount: float, healer: Node = null) -> void:
 	var shielded := 0
 	if healer and overflow > 0 and healer.data.overheal_max > 0:
 		var before := shield
-		shield = minf(healer.data.overheal_max, shield + overflow)
+		# Plafond du bouclier de soin, sans rogner un bouclier plus grand déjà présent (ultime de Doc Fizz)
+		shield = maxf(shield, minf(healer.data.overheal_max, shield + overflow))
 		shielded = roundi(shield - before)
 		_shield_age = 0.0
 	if healer and healer != self and healer.get("ult_charge") != null:
@@ -384,6 +402,40 @@ func heal(amount: float, healer: Node = null) -> void:
 			_recent_healers[healer] = Time.get_ticks_msec()
 	if healer and healer != self and applied + shielded > 0:
 		healer.heal_confirmed.emit(self, applied + shielded)
+
+
+## Renforcement temporaire : vitesse, dégâts, munitions illimitées (le chargeur est rempli tout de suite).
+func start_buff(duration: float, speed_mult: float, damage_mult: float, infinite_ammo: bool) -> void:
+	_buff_t = duration
+	_buff_total = duration
+	_buff_speed = speed_mult
+	_buff_damage = damage_mult
+	_buff_ammo = infinite_ammo
+	if infinite_ammo and weapon:
+		weapon.refill()
+
+
+func end_buff() -> void:
+	_buff_t = 0.0
+
+
+func buff_left() -> float:
+	return _buff_t
+
+
+func buff_ratio() -> float:
+	return _buff_t / _buff_total if _buff_total > 0.0 else 0.0
+
+
+func has_infinite_ammo() -> bool:
+	return _buff_t > 0.0 and _buff_ammo
+
+
+## PV supplémentaires temporaires (bouclier), qui tiennent « hold » secondes avant de s'épuiser.
+func add_shield(amount: float, hold: float) -> void:
+	shield += amount
+	_shield_age = 3.0 - hold
+	healed.emit(roundi(amount))
 
 
 func apply_slow(amount: float, duration: float) -> void:
@@ -425,6 +477,7 @@ func respawn(at: Vector3, facing_yaw: float) -> void:
 	_slow_t = 0.0
 	_stun_t = 0.0
 	_knock_t = 0.0
+	_buff_t = 0.0
 	if pending_data:
 		change_hero(pending_data)
 		pending_data = null

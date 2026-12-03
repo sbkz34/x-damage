@@ -140,9 +140,9 @@ On choisit son héros avant chaque partie ou entraînement. Chaque équipe compt
 
 | Héros | Rôle | PV | Arme | LB | RB | Y (ultime) | Passif |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Brikk | Tank | 600 | Canon à briques (lent, dégâts de zone) | Mur de briques (600 PV, 8 s) | Coup de bélier (projette, étourdit) | Démolition (bond + impact 8 m) | -20 % de dégâts de face |
-| Zip | DPS | 250 | Pistolet à clous | Accélération | Colis piégé | Livraison express | Double saut |
-| Doc Fizz | Soutien | 250 | Pistolet à soda (soigne les alliés, blesse les ennemis) | Canette pétillante (soin de zone) | Gaz collant (ralentit de 40 %) | Fontaine géante (60 PV/s pendant 6 s) | Soin en trop transformé en bouclier |
+| Brikk | Tank | 600 | Canon à briques (lent, dégâts de zone) | Mur de briques (600 PV, 8 s) | Coup de bélier (projette, étourdit) | Démolition (PV remis au maximum, bond + impact 8 m) | -20 % de dégâts de face |
+| Zip | DPS | 250 | Pistolet à clous | Accélération | Colis piégé | Livraison express (5 s : +50 % de vitesse, +40 % de dégâts, munitions illimitées) | Double saut |
+| Doc Fizz | Soutien | 250 | Pistolet à soda (soigne les alliés, blesse les ennemis) | Canette pétillante (soin de zone) | Gaz collant (ralentit de 40 %) | Fontaine géante (+100 PV supplémentaires pour Doc, puis 60 PV/s pendant 6 s) | Soin en trop transformé en bouclier |
 
 Nouvelles briques d'aptitudes : `barrier`, `charge`, `leap_slam` et `zone`. Les héros gèrent désormais le soin, le bouclier, le ralentissement, l'étourdissement et la projection. Les bots soignent leurs alliés, compensent la chute des projectiles lents et utilisent toutes les aptitudes (`tests/abilities_usage_test.gd`).
 
@@ -168,7 +168,7 @@ Zip, DPS mobile, joue avec le kit complet défini dans `heroes/zip.tres` :
 | Accélération (LB) | Dash dans la direction du stick, recharge de 4 s |
 | Colis piégé (RB) | Colis lancé qui se colle et explose après 1 s (90 dégâts au centre, rayon 4 m), recharge de 8 s |
 | Passif | Double saut |
-| Livraison express (Y) | 3 dashes qui traversent et blessent les ennemis (70 dégâts chacun). L'ultime se charge en infligeant des dégâts. |
+| Livraison express (Y) | Pendant 5 s : +50 % de vitesse, +40 % de dégâts, munitions illimitées (∞ dans le HUD). L'ultime se charge en infligeant des dégâts. |
 
 | Action | Manette | Clavier/souris (PC) |
 | --- | --- | --- |

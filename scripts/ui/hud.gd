@@ -185,6 +185,9 @@ class HealthBar extends Control:
 ## Arme principale et munitions, en bas à gauche (comme dans Marvel Rivals).
 class AmmoCounter extends Control:
 	var weapon_name := ""
+	var infinite := false ## munitions illimitées (ultime de Zip)
+	var buff := 0.0 ## part restante du renforcement (0 = aucun)
+	var _was_special := false
 	var ammo := 0
 	var magazine := 0
 	var reloading := 0.0
@@ -195,8 +198,10 @@ class AmmoCounter extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func set_values(a: int, m: int, reload_left: float, reload_time: float) -> void:
-		if a == ammo and m == magazine and reload_left <= 0.0 and reloading <= 0.0:
+		var special := buff > 0.0 or infinite
+		if a == ammo and m == magazine and reload_left <= 0.0 and reloading <= 0.0 and not special and not _was_special:
 			return
+		_was_special = special
 		ammo = a
 		magazine = m
 		reloading = reload_left
@@ -215,10 +220,18 @@ class AmmoCounter extends Control:
 		# Munitions : chargeur, gros chiffre, capacité
 		for i in 3:
 			HUDShapes.parallelogram(self, Rect2(4 + i * 10, 40, 6, 26), Color(1, 1, 1, 0.35 + i * 0.2), 3)
-		var ammo_text := "%d" % ammo
-		var ammo_w := HUDShapes.width(font, ammo_text, 48)
-		HUDShapes.text(self, font, Vector2(42, 70), ammo_text, 48, Color(1.0, 0.4, 0.4) if low else Color.WHITE)
-		HUDShapes.text(self, font, Vector2(48 + ammo_w, 70), "/ %d" % magazine, 22, Color(1, 1, 1, 0.6))
+		if infinite:
+			HUDShapes.text(self, font, Vector2(42, 72), "∞", 56, YELLOW)
+			HUDShapes.text(self, font, Vector2(92, 66), "MUNITIONS ILLIMITÉES", 15, YELLOW)
+		else:
+			var ammo_text := "%d" % ammo
+			var ammo_w := HUDShapes.width(font, ammo_text, 48)
+			HUDShapes.text(self, font, Vector2(42, 70), ammo_text, 48, Color(1.0, 0.4, 0.4) if low else Color.WHITE)
+			HUDShapes.text(self, font, Vector2(48 + ammo_w, 70), "/ %d" % magazine, 22, Color(1, 1, 1, 0.6))
+		if buff > 0.0:
+			# Durée restante du renforcement
+			HUDShapes.parallelogram(self, Rect2(0, 82, 220, 6), Color(0, 0, 0, 0.5), 3)
+			HUDShapes.parallelogram(self, Rect2(0, 82, 220 * buff, 6), YELLOW, 3)
 		if reloading > 0.0:
 			var ratio := 1.0 - reloading / maxf(reload_total, 0.01)
 			HUDShapes.parallelogram(self, Rect2(0, 82, 220, 6), Color(0, 0, 0, 0.5), 3)
@@ -526,6 +539,8 @@ func _process(delta: float) -> void:
 		_damage_numbers.clear()
 	_health.set_values(hero.hp, hero.data.max_hp, hero.data.display_name, floori(hero.shield))
 	var w = hero.weapon
+	_ammo.infinite = hero.has_infinite_ammo()
+	_ammo.buff = hero.buff_ratio()
 	_ammo.set_values(w.ammo, w.data.magazine, w.reload_left, w.data.reload_time)
 	for slot in _icons:
 		var icon: AbilityIcon = _icons[slot]

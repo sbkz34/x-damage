@@ -8,6 +8,7 @@ const Barrier := preload("res://scripts/abilities/barrier.gd")
 const Charge := preload("res://scripts/abilities/charge.gd")
 const LeapSlam := preload("res://scripts/abilities/leap_slam.gd")
 const Zone := preload("res://scripts/abilities/zone.gd")
+const Buff := preload("res://scripts/abilities/buff.gd")
 
 
 static func create(data: AbilityData, hero: Node) -> RefCounted:
@@ -29,6 +30,8 @@ static func create(data: AbilityData, hero: Node) -> RefCounted:
 			ability = LeapSlam.new()
 		AbilityData.Kind.ZONE:
 			ability = Zone.new()
+		AbilityData.Kind.BUFF:
+			ability = Buff.new()
 	ability.data = data
 	ability.hero = hero
 	return ability

@@ -63,6 +63,7 @@ radius = 8.0
 min_damage_ratio = 0.5
 knockback = 10.0
 stun = 1.0
+restore_hp = true
 sound = "dash"
 impact_sound = "slam"
 

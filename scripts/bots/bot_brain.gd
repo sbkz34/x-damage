@@ -195,6 +195,9 @@ func _ability_target(d: AbilityData) -> Variant:
 		AbilityData.Kind.MULTI_DASH, AbilityData.Kind.LEAP_SLAM:
 			if target and td < (10.0 if d.kind == AbilityData.Kind.MULTI_DASH else 13.0):
 				return true
+			# Ultime qui remet les PV au maximum : aussi une bouée de secours
+			if d.restore_hp and target and td < 20.0 and hp_ratio < 0.3:
+				return true
 		AbilityData.Kind.THROWABLE:
 			if d.heal > 0:
 				var ally := _injured_ally(18.0, 0.65)
@@ -207,6 +210,9 @@ func _ability_target(d: AbilityData) -> Variant:
 				return true
 		AbilityData.Kind.CHARGE:
 			if target and td > 2.5 and td < 9.0:
+				return true
+		AbilityData.Kind.BUFF:
+			if target and td < 22.0:
 				return true
 		AbilityData.Kind.ZONE:
 			if d.placed_on_self:

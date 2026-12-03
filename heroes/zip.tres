@@ -50,14 +50,12 @@ impact_sound = "explosion"
 script = ExtResource("3_ability")
 display_name = "Livraison express"
 icon = "ult"
-kind = 2
+kind = 7
 cooldown = 0.0
-speed = 26.0
-duration = 0.2
-count = 3
-gap = 0.15
-damage = 70
-radius = 1.6
+duration = 5.0
+speed_mult = 1.5
+damage_mult = 1.4
+infinite_ammo = true
 sound = "ult_dash"
 
 [resource]

@@ -67,6 +67,8 @@ radius = 7.0
 zone_duration = 6.0
 placed_on_self = true
 object_color = Color(0.35, 0.95, 0.55, 1)
+bonus_shield = 100
+bonus_shield_hold = 6.0
 sound = "fountain"
 
 [resource]
