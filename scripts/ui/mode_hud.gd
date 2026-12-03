@@ -24,6 +24,9 @@ var _visible_enemies := {}
 var _los_t := 0.0
 var _round_banner := ""
 var _round_banner_t := 0.0
+var _last_count := -1 ## dernier chiffre affiché par un compte à rebours (pour le « bip »)
+var _go_t := 0.0 ## « C'EST PARTI ! » affiché après le compte à rebours
+var _was_setup := false
 
 
 class Overlay extends Control:
@@ -62,7 +65,27 @@ func _process(delta: float) -> void:
 		_refresh_visibility()
 	if mode.phase == ControlPointMode.Phase.MATCH_END and mode.phase_left <= 0.0:
 		Game.back_to_menu()
+	_tick_countdown_sounds(delta)
 	_overlay.queue_redraw()
+
+
+## « Bip » à chaque seconde des derniers instants d'un compte à rebours, et son de départ.
+func _tick_countdown_sounds(delta: float) -> void:
+	_go_t = maxf(0.0, _go_t - delta)
+	var setup := mode.phase == ControlPointMode.Phase.SETUP
+	if _was_setup and not setup:
+		_go_t = 1.4
+		Sfx.play_2d(self, "point_won", -2.0)
+	_was_setup = setup
+	var left := -1.0
+	if setup:
+		left = mode.phase_left
+	elif not player.alive and mode.phase < ControlPointMode.Phase.ROUND_END:
+		left = mode.respawn_left(player)
+	var count := ceili(left) if left > 0.0 else -1
+	if count != _last_count and count > 0 and count <= 5:
+		Sfx.play_2d(self, "ui_move", -2.0)
+	_last_count = count
 
 
 func _on_kill(killer: Node, victim: Node) -> void:
@@ -145,6 +168,8 @@ func _draw_top(c: Control, font: Font) -> void:
 func _instruction() -> String:
 	var mine: int = player.team
 	match mode.phase:
+		ControlPointMode.Phase.SETUP:
+			return ""
 		ControlPointMode.Phase.LOCKED:
 			return "Le point s'ouvre dans %d" % ceili(mode.phase_left)
 		ControlPointMode.Phase.ROUND_END, ControlPointMode.Phase.MATCH_END:
@@ -246,24 +271,61 @@ func _draw_center(c: Control, font: Font) -> void:
 		_text_centered(c, font, center + Vector2(0, -10), "%d - %d" % [mode.rounds[player.team], mode.rounds[1 - player.team]], 26, Color.WHITE)
 		_text_centered(c, font, center + Vector2(0, 24), "Retour au menu dans %d" % ceili(maxf(mode.phase_left, 0.0)), 18, Color(1, 1, 1, 0.8))
 		return
+	if mode.phase == ControlPointMode.Phase.SETUP:
+		var title := "LA PARTIE COMMENCE DANS" if mode.round_number == 1 else "MANCHE %d DANS" % mode.round_number
+		_panel_text(c, font, center + Vector2(0, -222), title, 30, Color.WHITE)
+		_big_number(c, font, center + Vector2(0, -122), mode.phase_left)
+		_text_centered(c, font, center + Vector2(0, -36), _hero_hint(), 18, Color(1, 1, 1, 0.85))
+		return
+	if _go_t > 0.0:
+		var a := minf(1.0, _go_t / 0.4)
+		_panel_text(c, font, center + Vector2(0, -90), "C'EST PARTI !", 56, Color(1.0, 0.8, 0.0, a))
+	if player.alive and player.safe and mode.phase < ControlPointMode.Phase.ROUND_END:
+		_text_centered(c, font, Vector2(center.x, c.size.y - 120), "  ·  ".join(["ZONE PROTÉGÉE", _hero_hint()]).trim_suffix("  ·  "), 17,
+			Teams.BLUE.lightened(0.45))
 	if _round_banner_t > 0.0:
 		_panel_text(c, font, center + Vector2(0, -70), _round_banner, 48, Color(1.0, 0.8, 0.0))
 		_text_centered(c, font, center + Vector2(0, -28), "Manche %d dans %d" % [mode.round_number + 1, ceili(mode.phase_left)], 18, Color.WHITE)
 	if not player.alive:
-		var respawn_text := "Réapparition dans %d" % ceili(mode.respawn_left(player))
 		var rig = player.rig
+		# Grand compte à rebours de réapparition, au centre
+		if mode.phase < ControlPointMode.Phase.ROUND_END:
+			_big_number(c, font, center + Vector2(0, -150), mode.respawn_left(player))
+			_text_centered(c, font, center + Vector2(0, -60), "RÉAPPARITION", 18, Color(1, 1, 1, 0.9))
+			var parts := []
+			if player.pending_data:
+				parts.append("Prochain héros : " + player.pending_data.display_name)
+			if _hero_hint() != "":
+				parts.append(_hero_hint())
+			_text_centered(c, font, center + Vector2(0, -36), "  ·  ".join(parts), 16, Color(1, 1, 1, 0.8))
 		if rig.view == CameraRig.View.KILLCAM:
 			var killer: Node = mode.killer_of(player)
 			var by: String = (" PAR " + killer.display_name.to_upper()) if killer and killer != player else ""
 			_panel_text(c, font, Vector2(center.x, c.size.y - 190), "ÉLIMINÉ" + by, 30, Teams.RED.lightened(0.2))
 			if killer and killer.get("hp") != null and killer.alive:
 				_text_centered(c, font, Vector2(center.x, c.size.y - 152), "%s  ·  %d PV restants" % [killer.data.display_name, killer.hp], 18, Color(1, 1, 1, 0.85))
-			_text_centered(c, font, Vector2(center.x, c.size.y - 124), respawn_text, 18, Color.WHITE)
 		else:
 			var who: String = rig.spectated.display_name if rig.spectated else "aucun allié en vie"
 			_panel_text(c, font, Vector2(center.x, c.size.y - 190), "SPECTATEUR  ·  " + who.to_upper(), 24, Teams.BLUE.lightened(0.3))
-			_text_centered(c, font, Vector2(center.x, c.size.y - 152), "LB / RB : changer d'allié", 16, Color(1, 1, 1, 0.75))
-			_text_centered(c, font, Vector2(center.x, c.size.y - 124), respawn_text, 20, Color.WHITE)
+			_text_centered(c, font, Vector2(center.x, c.size.y - 152), Controls.hint("LB / RB : changer d'allié", "◀  ▶ : changer d'allié"), 16, Color(1, 1, 1, 0.75))
+
+
+## Très grand chiffre de compte à rebours, qui « tape » au début de chaque seconde.
+func _big_number(c: Control, font: Font, p: Vector2, seconds: float) -> void:
+	var n := maxi(1, ceili(seconds))
+	var frac := seconds - floorf(seconds) if seconds > 0.0 else 0.0
+	var pop := 1.0 + 0.25 * smoothstep(0.75, 1.0, frac)
+	var size := int(96 * pop)
+	var color := Color(1.0, 0.8, 0.0) if n <= 3 else Color.WHITE
+	c.draw_circle(p, 64, Color(0, 0, 0, 0.45))
+	c.draw_arc(p, 64, 0, TAU, 48, Color(color, 0.8), 3, true)
+	# Chiffre centré dans le cercle (hauteur des chiffres ≈ 0,7 × la taille de police)
+	_text_centered(c, font, p + Vector2(0, size * 0.36), str(n), size, color)
+
+
+## Rappel de la commande de changement de héros (au doigt, le bouton est déjà à l'écran).
+func _hero_hint() -> String:
+	return Controls.hint("Croix ↑ : changer de héros", "")
 
 
 func _panel_text(c: Control, font: Font, p: Vector2, text: String, size: int, color: Color) -> void:

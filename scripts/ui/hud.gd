@@ -267,7 +267,8 @@ class AbilityIcon extends Control:
 				Color(0, 0, 0, 0.45), SKEW * h / rect.size.y)
 			var tw := HUDShapes.width(font, cooldown_text, 30)
 			HUDShapes.text(self, font, center + Vector2(-tw * 0.5, 11), cooldown_text, 30, Color.WHITE)
-		HUDShapes.button_badge(self, font, Vector2(center.x, rect.end.y + 16), button)
+		if not Controls.touch_active():
+			HUDShapes.button_badge(self, font, Vector2(center.x, rect.end.y + 16), button)
 
 	func _draw_ult(font: Font) -> void:
 		var center := Vector2(size.x * 0.5, 78)
@@ -286,7 +287,8 @@ class AbilityIcon extends Control:
 		var tw := HUDShapes.width(font, label, fs)
 		draw_string(font, center + Vector2(-tw * 0.5, 28), label, HORIZONTAL_ALIGNMENT_LEFT, -1, fs,
 			YELLOW if available or active else Color.WHITE)
-		HUDShapes.button_badge(self, font, Vector2(center.x, center.y + radius + 8), button)
+		if not Controls.touch_active():
+			HUDShapes.button_badge(self, font, Vector2(center.x, center.y + radius + 8), button)
 
 	func _draw_glyph(c: Vector2, s: float, col: Color) -> void:
 		match glyph:
@@ -475,6 +477,7 @@ func _ready() -> void:
 						_badges.add("assist", _name_of(victim)))
 		hero.damaged.connect(func(_amount: int, _attacker: Node) -> void: _play("hurt", 140))
 		hero.healed.connect(_health.show_healed)
+		hero.hero_changed.connect(refresh_hero)
 		hero.heal_confirmed.connect(func(target: Node, amount: int) -> void:
 			_crosshair.show_heal()
 			_play("heal", 60)
@@ -519,6 +522,26 @@ func _process(delta: float) -> void:
 			icon.cooldown_ratio = ability.cooldown_left / maxf(ability.data.cooldown, 0.01)
 			icon.cooldown_text = ("%d" % ceili(ability.cooldown_left)) if ability.cooldown_left >= 1.0 \
 				else ("%.1f" % ability.cooldown_left)
+
+
+## Nouveau héros : icônes et noms des aptitudes.
+func refresh_hero() -> void:
+	var defaults := {&"ability_1": "dash", &"ability_2": "parcel", &"ultimate": "ult"}
+	for slot in _icons:
+		var ability_data: AbilityData = hero.data.get(String(slot))
+		var icon: AbilityIcon = _icons[slot]
+		icon.glyph = ability_data.icon if ability_data and ability_data.icon != "" else defaults[slot]
+		icon.ability_name = ability_data.display_name if ability_data else ""
+		icon.visible = true
+
+
+## Zone d'écran d'une icône d'aptitude (les commandes tactiles s'en servent comme bouton).
+func icon_rect(slot: StringName) -> Rect2:
+	var icon: Control = _icons.get(slot)
+	if icon == null or not icon.is_visible_in_tree():
+		return Rect2()
+	var xf := icon.get_global_transform()
+	return Rect2(xf.origin, icon.size * xf.get_scale())
 
 
 func _play(sound: String, min_interval_ms: int) -> void:

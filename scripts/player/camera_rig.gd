@@ -60,11 +60,28 @@ func _unhandled_input(event: InputEvent) -> void:
 		_update_transform()
 
 
+## Visée au doigt : appliquée dès l'événement de glissement, comme la souris.
+func touch_look(relative: Vector2) -> void:
+	if view != View.PLAYER:
+		return
+	var k := deg_to_rad(Settings.touch_sens / 100.0)
+	var inv := -1.0 if Settings.invert_y else 1.0
+	yaw = wrapf(yaw - relative.x * k, -PI, PI)
+	pitch = clampf(pitch - relative.y * k * inv, PITCH_MIN, PITCH_MAX)
+	_update_transform()
+
+
+## Allié suivant / précédent en vue spectateur (boutons tactiles).
+func spectate_step(step: int) -> void:
+	if view == View.SPECTATE:
+		_start_spectate(step)
+
+
 func _process(delta: float) -> void:
 	if view != View.PLAYER:
 		_process_death_view(delta)
 		return
-	var look := Controls.get_look_stick()
+	var look := Vector2.ZERO if target.input_locked else Controls.get_look_stick()
 	var assist := _assist.process(camera, target, look,
 		Controls.get_move(), Settings.aim_assist)
 	look = assist.look

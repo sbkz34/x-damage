@@ -3,6 +3,42 @@
 Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette.
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 2d : tactile, comptes à rebours, changement de héros, bases protégées
+
+### Commandes tactiles
+
+Elles s'affichent dès qu'on touche l'écran, et disparaissent dès qu'on reprend la manette. Le réglage « Commandes tactiles » permet aussi de les afficher toujours ou jamais.
+
+- **Moitié gauche** : un joystick flottant, qui apparaît sous le pouce.
+- **Moitié droite** : glisser pour viser.
+- **Bouton de tir** : on peut viser en glissant sur le bouton pendant qu'on tire. Un second bouton de tir se trouve à gauche (désactivable).
+- **Autres boutons** : saut, rechargement et pause.
+- **Aptitudes** : on touche directement leurs icônes, en bas à droite.
+- **Quand on est mort** : des flèches permettent de changer d'allié observé.
+- **Réactivité** : un appui déclenche l'action immédiatement, et la visée tourne dès le glissement du doigt.
+- **Réglages** : sensibilité tactile, taille des boutons et bouton de tir à gauche. Le menu d'options et le choix du héros s'utilisent aussi au doigt.
+
+### Comptes à rebours
+
+- **Avant chaque manche** : un compte à rebours de 10 s (6 s pour les manches suivantes), portes fermées. Un grand chiffre s'affiche, avec un bip sur les 5 dernières secondes, puis « C'EST PARTI ! ».
+- **À la mort** : un grand compte à rebours de réapparition s'affiche.
+
+### Changement de héros
+
+On peut changer de héros pendant le compte à rebours, quand on est mort, ou dans sa base. À la manette, c'est la croix vers le haut ; au clavier, la touche H ; au doigt, le bouton « Changer de héros ».
+
+- **Vivant** : le changement est immédiat.
+- **Mort** : le nouveau héros s'applique à la réapparition.
+
+### Bases protégées
+
+Chaque base est une zone protégée : on y est invulnérable et on s'y soigne vite (120 PV/s).
+
+- **Rideau lumineux** : il couvre chaque sortie, aux couleurs de l'équipe. L'équipe adverse ne peut pas le traverser, mais les tirs passent.
+- **Ennemi entré quand même** : par un ultime, par exemple, il est repoussé et blessé.
+
+Test : `tests/spawn_test.gd`. Captures : `tests/shots_touch.gd`.
+
 ## Phase 2c : carte « Fête foraine »
 
 La partie 4v4 se joue désormais sur la Fête foraine, une carte symétrique : chaque équipe a la même moitié.

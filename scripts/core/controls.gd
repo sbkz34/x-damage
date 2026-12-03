@@ -9,6 +9,12 @@ const TRIGGER_THRESHOLD := 0.3
 
 ## Manette active : la dernière qui a envoyé un événement.
 var device := 0
+## Commandes tactiles : dernier mode d'entrée utilisé (écran touché = vrai, manette ou clavier = faux).
+var touch_mode := false
+var touch_move := Vector2.ZERO ## joystick virtuel (même convention que le stick gauche)
+var touch_fire := false ## bouton de tir tactile maintenu
+
+signal input_mode_changed
 
 
 func _ready() -> void:
@@ -23,6 +29,13 @@ func _ready() -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventJoypadButton or event is InputEventJoypadMotion:
 		device = event.device
+	# Bascule automatique tactile <-> manette selon la dernière entrée franche
+	if event is InputEventScreenTouch and event.pressed:
+		_set_touch_mode(true)
+	elif (event is InputEventJoypadButton and event.pressed) \
+			or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.6) \
+			or (event is InputEventKey and event.pressed):
+		_set_touch_mode(false)
 	if not Settings.latency_flash:
 		return
 	if (event is InputEventJoypadButton and event.pressed) \
@@ -30,6 +43,27 @@ func _input(event: InputEvent) -> void:
 			or (event is InputEventKey and event.pressed and not event.echo) \
 			or event.is_action_pressed("fire") or event.is_action_pressed("alt_fire"):
 		press_flash.emit()
+
+
+## Commandes tactiles affichées ? (réglage « automatique » : selon la dernière entrée utilisée)
+func touch_active() -> bool:
+	match Settings.touch_controls:
+		1:
+			return true
+		2:
+			return false
+	return touch_mode
+
+
+func _set_touch_mode(on: bool) -> void:
+	if touch_mode != on:
+		touch_mode = on
+		input_mode_changed.emit()
+
+
+## Texte d'un bouton selon le mode d'entrée (manette ou tactile).
+func hint(pad: String, touch: String) -> String:
+	return touch if touch_active() else pad
 
 
 ## Déplacement : x = droite, y = bas (stick vers l'avant = y négatif).
@@ -41,6 +75,8 @@ func get_move() -> Vector2:
 	var keys := Input.get_vector("move_left", "move_right", "move_forward", "move_back", 0.0)
 	if keys != Vector2.ZERO:
 		v = keys
+	if touch_move != Vector2.ZERO:
+		v = touch_move
 	return v.limit_length(1.0)
 
 
@@ -62,14 +98,18 @@ static func shape(v: Vector2, deadzone: float, exponent: float) -> Vector2:
 
 
 func _setup_actions() -> void:
+	# Sur téléphone, Godot transforme aussi chaque toucher en clic de souris : on ne lie donc pas la souris
+	# aux actions de jeu (sinon toucher l'écran tirerait).
+	var mouse := not OS.has_feature("mobile")
 	_action("jump", [_btn(JOY_BUTTON_A), _key(KEY_SPACE)])
 	_action("ability_1", [_btn(JOY_BUTTON_LEFT_SHOULDER), _key(KEY_SHIFT)])
 	_action("ability_2", [_btn(JOY_BUTTON_RIGHT_SHOULDER), _key(KEY_E)])
 	_action("ultimate", [_btn(JOY_BUTTON_Y), _key(KEY_Q)])
 	_action("reload", [_btn(JOY_BUTTON_X), _key(KEY_R)])
 	_action("crouch", [_btn(JOY_BUTTON_B), _key(KEY_C)])
-	_action("fire", [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0), _mouse(MOUSE_BUTTON_LEFT)], TRIGGER_THRESHOLD)
-	_action("alt_fire", [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0), _mouse(MOUSE_BUTTON_RIGHT)], TRIGGER_THRESHOLD)
+	_action("fire", [_axis(JOY_AXIS_TRIGGER_RIGHT, 1.0)] + ([_mouse(MOUSE_BUTTON_LEFT)] if mouse else []), TRIGGER_THRESHOLD)
+	_action("alt_fire", [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)] + ([_mouse(MOUSE_BUTTON_RIGHT)] if mouse else []), TRIGGER_THRESHOLD)
+	_action("hero_change", [_btn(JOY_BUTTON_DPAD_UP), _key(KEY_H)])
 	_action("pause", [_btn(JOY_BUTTON_START), _key(KEY_ESCAPE)])
 	_action("toggle_perf", [_btn(JOY_BUTTON_BACK), _key(KEY_F3)])
 	# Touches physiques (position QWERTY) : WASD = ZQSD sur un clavier AZERTY.

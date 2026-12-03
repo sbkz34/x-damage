@@ -26,6 +26,10 @@ var fov := 80.0
 var aim_assist := 2 ## 0 désactivée, 1 faible, 2 moyenne, 3 forte (manette uniquement)
 var mouse_sens := 0.12 ## degrés par pixel (tests sur PC uniquement)
 var bot_difficulty := 1 ## 0 facile, 1 normal, 2 difficile
+var touch_controls := 0 ## 0 automatique (dès qu'on touche l'écran), 1 toujours, 2 jamais
+var touch_sens := 22.0 ## visée tactile : centièmes de degré par pixel glissé
+var touch_scale := 1.0 ## taille des boutons tactiles
+var touch_left_fire := true ## second bouton de tir à gauche
 
 # Performances (par défaut : réglages validés sur le Poco X8 Pro)
 var fps_cap := 120 ## 0 = illimité
@@ -41,7 +45,7 @@ var latency_flash := false
 const KEYS := [
 	"sens_x_deg", "sens_y_deg", "deadzone_look", "deadzone_move", "curve", "invert_y",
 	"cam_distance", "cam_shoulder", "fov", "aim_assist", "mouse_sens", "bot_difficulty", "fps_cap", "vsync", "render_scale", "shadows", "hud_scale",
-	"show_perf", "latency_flash",
+	"show_perf", "latency_flash", "touch_controls", "touch_sens", "touch_scale", "touch_left_fire",
 ]
 
 

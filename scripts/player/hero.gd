@@ -25,6 +25,7 @@ signal heal_confirmed(target: Node, amount: int) ## émis par le soigneur
 signal healed(amount: int) ## émis par le héros soigné (y compris par lui-même)
 signal damage_dealt(target: Node, amount: int) ## émis par l'attaquant
 signal eliminated(target: Node) ## émis par l'auteur de l'élimination
+signal hero_changed ## le joueur a changé de héros (nouveau kit en place)
 
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 22.0
@@ -32,6 +33,11 @@ const GRAVITY := 20.0
 const COYOTE_TIME := 0.1
 const BUFFER_MS := 100
 const SLOTS: Array[StringName] = [&"ability_1", &"ability_2", &"ultimate"]
+## Calques de collision propres aux bases : portes fermées pendant le compte à rebours (tout le monde),
+## rideau de la base bleue (bloque l'équipe rouge), rideau de la base rouge (bloque l'équipe bleue).
+const LAYER_DOORS := 8
+const LAYER_SPAWN_BLUE := 16
+const LAYER_SPAWN_RED := 32
 
 var data: HeroData
 var team := 0
@@ -47,6 +53,9 @@ var abilities := {} ## slot -> brique d'aptitude
 var hp := 0
 var shield := 0.0 ## bouclier temporaire (soin en trop de Doc Fizz), absorbé avant les PV
 var ult_charge := 0.0
+var safe := false ## dans sa propre base : invulnérable (géré par le mode de jeu)
+var pending_data: HeroData = null ## héros choisi pendant la mort, appliqué à la réapparition
+var input_locked := false ## menu ouvert par-dessus le jeu : le joueur ne contrôle plus son héros
 
 var _jump_pressed_ms := -100000
 var _pending := {} ## slot -> instant de l'appui (ms), pour le tampon d'entrée
@@ -77,7 +86,20 @@ func _ready() -> void:
 	add_to_group("aim_targets")
 	hp = data.max_hp
 	collision_layer = 2 # personnages
-	collision_mask = 1 | 2 # décor + personnages
+	collision_mask = base_mask()
+	_build_kit()
+	ability_used.connect(func(slot: StringName) -> void:
+		if slot == &"ability_2" and model:
+			model.play_throw())
+
+
+## Ce que le héros heurte : décor, personnages, portes des bases (fermées pendant le compte à rebours)
+## et rideau de la base adverse.
+func base_mask() -> int:
+	return 1 | 2 | LAYER_DOORS | (LAYER_SPAWN_RED if team == 0 else LAYER_SPAWN_BLUE)
+
+
+func _build_kit() -> void:
 	_build_body()
 	weapon = Weapon.new()
 	weapon.data = data.weapon
@@ -88,9 +110,31 @@ func _ready() -> void:
 	abilities[&"ultimate"] = AbilityFactory.create(data.ultimate, self)
 	if model:
 		weapon.reload_started.connect(model.play_reload)
-		ability_used.connect(func(slot: StringName) -> void:
-			if slot == &"ability_2":
-				model.play_throw())
+
+
+## Change de héros sur place (dans sa base ou à la réapparition) : nouveau modèle, arme, aptitudes,
+## PV pleins, ultime remis à zéro.
+func change_hero(new_data: HeroData) -> void:
+	if new_data == null or new_data == data:
+		return
+	for ability in abilities.values():
+		if ability and ability.has_method("cancel"):
+			ability.cancel()
+	abilities.clear()
+	_pending.clear()
+	for child in get_children():
+		if child == weapon or child == model or child is CollisionShape3D or child is MeshInstance3D:
+			remove_child(child)
+			child.queue_free()
+	model = null
+	if display_name == data.display_name:
+		display_name = new_data.display_name
+	data = new_data
+	hp = data.max_hp
+	shield = 0.0
+	ult_charge = 0.0
+	_build_kit()
+	hero_changed.emit()
 
 
 ## Appui sur une action (joueur ou bot). Mémorisé 100 ms s'il ne peut pas partir tout de suite.
@@ -252,7 +296,7 @@ func ult_ratio() -> float:
 ## Point d'entrée unique des dégâts infligés par ce héros : pas de tir ami, charge l'ultime,
 ## confirme la touche.
 func deal_damage(target: Object, amount: int, at: Vector3) -> void:
-	if not Teams.are_enemies(self, target):
+	if not Teams.are_enemies(self, target) or target.get("safe") == true:
 		return
 	var killed: bool = target.take_hit(amount, at, self)
 	damage_dealt.emit(target, amount)
@@ -267,7 +311,7 @@ func deal_damage(target: Object, amount: int, at: Vector3) -> void:
 
 # ---------------------------------------------------------------- Cible (dégâts reçus)
 func is_targetable() -> bool:
-	return alive
+	return alive and not safe
 
 
 func aim_point() -> Vector3:
@@ -276,7 +320,7 @@ func aim_point() -> Vector3:
 
 ## Retourne true si ce coup élimine le héros.
 func take_hit(amount: int, _at: Vector3, attacker: Node = null) -> bool:
-	if not alive:
+	if not alive or safe:
 		return false
 	if data.frontal_armor > 0.0 and attacker is Node3D:
 		var to: Vector3 = attacker.global_position - global_position
@@ -379,8 +423,11 @@ func respawn(at: Vector3, facing_yaw: float) -> void:
 	_slow_t = 0.0
 	_stun_t = 0.0
 	_knock_t = 0.0
+	if pending_data:
+		change_hero(pending_data)
+		pending_data = null
 	collision_layer = 2
-	collision_mask = 1 | 2
+	collision_mask = base_mask()
 	velocity = Vector3.ZERO
 	global_position = at
 	rotation.y = facing_yaw

@@ -18,6 +18,15 @@ const SPAWN_Z := 44.0
 const WALL_H := 5.0
 const POINT_RADIUS := 4.0
 const DECK_Y := 0.4 ## hauteur du plancher du manège
+const SPAWN_FRONT_Z := 36.0 ## façade des bases (sorties)
+## Sorties de chaque base : [x début, x fin, hauteur] (gauche, arche, droite)
+const SPAWN_OPENINGS := [[-10.0, -7.0, 4.0], [-3.85, 3.85, 5.7], [7.0, 10.0, 4.0]]
+
+
+## Zone protégée de la base d'une équipe (bleue en +z, rouge en -z).
+static func safe_zone(team: int) -> AABB:
+	var z0 := SPAWN_FRONT_Z if team == 0 else -HALF_Z - 0.5
+	return AABB(Vector3(-14.0, -2.0, z0), Vector3(28.0, 14.0, HALF_Z + 0.5 - SPAWN_FRONT_Z))
 
 const RED := Color(0.9, 0.22, 0.25)
 const YELLOW := Color(1.0, 0.78, 0.2)

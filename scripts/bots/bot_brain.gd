@@ -90,7 +90,7 @@ func _think() -> void:
 	var best: Node3D = null
 	var best_score := INF
 	for h in get_tree().get_nodes_in_group("heroes"):
-		if h == hero or not h.alive or not Teams.are_enemies(hero, h):
+		if h == hero or not h.is_targetable() or not Teams.are_enemies(hero, h):
 			continue
 		var d: float = hero.global_position.distance_to(h.global_position)
 		if d > VIEW_RANGE or not _visible(h):
@@ -209,7 +209,7 @@ func _injured_allies_near(radius: float, below: float) -> int:
 func _visible_enemies() -> int:
 	var n := 0
 	for h in get_tree().get_nodes_in_group("heroes"):
-		if h.alive and Teams.are_enemies(hero, h) and hero.global_position.distance_to(h.global_position) < VIEW_RANGE \
+		if h.is_targetable() and Teams.are_enemies(hero, h) and hero.global_position.distance_to(h.global_position) < VIEW_RANGE \
 				and _visible(h):
 			n += 1
 	return n

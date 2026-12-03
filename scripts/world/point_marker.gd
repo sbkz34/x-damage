@@ -29,7 +29,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	var c := Color(0.95, 0.95, 0.95)
-	if mode.phase == mode.Phase.LOCKED:
+	if mode.phase <= mode.Phase.LOCKED:
 		c = Color(0.45, 0.45, 0.5)
 	elif mode.owner_team >= 0:
 		c = Teams.color_for(mode.owner_team, viewer_team)

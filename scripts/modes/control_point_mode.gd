@@ -4,17 +4,24 @@ extends Node
 ## - elle se capture en y restant sans ennemi (plus vite à plusieurs) ;
 ## - l'équipe qui la tient gagne du pourcentage ; à 100 %, elle remporte la manche ;
 ## - on ne peut pas finir une manche tant que le point est contesté (prolongation) ;
-## - la partie se joue en 2 manches gagnantes ; réapparition 8 s après une élimination.
+## - la partie se joue en 2 manches gagnantes ; réapparition 8 s après une élimination ;
+## - avant chaque manche, compte à rebours portes fermées : chacun reste dans sa base ;
+## - chaque base est une zone protégée : on y est invulnérable, on s'y soigne vite et on peut y changer
+##   de héros ; un ennemi qui y entre (par un ultime, par exemple) est repoussé et blessé.
 
 signal kill_feed(killer: Node, victim: Node)
 signal round_over(winner: int)
 signal match_over(winner: int)
 
-enum Phase { LOCKED, PLAYING, ROUND_END, MATCH_END }
+enum Phase { SETUP, LOCKED, PLAYING, ROUND_END, MATCH_END }
 
 const POINT := Vector3.ZERO
 const RADIUS := 4.0
+const SETUP_TIME := 10.0 ## compte à rebours avant la première manche (portes fermées)
+const SETUP_TIME_NEXT := 6.0 ## avant les manches suivantes
 const LOCK_TIME := 6.0
+const SAFE_HEAL := 120.0 ## PV par seconde dans sa base
+const REPEL_DAMAGE := 30
 const CAPTURE_TIME := 8.0 ## secondes pour capturer seul
 const PERCENT_PER_SECOND := 1.25 ## 80 s de contrôle pour gagner une manche
 const RESPAWN_TIME := 8.0
@@ -23,9 +30,11 @@ const ROUNDS_TO_WIN := 2
 const SPAWN_Z := 27.0 ## distance des bases au point (arène de test ; chaque carte peut la changer)
 
 var spawn_z := SPAWN_Z
+## Zones protégées des bases, par équipe (vides = aucune). Fournies par la carte.
+var safe_zones: Array[AABB] = [AABB(), AABB()]
 var heroes: Array[Node] = []
-var phase: Phase = Phase.LOCKED
-var phase_left := LOCK_TIME
+var phase: Phase = Phase.SETUP
+var phase_left := SETUP_TIME
 var owner_team := -1 ## -1 = neutre
 var capture := [0.0, 0.0] ## progression de capture (0..1) par équipe
 var percent := [0.0, 0.0]
@@ -54,8 +63,14 @@ func _ready() -> void:
 
 func _physics_process(delta: float) -> void:
 	_tick_respawns(delta)
+	_tick_safe_zones(delta)
 	_count_on_point()
 	match phase:
+		Phase.SETUP:
+			phase_left -= delta
+			if phase_left <= 0.0:
+				phase = Phase.LOCKED
+				phase_left = LOCK_TIME
 		Phase.LOCKED:
 			phase_left -= delta
 			if phase_left <= 0.0:
@@ -80,6 +95,18 @@ func spawn_yaw(team: int) -> float:
 	return 0.0 if team == 0 else PI # face au point
 
 
+## Portes des bases fermées (compte à rebours avant la manche).
+func doors_closed() -> bool:
+	return phase == Phase.SETUP
+
+
+## On peut changer de héros pendant le compte à rebours, mort, ou dans sa base.
+func can_change_hero(h: Node) -> bool:
+	if phase == Phase.MATCH_END:
+		return false
+	return phase == Phase.SETUP or not h.alive or h.safe
+
+
 func respawn_left(h: Node) -> float:
 	return _respawn_left.get(h, 0.0)
 
@@ -101,8 +128,8 @@ func bot_goal(h: Node) -> Vector3:
 
 
 func _reset_round(first: bool) -> void:
-	phase = Phase.LOCKED
-	phase_left = LOCK_TIME
+	phase = Phase.SETUP
+	phase_left = SETUP_TIME if first else SETUP_TIME_NEXT
 	owner_team = -1
 	capture = [0.0, 0.0]
 	percent = [0.0, 0.0]
@@ -123,6 +150,23 @@ func _tick_respawns(delta: float) -> void:
 			_respawn_left.erase(h)
 			if phase != Phase.MATCH_END:
 				h.respawn(spawn_point(h.team, _rng.randi_range(0, 3)), spawn_yaw(h.team))
+
+
+func _tick_safe_zones(delta: float) -> void:
+	for h in heroes:
+		if not h.alive:
+			h.safe = false
+			continue
+		var own: AABB = safe_zones[h.team]
+		h.safe = own.has_volume() and own.has_point(h.global_position)
+		if h.safe and h.hp < h.data.max_hp:
+			h.heal(SAFE_HEAL * delta, null)
+		var enemy: AABB = safe_zones[1 - h.team]
+		if enemy.has_volume() and enemy.has_point(h.global_position) and h._knock_t <= 0.0:
+			# Repoussé vers le centre de la carte, et blessé.
+			var out := Vector3(0, 0, -signf(enemy.get_center().z))
+			h.knockback(out * 14.0 + Vector3.UP * 5.0)
+			h.take_hit(REPEL_DAMAGE, h.global_position, null)
 
 
 func _count_on_point() -> void:

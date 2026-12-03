@@ -149,6 +149,7 @@ func _shoot() -> void:
 		if b.team == hero.team:
 			exclude.append(b.get_rid())
 	query.exclude = exclude
+	query.collision_mask = 1 | 2 | 4 # décor, personnages, murs (pas les portes ni les rideaux des bases)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var aim_point: Vector3 = hit.position if not hit.is_empty() else cam_origin + cam_dir * data.max_range
 

@@ -12,6 +12,7 @@ var _selected := 0
 var _panel: PanelContainer
 var _held := ""
 var _held_t := 0.0
+var _footer: Label
 
 
 func _ready() -> void:
@@ -28,6 +29,10 @@ func _ready() -> void:
 		_choice("cam_shoulder", "Décalage d'épaule", [0.0, 0.2, 0.4, 0.6, 0.8], ["Centrée", "Léger", "Moyen", "Normal", "Fort"]),
 		_numeric("fov", "Champ de vision", 65, 100, 5, "%d°"),
 		_choice("aim_assist", "Aide à la visée", [0, 1, 2, 3], ["Désactivée", "Faible", "Moyenne", "Forte"]),
+		_choice("touch_controls", "Commandes tactiles", [0, 1, 2], ["Automatiques", "Toujours", "Jamais"]),
+		_numeric("touch_sens", "Sensibilité tactile", 8, 50, 2, "%d"),
+		_percent("touch_scale", "Taille des boutons tactiles", 0.8, 1.4, 0.1),
+		_choice("touch_left_fire", "Bouton de tir à gauche", [false, true], ["Non", "Oui"]),
 		_choice("bot_difficulty", "Difficulté des bots (partie suivante)", [0, 1, 2], ["Facile", "Normale", "Difficile"]),
 		_choice("fps_cap", "Limite d'images", [60, 90, 120, 0], ["60 FPS", "90 FPS", "120 FPS", "Illimitée"]),
 		_choice("vsync", "Synchronisation verticale", [0, 1, 2], ["Désactivée", "Activée", "Mailbox"]),
@@ -36,7 +41,8 @@ func _ready() -> void:
 		_percent("hud_scale", "Échelle du HUD", 0.8, 1.3, 0.05),
 		_choice("show_perf", "Overlay de mesure", [false, true], ["Masqué", "Affiché"]),
 		_choice("latency_flash", "Flash test de latence", [false, true], ["Non", "Oui"]),
-		{key = "", label = "Quitter vers le menu principal  (A)", action = Game.back_to_menu},
+		{key = "", label = "Reprendre la partie", action = _toggle},
+		{key = "", label = "Quitter vers le menu principal", action = Game.back_to_menu},
 	]
 	_build_ui()
 	visible = false
@@ -123,6 +129,8 @@ static func _is_number(v: Variant) -> bool:
 
 
 func _refresh() -> void:
+	_footer.text = Controls.hint("Haut/Bas : choisir · Gauche/Droite : modifier · Start ou B : reprendre",
+		"Touche la moitié gauche d'une ligne pour diminuer, la moitié droite pour augmenter")
 	for i in _rows.size():
 		var row := _rows[i]
 		var selected := i == _selected
@@ -148,24 +156,54 @@ func _build_ui() -> void:
 	_panel.add_theme_stylebox_override("panel", style)
 	center.add_child(_panel)
 	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
+	box.add_theme_constant_override("separation", 6)
 	_panel.add_child(box)
 
 	var title := Label.new()
 	title.text = "OPTIONS"
-	title.add_theme_font_size_override("font_size", 34)
+	title.add_theme_font_size_override("font_size", 32)
 	title.modulate = Color(1.0, 0.8, 0.0)
 	box.add_child(title)
-	for row in _rows:
+	# Deux colonnes, pour tenir sur l'écran d'un téléphone
+	var columns := HBoxContainer.new()
+	columns.add_theme_constant_override("separation", 36)
+	box.add_child(columns)
+	var half := ceili(_rows.size() / 2.0)
+	var col: VBoxContainer
+	for i in _rows.size():
+		if i % half == 0:
+			col = VBoxContainer.new()
+			col.add_theme_constant_override("separation", 1)
+			col.custom_minimum_size.x = 520
+			columns.add_child(col)
 		var label := Label.new()
-		label.add_theme_font_size_override("font_size", 19)
-		box.add_child(label)
+		label.add_theme_font_size_override("font_size", 18)
+		label.custom_minimum_size.y = 30
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.mouse_filter = Control.MOUSE_FILTER_STOP
+		label.gui_input.connect(_on_row_input.bind(i, label))
+		col.add_child(label)
 		_labels.append(label)
-	var footer := Label.new()
-	footer.text = "Haut/Bas : choisir · Gauche/Droite : modifier · Start ou B : reprendre"
-	footer.add_theme_font_size_override("font_size", 16)
-	footer.modulate = Color(1, 1, 1, 0.6)
-	box.add_child(footer)
+	_footer = Label.new()
+	_footer.add_theme_font_size_override("font_size", 15)
+	_footer.modulate = Color(1, 1, 1, 0.6)
+	box.add_child(_footer)
+
+
+## Au doigt (ou à la souris) : toucher une ligne la choisit ; moitié gauche = diminuer, moitié droite = augmenter.
+func _on_row_input(event: InputEvent, index: int, label: Label) -> void:
+	if not (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
+		return
+	label.accept_event()
+	_selected = index
+	var row := _rows[index]
+	if row.has("action"):
+		Sfx.play_2d(self, "ui_ok", -6.0)
+		row.action.call()
+		return
+	Sfx.play_2d(self, "ui_move", -10.0)
+	_change(-1 if event.position.x < label.size.x * 0.5 else 1)
+	_refresh()
 
 
 func _choice(key: String, label: String, values: Array, labels: Array) -> Dictionary:

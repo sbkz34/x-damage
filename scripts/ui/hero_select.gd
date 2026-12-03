@@ -11,6 +11,7 @@ const ROLE_NAMES := ["TANK", "DPS", "SOUTIEN"]
 const ROLE_COLORS := [Color(0.95, 0.55, 0.15), Color(1.0, 0.3, 0.4), Color(0.35, 0.95, 0.55)]
 const YELLOW := Color(1.0, 0.8, 0.0)
 
+var in_game := false ## ouvert pendant une partie (changement de héros)
 var _selected := 1
 var _cards: Array[PanelContainer] = []
 var _styles: Array[StyleBoxFlat] = []
@@ -20,22 +21,37 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	var bg := ColorRect.new()
-	bg.color = Color(0.05, 0.04, 0.09, 1.0)
+	bg.color = Color(0.05, 0.04, 0.09, 0.9 if in_game else 1.0)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	var title := Label.new()
-	title.text = "CHOISIS TON HÉROS"
+	title.text = "CHANGER DE HÉROS" if in_game else "CHOISIS TON HÉROS"
 	title.add_theme_font_size_override("font_size", 40)
 	title.modulate = YELLOW
 	title.position = Vector2(80, 36)
 	add_child(title)
 	var hint := Label.new()
-	hint.text = "Gauche / Droite : choisir  ·  A : jouer  ·  B : retour"
+	hint.text = Controls.hint("Gauche / Droite : choisir  ·  A : jouer  ·  B : retour",
+		"Touche une carte pour la choisir, touche-la à nouveau pour jouer")
 	hint.add_theme_font_size_override("font_size", 16)
 	hint.modulate = Color(1, 1, 1, 0.6)
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.position += Vector2(80, -44)
 	add_child(hint)
+
+	# Bouton retour (au doigt ou à la souris)
+	var back := Button.new()
+	back.text = "  RETOUR  "
+	back.add_theme_font_size_override("font_size", 22)
+	back.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	back.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	back.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	back.position += Vector2(-40, -30)
+	back.focus_mode = Control.FOCUS_NONE
+	back.pressed.connect(func() -> void:
+		Sfx.play_2d(self, "ui_back", -6.0)
+		cancelled.emit())
+	add_child(back)
 
 	var row := HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
@@ -92,11 +108,16 @@ func _card(d: HeroData, index: int) -> PanelContainer:
 	card.add_theme_stylebox_override("panel", style)
 	_styles.append(style)
 	card.gui_input.connect(func(e: InputEvent) -> void:
-		if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed:
+		# Un toucher arrive aussi sous forme de clic (émulation de la souris) : on ne traite que le clic,
+		# sinon un seul toucher choisirait puis validerait la carte.
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
 			if _selected == index:
+				Sfx.play_2d(self, "ui_ok", -4.0)
 				chosen.emit(HEROES[index])
 			else:
 				_selected = index
+				Sfx.play_2d(self, "ui_move", -10.0)
 				_refresh())
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)

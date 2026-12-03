@@ -74,6 +74,7 @@ func _physics_process(delta: float) -> void:
 	var to := from + velocity * delta
 	var query := PhysicsRayQueryParameters3D.create(from, to)
 	query.exclude = _exclude
+	query.collision_mask = 1 | 2 | 4
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
 		_impact(hit.collider, hit.position)

@@ -14,7 +14,7 @@ var _hit: Array[Node] = []
 
 func _on_activate() -> void:
 	# Traverse les personnages (couche 2) pendant l'ultime, pas le décor.
-	hero.collision_mask = 1
+	hero.collision_mask = hero.base_mask() & ~2 # traverse les personnages
 	_active = true
 	_index = 0
 	_start_dash()
@@ -39,7 +39,7 @@ func physics_update(delta: float) -> void:
 		_index += 1
 		if _index >= data.count:
 			_active = false
-			hero.collision_mask = 1 | 2
+			hero.collision_mask = hero.base_mask()
 			hero.velocity = _dir * hero.data.move_speed
 		else:
 			_in_gap = true

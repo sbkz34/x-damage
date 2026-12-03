@@ -19,6 +19,9 @@ const ControlPointMode := preload("res://scripts/modes/control_point_mode.gd")
 const ModeHud := preload("res://scripts/ui/mode_hud.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 const Warmup := preload("res://scripts/core/warmup.gd")
+const TouchControls := preload("res://scripts/ui/touch_controls.gd")
+const HeroChanger := preload("res://scripts/ui/hero_changer.gd")
+const SpawnGates := preload("res://scripts/world/spawn_gates.gd")
 
 var hero: Hero ## héros du joueur
 var rig: CameraRig
@@ -26,6 +29,7 @@ var mode: ControlPointMode ## mode « match » uniquement
 var heroes: Array[Node] = []
 var _sun: DirectionalLight3D
 var _env: Environment
+var hero_changer: HeroChanger
 
 
 func _ready() -> void:
@@ -63,6 +67,21 @@ func _ready() -> void:
 	var hud := Hud.new()
 	hud.hero = hero
 	add_child(hud)
+	hero_changer = HeroChanger.new()
+	hero_changer.hero = hero
+	hero_changer.mode = mode
+	add_child(hero_changer)
+	var touch := TouchControls.new()
+	touch.hero = hero
+	touch.rig = rig
+	touch.hud = hud
+	touch.mode = mode
+	touch.can_change_hero = hero_changer.can_change
+	touch.hero_change_requested.connect(hero_changer.open)
+	add_child(touch)
+	hero.hero_changed.connect(func() -> void:
+		if hero.model:
+			hero.model.set_outline_color(Teams.SELF_OUTLINE))
 	add_child(PerfOverlay.new())
 	add_child(OptionsMenu.new())
 
@@ -107,7 +126,14 @@ func _setup_match() -> void:
 			h.model.set_outline_color(Teams.SELF_OUTLINE if h == hero else Teams.color_for(h.team, hero.team))
 	mode.setup(heroes)
 	mode.spawn_z = FeteForaine.SPAWN_Z
+	mode.safe_zones = [FeteForaine.safe_zone(0), FeteForaine.safe_zone(1)]
 	add_child(mode)
+	var gates := SpawnGates.new()
+	gates.mode = mode
+	gates.viewer_team = hero.team
+	gates.front_z = FeteForaine.SPAWN_FRONT_Z
+	gates.openings = FeteForaine.SPAWN_OPENINGS
+	add_child(gates)
 	var marker := PointMarker.new()
 	marker.mode = mode
 	marker.viewer_team = hero.team
