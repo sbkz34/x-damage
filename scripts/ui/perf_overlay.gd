@@ -110,9 +110,9 @@ func _refresh_text() -> void:
 		"FPS %d  (cible %s)" % [roundi(fps), str(target) if target > 0 else "illimitée"],
 		"Image %.1f ms · 1 %% bas %d FPS · max %.1f ms" % [avg, roundi(1000.0 / p99), worst],
 		"GPU %.1f ms · CPU rendu %.1f ms · scripts %.1f ms" % [gpu, cpu, script_ms],
-		"Physique %d Hz · rendu %d %% · VSync %s" % [
-			Engine.physics_ticks_per_second, roundi(Settings.render_scale * 100.0),
-			vsync_names[clampi(Settings.vsync, 0, 2)]],
+		"Écran %d Hz · physique %d Hz · rendu %d %% · VSync %s" % [
+			roundi(DisplayServer.screen_get_refresh_rate()), Engine.physics_ticks_per_second,
+			roundi(Settings.render_scale * 100.0), vsync_names[clampi(Settings.vsync, 0, 2)]],
 	]
 	if _hitches > 0:
 		lines.append("Saccades > %d ms : %d · dernière : %s" % [roundi(HITCH_MS), _hitches, _last_hitch])

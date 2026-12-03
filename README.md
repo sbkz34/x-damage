@@ -3,6 +3,14 @@
 Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette.
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Correctif : FPS bloqués sous l'écran 120 Hz (Android)
+
+**Symptôme.** Le jeu tournait autour de 85-95 FPS, puis montait d'un coup après une capture d'écran ou un retour depuis un autre écran.
+
+**Cause.** Sur Android, Godot utilise par défaut la bibliothèque de cadencement d'images Swappy. Au moment où il crée la chaîne d'affichage, Swappy lit la fréquence de l'écran puis demande au système de la garder. Or, au lancement, HyperOS a souvent baissé l'écran (60 ou 90 Hz) : le jeu y restait bloqué. Une capture d'écran ou un retour au jeu recrée la chaîne d'affichage alors que l'écran est à 120 Hz.
+
+**Correctif.** `display/window/frame_pacing/android/enable_frame_pacing=false`. En bonus, cela retire le mode « pipeline » de Swappy, qui peut ajouter une image de latence. L'affichage de performances indique maintenant la fréquence réelle de l'écran.
+
 ## Phase 2f : ultimes alliés / ennemis, optimisations
 
 ### Ultimes : alliés ou ennemis ?
