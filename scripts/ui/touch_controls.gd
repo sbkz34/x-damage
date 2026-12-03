@@ -74,7 +74,7 @@ func _buttons() -> Dictionary:
 		b["jump"] = [Vector2(v.x - 430 * s, v.y - 92 * s), 50 * s]
 		b["reload"] = [Vector2(v.x - 300 * s, v.y - 262 * s), 34 * s]
 		if Settings.touch_left_fire:
-			b["fire_left"] = [Vector2(150 * s, v.y - 360 * s), 48 * s]
+			b["fire_left"] = [Vector2(130 * s, v.y - 440 * s), 48 * s]
 	else:
 		b["spectate_prev"] = [Vector2(v.x * 0.5 - 260 * s, v.y - 170 * s), 40 * s]
 		b["spectate_next"] = [Vector2(v.x * 0.5 + 260 * s, v.y - 170 * s), 40 * s]
@@ -220,7 +220,7 @@ func draw_pad(c: Control) -> void:
 	# Joystick : sous le pouce quand il est utilisé, sinon un repère discret
 	if hero.alive:
 		var moving := _touches.values().has("move")
-		var base := _move_origin if moving else Vector2(190 * s, _size().y - 170 * s)
+		var base := _move_origin if moving else Vector2(200 * s, _size().y - 250 * s) # au-dessus des munitions
 		var knob := _move_pos if moving else base
 		c.draw_circle(base, 80 * s, Color(0, 0, 0, 0.22 if moving else 0.12))
 		c.draw_arc(base, 80 * s, 0, TAU, 48, Color(1, 1, 1, 0.45 if moving else 0.25), 2.5 * s, true)

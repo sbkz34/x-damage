@@ -3,6 +3,50 @@
 Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette.
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 2e : annonceuse, répliques d'ultimes, soutien plus soigneur, munitions à gauche
+
+### Annonceuse
+
+Une voix annonce les événements du point, toujours du point de vue de ton équipe :
+
+- point ouvert ;
+- « Nous avons pris le point » ou « Nous avons repris le point » (s'il était à l'ennemi) ;
+- « L'ennemi a pris le point » ;
+- 50 % atteints, pour nous ou pour l'ennemi ;
+- prolongations ;
+- manche remportée ou perdue ;
+- victoire ou défaite.
+
+Les répliques passent une à la fois. Celles qui ont attendu plus de 3,5 s sont abandonnées.
+
+### Répliques d'ultimes
+
+Chaque héros a sa réplique d'ultime, avec écho et un son d'accompagnement :
+
+| Héros | Réplique |
+|---|---|
+| Zip | « C'est parti ! » |
+| Doc Fizz | « L'expérience commence ! » |
+| Brikk | « Rien ne restera debout ! » (voix de robot) |
+
+Le joueur entend sa propre réplique à pleine voix. Celles des autres héros s'entendent de loin.
+
+Les voix sont synthétisées hors ligne avec Piper (voix « siwis » et « upmc Pierre ») par `tools/build_voices.py`. Chaque réplique est vérifiée par reconnaissance vocale. Les licences sont dans `assets/sfx/LICENSE-voix.txt`.
+
+### Bots soutiens (Doc Fizz)
+
+Soigner passe avant tout :
+
+- le bot vise l'allié visible qui a le plus besoin de soins, jusqu'à 38 m ;
+- il ne tire sur un ennemi que si personne n'a besoin de soins, ou pour se défendre au corps à corps quand sa vie est basse ;
+- il suit ses alliés à 4,5 m derrière eux.
+
+### HUD
+
+L'arme principale et les munitions sont maintenant en bas à gauche. En mode tactile, le joystick se place au-dessus.
+
+Tests : `tests/bot_heal_test.gd`, `tests/announcer_test.gd`.
+
 ## Phase 2d : tactile, comptes à rebours, changement de héros, bases protégées
 
 ### Commandes tactiles

@@ -40,14 +40,16 @@ static func preload_all() -> void:
 			names[f.substr(0, f.rfind("_"))] = true
 	for n in names:
 		stream(n)
+		if n.begins_with("ann_") or n.begins_with("ult_"):
+			stream(n, 1.0) # voix : jouées sans variation de hauteur
 
 
 ## Son d'interface ou du joueur lui-même (non spatialisé).
-static func play_2d(parent: Node, sound: String, volume_db := 0.0) -> void:
+static func play_2d(parent: Node, sound: String, volume_db := 0.0, pitch_variation := 1.06) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
 	var p := AudioStreamPlayer.new()
-	p.stream = stream(sound)
+	p.stream = stream(sound, pitch_variation)
 	p.volume_db = volume_db
 	p.process_mode = Node.PROCESS_MODE_ALWAYS
 	parent.add_child(p)
@@ -80,6 +82,30 @@ static func play_hero(hero: Node, sound: String, volume_db := 0.0) -> void:
 		play_2d(hero, sound, volume_db)
 	else:
 		play_3d(hero, sound, (hero as Node3D).global_position + Vector3(0, 1, 0), volume_db)
+
+
+## Réplique d'ultime d'un héros (voix + son, assets/sfx/ult_<héros>_0.ogg) : pleine voix pour le joueur,
+## entendue de loin pour les autres (on doit savoir qu'un ultime part, même de l'autre côté de la carte).
+static func play_ult_voice(hero: Node) -> void:
+	if hero == null or not hero.is_inside_tree():
+		return
+	var sound := "ult_" + String(hero.data.resource_path.get_file().get_basename())
+	if not ResourceLoader.exists(DIR + sound + "_0.ogg"):
+		return
+	if is_local(hero):
+		play_2d(hero, sound, 0.0, 1.0)
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = stream(sound, 1.0)
+	p.volume_db = 4.0
+	p.unit_size = 30.0
+	p.max_distance = 200.0
+	p.top_level = true
+	p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	hero.get_parent().add_child(p)
+	p.global_position = (hero as Node3D).global_position + Vector3.UP * 1.5
+	p.finished.connect(p.queue_free)
+	p.play()
 
 
 static func is_local(hero: Node) -> bool:

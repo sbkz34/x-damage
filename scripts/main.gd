@@ -22,6 +22,7 @@ const Warmup := preload("res://scripts/core/warmup.gd")
 const TouchControls := preload("res://scripts/ui/touch_controls.gd")
 const HeroChanger := preload("res://scripts/ui/hero_changer.gd")
 const SpawnGates := preload("res://scripts/world/spawn_gates.gd")
+const Announcer := preload("res://scripts/ui/announcer.gd")
 
 var hero: Hero ## héros du joueur
 var rig: CameraRig
@@ -128,6 +129,10 @@ func _setup_match() -> void:
 	mode.spawn_z = FeteForaine.SPAWN_Z
 	mode.safe_zones = [FeteForaine.safe_zone(0), FeteForaine.safe_zone(1)]
 	add_child(mode)
+	var announcer := Announcer.new()
+	announcer.mode = mode
+	announcer.team = hero.team
+	add_child(announcer)
 	var gates := SpawnGates.new()
 	gates.mode = mode
 	gates.viewer_team = hero.team

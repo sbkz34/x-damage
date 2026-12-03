@@ -1,0 +1,9 @@
+Voix du jeu (annonceuse, répliques d'ultimes) — fichiers ann_*.ogg et ult_*.ogg
+Synthétisées avec Piper (https://github.com/rhasspy/piper, licence MIT) via tools/build_voices.py,
+puis traitées (écho, compression, hauteur) avec ffmpeg.
+
+- Annonceuse, Zip : voix « siwis » — données SIWIS French Speech Synthesis Database,
+  https://datashare.is.ed.ac.uk/handle/10283/2353 — licence CC-BY 4.0.
+- Doc Fizz, Brikk : voix « upmc / pierre » — données https://github.com/marytts/upmc-pierre-data —
+  licence CC-BY-SA 4.0.
+- Sons d'accompagnement des ultimes : packs Kenney, CC0.

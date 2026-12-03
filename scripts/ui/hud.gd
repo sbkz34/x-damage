@@ -182,14 +182,16 @@ class HealthBar extends Control:
 
 
 # ---------------------------------------------------------------- Munitions
+## Arme principale et munitions, en bas à gauche (comme dans Marvel Rivals).
 class AmmoCounter extends Control:
+	var weapon_name := ""
 	var ammo := 0
 	var magazine := 0
 	var reloading := 0.0
 	var reload_total := 1.0
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(240, 64)
+		custom_minimum_size = Vector2(300, 92)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func set_values(a: int, m: int, reload_left: float, reload_time: float) -> void:
@@ -201,23 +203,25 @@ class AmmoCounter extends Control:
 
 	func _draw() -> void:
 		var font := ThemeDB.fallback_font
-		var w := size.x
 		var low := ammo <= magazine / 5
-		var mag_text := "/ %d" % magazine
-		var mag_w := HUDShapes.width(font, mag_text, 20)
-		var ammo_text := "%d" % ammo
-		var ammo_w := HUDShapes.width(font, ammo_text, 44)
-		HUDShapes.text(self, font, Vector2(w - mag_w, 44), mag_text, 20, Color(1, 1, 1, 0.6))
-		HUDShapes.text(self, font, Vector2(w - mag_w - ammo_w - 8, 44), ammo_text, 44,
-			Color(1.0, 0.4, 0.4) if low else Color.WHITE)
-		var bx := w - mag_w - ammo_w - 30
+		# Étiquette de l'arme (bandeau incliné)
+		var label := weapon_name.to_upper()
+		var label_w := HUDShapes.width(font, label, 15) + 28
+		HUDShapes.parallelogram(self, Rect2(0, 0, label_w, 24), Color(0.08, 0.06, 0.14, 0.75), 8)
+		HUDShapes.parallelogram(self, Rect2(0, 0, 5, 24), YELLOW, 3)
+		HUDShapes.text(self, font, Vector2(14, 18), label, 15, Color.WHITE)
+		# Munitions : chargeur, gros chiffre, capacité
 		for i in 3:
-			HUDShapes.parallelogram(self, Rect2(bx - i * 10, 20, 6, 24), Color(1, 1, 1, 0.75 - i * 0.2), 3)
+			HUDShapes.parallelogram(self, Rect2(4 + i * 10, 40, 6, 26), Color(1, 1, 1, 0.35 + i * 0.2), 3)
+		var ammo_text := "%d" % ammo
+		var ammo_w := HUDShapes.width(font, ammo_text, 48)
+		HUDShapes.text(self, font, Vector2(42, 70), ammo_text, 48, Color(1.0, 0.4, 0.4) if low else Color.WHITE)
+		HUDShapes.text(self, font, Vector2(48 + ammo_w, 70), "/ %d" % magazine, 22, Color(1, 1, 1, 0.6))
 		if reloading > 0.0:
 			var ratio := 1.0 - reloading / maxf(reload_total, 0.01)
-			HUDShapes.parallelogram(self, Rect2(w - 200, 54, 200, 6), Color(0, 0, 0, 0.5), 3)
-			HUDShapes.parallelogram(self, Rect2(w - 200, 54, 200 * ratio, 6), YELLOW, 3)
-			HUDShapes.text(self, font, Vector2(w - 200, 50), "RECHARGEMENT", 14, YELLOW)
+			HUDShapes.parallelogram(self, Rect2(0, 82, 220, 6), Color(0, 0, 0, 0.5), 3)
+			HUDShapes.parallelogram(self, Rect2(0, 82, 220 * ratio, 6), YELLOW, 3)
+			HUDShapes.text(self, font, Vector2(150, 70), "RECHARGEMENT", 13, YELLOW)
 
 
 # ---------------------------------------------------------------- Icône d'aptitude
@@ -419,7 +423,15 @@ func _ready() -> void:
 	_health.position.y -= 24.0
 	_root.add_child(_health)
 
-	# Munitions puis aptitudes : en bas à droite
+	# Arme principale et munitions : en bas à gauche
+	_ammo = AmmoCounter.new()
+	_ammo.weapon_name = hero.data.weapon.display_name if hero else ""
+	_ammo.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_ammo.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_ammo.position += Vector2(32, -22)
+	_root.add_child(_ammo)
+
+	# Aptitudes : en bas à droite
 	var right := VBoxContainer.new()
 	right.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	right.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -429,9 +441,6 @@ func _ready() -> void:
 	right.add_theme_constant_override("separation", 2)
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(right)
-	_ammo = AmmoCounter.new()
-	_ammo.size_flags_horizontal = Control.SIZE_SHRINK_END
-	right.add_child(_ammo)
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_END
 	row.add_theme_constant_override("separation", 6)
@@ -526,6 +535,7 @@ func _process(delta: float) -> void:
 
 ## Nouveau héros : icônes et noms des aptitudes.
 func refresh_hero() -> void:
+	_ammo.weapon_name = hero.data.weapon.display_name
 	var defaults := {&"ability_1": "dash", &"ability_2": "parcel", &"ultimate": "ult"}
 	for slot in _icons:
 		var ability_data: AbilityData = hero.data.get(String(slot))

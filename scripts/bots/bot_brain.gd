@@ -103,19 +103,30 @@ func _think() -> void:
 		target = best
 		_seen_since = _now()
 
-	# Soutien : soigne l'allié visible le plus blessé si aucun ennemi n'est tout proche.
+	# Soutien : soigner passe avant tout. On ne tire sur l'ennemi que si personne n'a besoin de soin,
+	# ou pour se défendre (ennemi tout proche alors qu'on est soi-même mal en point).
 	heal_target = null
-	if hero.weapon.data.heal > 0 and (target == null or hero.global_position.distance_to(target.global_position) > 12.0):
-		var worst := 0.9
-		for h in get_tree().get_nodes_in_group("heroes"):
-			if h == hero or not h.alive or Teams.are_enemies(hero, h):
-				continue
-			var ratio: float = float(h.hp) / h.data.max_hp
-			if ratio < worst and hero.global_position.distance_to(h.global_position) < 30.0 and _visible(h):
-				worst = ratio
-				heal_target = h
+	var healer: bool = hero.weapon.data.heal > 0
+	if healer:
+		var threatened: bool = target != null and hero.global_position.distance_to(target.global_position) < 7.0 \
+			and float(hero.hp) / hero.data.max_hp < 0.45
+		if not threatened:
+			var best_need := 0.0
+			for h in get_tree().get_nodes_in_group("heroes"):
+				if h == hero or not h.alive or Teams.are_enemies(hero, h):
+					continue
+				var missing: float = h.data.max_hp - h.hp
+				var d: float = hero.global_position.distance_to(h.global_position)
+				if missing < 10.0 or d > 38.0 or not _visible(h):
+					continue
+				var need: float = missing / h.data.max_hp - d / 250.0
+				if need > best_need:
+					best_need = need
+					heal_target = h
 
 	_goal = mode.bot_goal(hero) if mode else hero.global_position
+	if healer:
+		_goal = _support_goal(_goal)
 	agent.target_position = _goal
 
 	_strafe_t -= THINK_INTERVAL
@@ -127,6 +138,28 @@ func _think() -> void:
 		hero.press(&"reload")
 	if _rng.randf() < profile.abilities * 0.25:
 		_use_abilities()
+
+
+## Le soutien suit ses alliés à quelques mètres derrière eux (l'allié à soigner en priorité, sinon
+## celui qui est le plus près du point), au lieu de foncer seul sur le point.
+func _support_goal(default_goal: Vector3) -> Vector3:
+	var follow: Node3D = heal_target
+	if follow == null:
+		var best := INF
+		for h in get_tree().get_nodes_in_group("heroes"):
+			if h == hero or not h.alive or Teams.are_enemies(hero, h):
+				continue
+			var d: float = h.global_position.distance_to(default_goal)
+			if d < best:
+				best = d
+				follow = h
+	if follow == null:
+		return default_goal
+	var back: Vector3 = hero.global_position - follow.global_position
+	back.y = 0.0
+	if back.length() < 0.5:
+		back = Vector3.BACK
+	return follow.global_position + back.normalized() * 4.5
 
 
 func _use_abilities() -> void:
