@@ -6,7 +6,7 @@ signal chosen(hero_id: String)
 signal cancelled
 
 const Sfx := preload("res://scripts/core/sfx.gd")
-const HEROES := ["brikk", "zip", "doc_fizz"]
+const HEROES := ["brikk", "zip", "gong", "doc_fizz", "bulle"]
 const ROLE_NAMES := ["TANK", "DPS", "SOUTIEN"]
 const ROLE_COLORS := [Color(0.95, 0.55, 0.15), Color(1.0, 0.3, 0.4), Color(0.35, 0.95, 0.55)]
 const YELLOW := Color(1.0, 0.8, 0.0)
@@ -57,7 +57,7 @@ func _ready() -> void:
 	row.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	row.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	row.grow_vertical = Control.GROW_DIRECTION_BOTH
-	row.add_theme_constant_override("separation", 24)
+	row.add_theme_constant_override("separation", 14)
 	add_child(row)
 	for i in HEROES.size():
 		var card := _card(load("res://heroes/%s.tres" % HEROES[i]), i)
@@ -100,11 +100,11 @@ func _refresh() -> void:
 
 func _card(d: HeroData, index: int) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(330, 440)
+	card.custom_minimum_size = Vector2(236, 470)
 	var style := StyleBoxFlat.new()
 	style.set_border_width_all(3)
 	style.set_corner_radius_all(14)
-	style.set_content_margin_all(20)
+	style.set_content_margin_all(14)
 	card.add_theme_stylebox_override("panel", style)
 	_styles.append(style)
 	card.gui_input.connect(func(e: InputEvent) -> void:
@@ -129,26 +129,28 @@ func _card(d: HeroData, index: int) -> PanelContainer:
 	v.add_child(role)
 	var name_label := Label.new()
 	name_label.text = d.display_name.to_upper()
-	name_label.add_theme_font_size_override("font_size", 40)
+	name_label.add_theme_font_size_override("font_size", 32)
 	name_label.modulate = d.color.lightened(0.2)
 	v.add_child(name_label)
 	var stats := Label.new()
 	stats.text = "%d PV  ·  %s" % [d.max_hp, d.weapon.display_name]
-	stats.add_theme_font_size_override("font_size", 17)
+	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	stats.custom_minimum_size = Vector2(205, 0)
+	stats.add_theme_font_size_override("font_size", 15)
 	v.add_child(stats)
 	var desc := Label.new()
 	desc.text = d.description
 	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	desc.custom_minimum_size = Vector2(290, 0)
-	desc.add_theme_font_size_override("font_size", 16)
+	desc.custom_minimum_size = Vector2(205, 0)
+	desc.add_theme_font_size_override("font_size", 14)
 	desc.modulate = Color(1, 1, 1, 0.8)
 	v.add_child(desc)
 	var kit := Label.new()
 	kit.text = "LB  %s\nRB  %s\nY   %s\nPassif : %s" % [d.ability_1.display_name, d.ability_2.display_name,
 		d.ultimate.display_name, d.passive]
 	kit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	kit.custom_minimum_size = Vector2(290, 0)
-	kit.add_theme_font_size_override("font_size", 17)
-	kit.add_theme_constant_override("line_spacing", 6)
+	kit.custom_minimum_size = Vector2(205, 0)
+	kit.add_theme_font_size_override("font_size", 14)
+	kit.add_theme_constant_override("line_spacing", 4)
 	v.add_child(kit)
 	return card

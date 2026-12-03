@@ -7,7 +7,7 @@ var _left := 0.0
 
 func _on_activate() -> void:
 	_left = data.duration
-	hero.start_buff(data.duration, data.speed_mult, data.damage_mult, data.infinite_ammo)
+	hero.start_buff(data.duration, data.speed_mult, data.damage_mult, data.infinite_ammo, data.lifesteal)
 
 
 func tick(delta: float) -> void:

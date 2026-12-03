@@ -246,6 +246,10 @@ func play_reload() -> void:
 	_tree.set("parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
+func play_punch() -> void:
+	_tree.set("parameters/punch/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+
+
 func play_throw() -> void:
 	_tree.set("parameters/throw/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
@@ -343,6 +347,7 @@ func _build_animation_tree() -> void:
 	anim.call("aim_up", "Pistol_Aim_Up")
 	anim.call("reload_anim", "Pistol_Reload")
 	anim.call("throw_anim", "Spell_Simple_Shoot")
+	anim.call("punch_anim", "Punch_Jab")
 	anim.call("death_anim", "Death01")
 	bt.add_node("death_seek", AnimationNodeTimeSeek.new())
 	bt.add_node("dead", AnimationNodeBlend2.new())
@@ -355,17 +360,21 @@ func _build_animation_tree() -> void:
 	var upper := AnimationNodeBlend2.new()
 	var reload := AnimationNodeOneShot.new()
 	var throw := AnimationNodeOneShot.new()
+	var punch := AnimationNodeOneShot.new()
+	punch.fadein_time = 0.04
+	punch.fadeout_time = 0.12
 	throw.fadein_time = 0.05
 	throw.fadeout_time = 0.15
 	reload.fadein_time = 0.1
 	reload.fadeout_time = 0.2
-	for n in [upper, reload, throw]:
+	for n in [upper, reload, throw, punch]:
 		n.filter_enabled = true
 		for path in _upper_bones:
 			n.set_filter_path(path, true)
 	bt.add_node("upper", upper)
 	bt.add_node("reload", reload)
 	bt.add_node("throw", throw)
+	bt.add_node("punch", punch)
 
 	bt.connect_node("run_speed", 0, "jog")
 	bt.connect_node("run", 0, "idle")
@@ -384,7 +393,9 @@ func _build_animation_tree() -> void:
 	bt.connect_node("throw", 0, "reload")
 	bt.connect_node("throw", 1, "throw_anim")
 	bt.connect_node("death_seek", 0, "death_anim")
-	bt.connect_node("dead", 0, "throw")
+	bt.connect_node("punch", 0, "throw")
+	bt.connect_node("punch", 1, "punch_anim")
+	bt.connect_node("dead", 0, "punch")
 	bt.connect_node("dead", 1, "death_seek")
 	bt.connect_node("output", 0, "dead")
 

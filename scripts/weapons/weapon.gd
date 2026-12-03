@@ -125,6 +125,11 @@ func _process(delta: float) -> void:
 func _try_fire(held: bool) -> bool:
 	if _fire_cd > 0.0 or reload_left > 0.0 or hero.rig == null or not hero.can_shoot():
 		return false
+	if data.kind == WeaponData.Kind.MELEE:
+		# Corps à corps : pas de munitions
+		_fire_cd = (_fire_cd + data.fire_interval) if held else data.fire_interval
+		_melee()
+		return true
 	if ammo <= 0:
 		start_reload()
 		return false
@@ -197,12 +202,41 @@ func _play_shot() -> void:
 	_sound.play()
 
 
+## Coup au corps à corps : touche chaque ennemi dans le cône devant le réticule, à portée de bras,
+## sans mur entre les deux.
+func _melee() -> void:
+	var origin: Vector3 = hero.aim_point()
+	var fwd: Vector3 = hero.rig.aim_direction()
+	var space := get_world_3d().direct_space_state
+	for node in get_tree().get_nodes_in_group("damageable"):
+		if node == hero or not node.is_targetable() or not Teams.are_enemies(hero, node):
+			continue
+		var to: Vector3 = node.aim_point() - origin
+		var d := to.length()
+		if d > data.max_range + 0.4:
+			continue
+		if d > 0.4 and rad_to_deg(fwd.angle_to(to)) > data.melee_arc_deg:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(origin, node.aim_point())
+		q.collision_mask = 1 | 4
+		q.exclude = [hero.get_rid()]
+		if not space.intersect_ray(q).is_empty():
+			continue
+		apply_hit(node, node.aim_point() - to.normalized() * 0.3)
+	if hero.model:
+		hero.model.play_punch()
+	_play_shot()
+	shot.emit()
+
+
 ## Effet d'une touche (balle hitscan ou projectile) : soin d'un allié ou dégâts, dégâts de zone, impact, son.
 func apply_hit(collider: Object, at: Vector3) -> void:
 	if data.heal > 0 and collider.has_method("heal") and not Teams.are_enemies(hero, collider):
 		collider.heal(data.heal, hero)
 	elif collider.has_method("take_hit"):
 		hero.deal_damage(collider, data.damage, at)
+		if data.hit_slow > 0.0 and collider.has_method("apply_slow") and Teams.are_enemies(hero, collider):
+			collider.apply_slow(data.hit_slow, data.hit_slow_time)
 	if data.splash_radius > 0.0:
 		for node in get_tree().get_nodes_in_group("damageable"):
 			if node == collider or not node.is_targetable() or not Teams.are_enemies(hero, node):

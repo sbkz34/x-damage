@@ -68,6 +68,7 @@ var _buff_total := 0.0
 var _buff_speed := 1.0
 var _buff_damage := 1.0
 var _buff_ammo := false
+var _buff_lifesteal := 0.0
 var _slow := 0.0
 var _slow_t := 0.0
 var _stun_t := 0.0
@@ -210,7 +211,9 @@ func _physics_process(delta: float) -> void:
 					var restored := data.max_hp - hp
 					hp = data.max_hp
 					healed.emit(restored)
-				if ability.data.bonus_shield > 0:
+				# (Bulle protectrice et Dôme de savon gèrent leur bouclier eux-mêmes)
+				if ability.data.bonus_shield > 0 and ability.data.shield_rate <= 0.0 \
+						and ability.data.kind != AbilityData.Kind.SHIELD_ALLY:
 					add_shield(ability.data.bonus_shield, ability.data.bonus_shield_hold)
 				Game.mark(String(slot))
 				ability_used.emit(slot)
@@ -319,8 +322,12 @@ func deal_damage(target: Object, amount: int, at: Vector3) -> void:
 		amount = roundi(amount * _buff_damage)
 	var killed: bool = target.take_hit(amount, at, self)
 	damage_dealt.emit(target, amount)
+	if _buff_t > 0.0 and _buff_lifesteal > 0.0:
+		heal(amount * _buff_lifesteal, null) # vol de vie pendant le renforcement
 	if killed:
 		eliminated.emit(target)
+		if data.kill_heal > 0:
+			heal(data.kill_heal, null) # passif : PV rendus à chaque élimination
 		Game.mark("élimination")
 	var ult = abilities.get(&"ultimate")
 	if not (ult and ult.is_active()):
@@ -405,7 +412,8 @@ func heal(amount: float, healer: Node = null) -> void:
 
 
 ## Renforcement temporaire : vitesse, dégâts, munitions illimitées (le chargeur est rempli tout de suite).
-func start_buff(duration: float, speed_mult: float, damage_mult: float, infinite_ammo: bool) -> void:
+func start_buff(duration: float, speed_mult: float, damage_mult: float, infinite_ammo: bool, lifesteal := 0.0) -> void:
+	_buff_lifesteal = lifesteal
 	_buff_t = duration
 	_buff_total = duration
 	_buff_speed = speed_mult
@@ -429,6 +437,11 @@ func buff_ratio() -> float:
 
 func has_infinite_ammo() -> bool:
 	return _buff_t > 0.0 and _buff_ammo
+
+
+## Empêche le bouclier de s'épuiser pendant encore « hold » secondes.
+func hold_shield(hold: float) -> void:
+	_shield_age = minf(_shield_age, 3.0 - hold)
 
 
 ## PV supplémentaires temporaires (bouclier), qui tiennent « hold » secondes avant de s'épuiser.

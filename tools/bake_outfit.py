@@ -1,7 +1,7 @@
 """Génère la texture de tenue d'un héros en repeignant les zones du corps (pose de repos) dans
 l'espace UV. Les seuils sont relatifs à la taille du modèle (hauteur H, envergure X).
 Usage : python3 -I bake_outfit.py <gltf> <texture_corps.png> <profil> <sortie.png>
-Profils : brikk (robot), fizz (blouse de chimiste)."""
+Profils : brikk (robot), fizz (blouse de chimiste), gong (boxeuse), bulle (souffleur de bulles)."""
 import json, sys, os
 import numpy as np
 from PIL import Image, ImageDraw
@@ -50,6 +50,15 @@ PROFILES = {
              'upperarm': (238, 240, 244), 'collar': (200, 205, 215), 'torso': (238, 240, 244),
              'belt': (238, 240, 244), 'thigh': (238, 240, 244), 'knee': (91, 58, 140),
              'shin': (91, 58, 140), 'foot': (40, 34, 50)},
+    # Boxeuse de foire : débardeur blanc, ceinture de championne dorée, short rouge, bottines blanches
+    'gong': {'hand': (215, 30, 45), 'head': None, 'forearm': None, 'upperarm': None,
+             'collar': (245, 245, 248), 'torso': (245, 245, 248), 'belt': (255, 200, 30),
+             'thigh': (215, 30, 45), 'knee': None, 'shin': (245, 245, 248), 'foot': (245, 245, 248)},
+    # Souffleur de bulles : chemise bleu ciel, gants blancs de magicien, pantalon marine
+    'bulle': {'hand': (250, 250, 252), 'head': None, 'forearm': (110, 190, 245),
+              'upperarm': (110, 190, 245), 'collar': (250, 250, 252), 'torso': (110, 190, 245),
+              'belt': (40, 36, 70), 'thigh': (52, 56, 110), 'knee': (52, 56, 110),
+              'shin': (52, 56, 110), 'foot': (30, 28, 40)},
 }
 palette = PROFILES[profile]
 

@@ -220,7 +220,9 @@ class AmmoCounter extends Control:
 		# Munitions : chargeur, gros chiffre, capacité
 		for i in 3:
 			HUDShapes.parallelogram(self, Rect2(4 + i * 10, 40, 6, 26), Color(1, 1, 1, 0.35 + i * 0.2), 3)
-		if infinite:
+		if magazine <= 0:
+			HUDShapes.text(self, font, Vector2(42, 66), "CORPS À CORPS", 24, Color.WHITE)
+		elif infinite:
 			HUDShapes.text(self, font, Vector2(42, 72), "∞", 56, YELLOW)
 			HUDShapes.text(self, font, Vector2(92, 66), "MUNITIONS ILLIMITÉES", 15, YELLOW)
 		else:
@@ -364,6 +366,35 @@ class AbilityIcon extends Control:
 					var o := Vector2(-s * 0.7 + k * s * 0.55, 0)
 					draw_polyline(PackedVector2Array([c + o + Vector2(-s * 0.25, -s * 0.55),
 						c + o + Vector2(s * 0.2, 0), c + o + Vector2(-s * 0.25, s * 0.55)]), col, 4.5, true)
+			"leap": # bond : arc et point d'impact
+				draw_arc(c + Vector2(0, s * 0.45), s * 0.8, PI * 1.05, TAU * 0.97, 16, col, 4.0)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(s * 0.62, s * 0.05), c + Vector2(s * 0.95, s * 0.2),
+					c + Vector2(s * 0.7, s * 0.5)]), col)
+				draw_line(c + Vector2(s * 0.35, s * 0.72), c + Vector2(s * 0.95, s * 0.72), col, 3.0)
+			"uppercut": # gant qui monte
+				draw_circle(c + Vector2(0, -s * 0.2), s * 0.42, col)
+				draw_rect(Rect2(c + Vector2(-s * 0.25, s * 0.15), Vector2(s * 0.5, s * 0.45)), col)
+				for k in [-1, 1]:
+					draw_line(c + Vector2(k * s * 0.7, s * 0.6), c + Vector2(k * s * 0.7, -s * 0.5), col, 2.5)
+			"ko": # deux gants entrechoqués et étoile
+				draw_circle(c + Vector2(-s * 0.42, s * 0.15), s * 0.36, col)
+				draw_circle(c + Vector2(s * 0.42, s * 0.15), s * 0.36, col)
+				var star := PackedVector2Array()
+				for k in 10:
+					var a := -PI / 2 + k * PI / 5
+					star.append(c + Vector2(0, -s * 0.62) + Vector2(cos(a), sin(a)) * s * (0.32 if k % 2 == 0 else 0.13))
+				draw_colored_polygon(star, YELLOW)
+			"bubble": # bulle avec reflet
+				draw_arc(c, s * 0.72, 0, TAU, 24, col, 3.5)
+				draw_arc(c, s * 0.48, PI * 1.1, PI * 1.45, 8, col, 3.0)
+			"bounce": # bulle qui repousse
+				draw_arc(c + Vector2(-s * 0.25, 0), s * 0.5, 0, TAU, 20, col, 3.5)
+				for k in [-1, 0, 1]:
+					draw_line(c + Vector2(s * 0.45, k * s * 0.4), c + Vector2(s * 0.9, k * s * 0.55), col, 3.0)
+			"dome": # dôme de savon
+				draw_arc(c + Vector2(0, s * 0.5), s * 0.85, PI, TAU, 20, col, 4.0)
+				draw_line(c + Vector2(-s * 0.95, s * 0.5), c + Vector2(s * 0.95, s * 0.5), col, 4.0)
+				draw_arc(c + Vector2(0, s * 0.5), s * 0.55, PI * 1.15, PI * 1.45, 8, col, 3.0)
 
 
 # ---------------------------------------------------------------- Icônes d'élimination / d'assistance

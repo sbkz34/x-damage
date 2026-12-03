@@ -127,6 +127,8 @@ func _think() -> void:
 	_goal = mode.bot_goal(hero) if mode else hero.global_position
 	if healer:
 		_goal = _support_goal(_goal)
+	elif _melee() and target and hero.global_position.distance_to(target.global_position) < 18.0:
+		_goal = target.global_position # corps à corps : on fonce sur la cible
 	agent.target_position = _goal
 
 	_strafe_t -= THINK_INTERVAL
@@ -160,6 +162,10 @@ func _support_goal(default_goal: Vector3) -> Vector3:
 	if back.length() < 0.5:
 		back = Vector3.BACK
 	return follow.global_position + back.normalized() * 4.5
+
+
+func _melee() -> bool:
+	return hero.weapon.data.kind == WeaponData.Kind.MELEE
 
 
 func _use_abilities() -> void:
@@ -214,6 +220,12 @@ func _ability_target(d: AbilityData) -> Variant:
 		AbilityData.Kind.BUFF:
 			if target and td < 22.0:
 				return true
+		AbilityData.Kind.SHIELD_ALLY:
+			var ally := _injured_ally(d.radius, 0.6)
+			if ally:
+				return ally
+			if target and hp_ratio < 0.55:
+				return true # sur soi-même
 		AbilityData.Kind.ZONE:
 			if d.placed_on_self:
 				if _injured_allies_near(d.radius, 0.6) >= 2 or (hp_ratio < 0.4 and target):
@@ -310,7 +322,9 @@ func _update_move(delta: float) -> void:
 	if target:
 		var to_target: Vector3 = target.global_position - pos
 		to_target.y = 0.0
-		if to_target.length() < 20.0:
+		if _melee() and to_target.length() < 18.0:
+			world = to_target.normalized() if to_target.length() > 1.2 else Vector3.ZERO
+		elif to_target.length() < 20.0:
 			var side := Vector3(-to_target.z, 0.0, to_target.x).normalized() * _strafe
 			world = (world * 0.6 + side).normalized()
 	var local := Basis(Vector3.UP, aim.yaw).inverse() * world
@@ -332,6 +346,9 @@ func _update_fire() -> void:
 	if _press_slot != &"":
 		_press_t -= get_physics_process_delta_time()
 		if _press_t <= 0.0:
+			var ab = hero.abilities.get(_press_slot)
+			if ab and "forced_target" in ab:
+				ab.forced_target = _forced # bouclier sur l'allié que le bot vient de viser
 			hero.press(_press_slot)
 			_press_slot = &""
 			_forced = null
@@ -341,5 +358,10 @@ func _update_fire() -> void:
 		return
 	if focus == target and _now() - _seen_since < profile.reaction:
 		return
+	if _melee() and hero.aim_point().distance_to(focus.aim_point()) > hero.weapon.data.max_range + 0.3:
+		return # hors de portée de bras
 	var to: Vector3 = (focus.aim_point() - aim.aim_origin()).normalized()
-	_fire = rad_to_deg(aim.aim_direction().angle_to(to)) < profile.fire_cone * (1.5 if focus != target else 1.0)
+	var cone: float = profile.fire_cone * (1.5 if focus != target else 1.0)
+	if _melee():
+		cone = hero.weapon.data.melee_arc_deg * 0.8
+	_fire = rad_to_deg(aim.aim_direction().angle_to(to)) < cone

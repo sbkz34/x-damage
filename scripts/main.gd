@@ -111,12 +111,21 @@ func _setup_match() -> void:
 	mode = ControlPointMode.new()
 	mode.name = "Mode"
 	heroes.append(hero)
-	# Composition de chaque équipe : 1 tank, 2 DPS, 1 soutien (le joueur prend une des places).
-	var composition := ["brikk", "zip", "zip", "doc_fizz"]
+	# Composition de chaque équipe : 1 tank, 2 DPS (Zip et Gong), 1 soutien tiré au sort (Doc Fizz ou
+	# Bulle, un de chaque côté). Le joueur prend la place d'un héros de son rôle.
+	var supports := ["doc_fizz", "bulle"]
+	supports.shuffle()
 	for team in 2:
-		var picks := composition.duplicate()
+		var picks: Array = ["brikk", "zip", "gong", supports[team]]
 		if team == hero.team:
-			picks.erase(Game.player_hero)
+			if picks.has(Game.player_hero):
+				picks.erase(Game.player_hero)
+			else:
+				var role: int = hero.data.role
+				for id in picks:
+					if load("res://heroes/%s.tres" % id).role == role:
+						picks.erase(id)
+						break
 		var used := {}
 		for id in picks:
 			used[id] = used.get(id, 0) + 1

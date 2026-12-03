@@ -9,6 +9,9 @@ var radius := 3.5
 var duration := 4.0
 var heal_per_second := 0.0
 var slow := 0.0
+var shield_per_second := 0.0 ## bouclier gagné par seconde par les alliés dans la zone
+var shield_cap := 0 ## plafond de ce bouclier
+var dome := false ## affichée comme une bulle (Dôme de savon)
 var color := Color(0.6, 0.3, 0.9)
 var follow: Node3D = null ## la zone suit ce héros tant qu'il est en vie (Fontaine géante)
 
@@ -35,6 +38,35 @@ func _ready() -> void:
 	disc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	disc.position.y = 0.05
 	add_child(disc)
+	if dome:
+		# Bulle de savon : demi-sphère translucide, reflets irisés
+		var bubble := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = radius
+		sphere.height = radius * 2.0
+		sphere.is_hemisphere = true
+		sphere.radial_segments = 32
+		sphere.rings = 12
+		bubble.mesh = sphere
+		# Bord irisé bien visible, centre presque transparent (on voit à travers)
+		var bm := ShaderMaterial.new()
+		var sh := Shader.new()
+		sh.code = """
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform vec4 tint : source_color;
+void fragment() {
+	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.5);
+	vec3 iris = 0.5 + 0.5 * cos(6.2831 * (rim * 1.5 + TIME * 0.15 + vec3(0.0, 0.33, 0.67)));
+	ALBEDO = mix(tint.rgb, iris, 0.35 * rim);
+	ALPHA = clamp(0.06 + 0.75 * rim, 0.0, 0.85);
+}
+"""
+		bm.shader = sh
+		bm.set_shader_parameter("tint", color)
+		bubble.material_override = bm
+		bubble.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(bubble)
 	# Colonne légère au centre pour repérer la zone de loin
 	_column = MeshInstance3D.new()
 	var col := CylinderMesh.new()
@@ -68,6 +100,9 @@ func _physics_process(delta: float) -> void:
 			h.apply_slow(slow, 0.25)
 		elif not enemy and heal_per_second > 0.0:
 			h.heal(heal_per_second * delta, owner_hero)
+		if not enemy and shield_per_second > 0.0 and h.shield < shield_cap:
+			h.shield = minf(float(shield_cap), h.shield + shield_per_second * delta)
+			h.hold_shield(1.0)
 
 
 func _process(_delta: float) -> void:

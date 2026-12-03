@@ -3,6 +3,31 @@
 Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette.
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3b : deux nouveaux héros, Gong et Bulle
+
+- **Gong**, DPS de plongée au corps à corps, est une boxeuse de foire.
+  - Nouvelles mécaniques : arme de corps à corps (`WeaponData.Kind.MELEE`, cône devant le réticule, sans munitions) et animation de coup (Punch_Jab).
+  - Son ultime est un renforcement avec vol de vie. Son passif lui rend des PV à chaque élimination.
+  - Les bots Gong foncent sur leur cible et ne frappent qu'à portée de bras.
+- **Bulle**, soutien défensif, est un artiste des bulles.
+  - Nouvelle aptitude « bouclier sur l'allié visé » (`AbilityData.Kind.SHIELD_ALLY`). Elle compte comme un soin dans les statistiques et donne de la charge d'ultime.
+  - Ses bulles ralentissent l'ennemi touché, et la Bulle-rebond repousse en explosant.
+  - Son ultime, le Dôme de savon, est une zone qui donne du bouclier aux alliés et ralentit les ennemis. Elle s'affiche comme une bulle au bord irisé.
+- **Assets**
+  - Modèles : bases Quaternius (féminine pour Gong, masculine pour Bulle).
+  - Tenues : peintes par `tools/bake_outfit.py` (profils gong et bulle).
+  - Accessoires : gants, ceinture, chapeau melon, nœud papillon, réservoir de savon, souffleur.
+  - Sons : coups et bulles, tirés des packs Kenney.
+  - Répliques d'ultimes :
+    - Gong : « Sonnez la cloche ! », et « Direction le tapis ! » pour l'équipe adverse ;
+    - Bulle : « Tout le monde dans la bulle ! », et « Vous ne passerez pas ! » pour l'équipe adverse.
+- **Équipes**
+  - Chaque équipe compte 1 tank (Brikk), 2 DPS (Zip et Gong) et 1 soutien (Doc Fizz ou Bulle, un de chaque côté, tiré au sort).
+  - Le joueur prend la place d'un héros de son rôle.
+- **Écran de choix** : 5 cartes.
+
+Tests : `tests/new_heroes_test.gd`. Captures : `tests/shots_lineup.gd`, `tests/shots_select.gd`, `tests/shots_new_heroes.gd`.
+
 ## Phase 3a : statistiques, tableau des scores, écran de fin
 
 Chaque partie suit, pour chaque héros :
@@ -183,6 +208,8 @@ On choisit son héros avant chaque partie ou entraînement. Chaque équipe compt
 | Brikk | Tank | 600 | Canon à briques (lent, dégâts de zone) | Mur de briques (600 PV, 8 s) | Coup de bélier (projette, étourdit) | Démolition (PV remis au maximum, bond + impact 8 m) | -20 % de dégâts de face |
 | Zip | DPS | 250 | Pistolet à clous | Accélération | Colis piégé | Livraison express (5 s : +50 % de vitesse, +40 % de dégâts, munitions illimitées) | Double saut |
 | Doc Fizz | Soutien | 250 | Pistolet à soda (soigne les alliés, blesse les ennemis) | Canette pétillante (soin de zone) | Gaz collant (ralentit de 40 %) | Fontaine géante (+100 PV supplémentaires pour Doc, puis 60 PV/s pendant 6 s) | Soin en trop transformé en bouclier |
+| Gong | DPS (corps à corps) | 300 | Gants à ressort (48 dégâts, allonge 3,3 m, cône de 55°) | Saut du champion (bond + impact 3,2 m) | Uppercut (charge courte, étourdit 0,5 s) | K.-O. technique (6 s : +30 % de vitesse, +50 % de dégâts, 40 % de vol de vie) | +60 PV à chaque élimination |
+| Bulle | Soutien (défensif) | 250 | Souffleur à bulles (projectiles, dégâts de zone, ralentit de 20 %) | Bulle protectrice (bouclier de 120 sur l'allié visé, sinon sur soi) | Bulle-rebond (repousse et blesse) | Dôme de savon (6 s, 7 m : bouclier +50/s jusqu'à 150 pour les alliés, ennemis ralentis de 30 %) | Bulles collantes |
 
 Nouvelles briques d'aptitudes : `barrier`, `charge`, `leap_slam` et `zone`. Les héros gèrent désormais le soin, le bouclier, le ralentissement, l'étourdissement et la projection. Les bots soignent leurs alliés, compensent la chute des projectiles lents et utilisent toutes les aptitudes (`tests/abilities_usage_test.gd`).
 

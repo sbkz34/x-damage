@@ -1,0 +1,98 @@
+[gd_resource type="Resource" script_class="HeroData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/heroes/hero_data.gd" id="1_hero"]
+[ext_resource type="Script" path="res://scripts/heroes/weapon_data.gd" id="2_weapon"]
+[ext_resource type="Script" path="res://scripts/heroes/ability_data.gd" id="3_ability"]
+[ext_resource type="PackedScene" path="res://assets/characters/bulle/bulle_body.gltf" id="4_model"]
+[ext_resource type="Script" path="res://scripts/heroes/visuals/bulle_outfit.gd" id="5_outfit"]
+
+[sub_resource type="Resource" id="weapon_bubbles"]
+script = ExtResource("2_weapon")
+display_name = "Souffleur à bulles"
+kind = 1
+damage = 18
+fire_interval = 0.16
+magazine = 40
+reload_time = 1.6
+spread_deg = 1.0
+max_range = 60.0
+projectile_speed = 38.0
+projectile_gravity = 0.0
+projectile_lifetime = 1.3
+projectile_size = 0.35
+projectile_color = Color(0.6, 0.9, 1, 1)
+splash_radius = 1.4
+splash_ratio = 0.5
+hit_slow = 0.2
+hit_slow_time = 1.0
+shot_sound = "bubble_shot"
+shot_volume_db = -8.0
+impact_sound = "bubble_pop"
+impact_volume_db = -6.0
+
+[sub_resource type="Resource" id="ability_bubble"]
+script = ExtResource("3_ability")
+display_name = "Bulle protectrice"
+icon = "bubble"
+kind = 8
+cooldown = 8.0
+radius = 30.0
+bonus_shield = 120
+bonus_shield_hold = 4.0
+object_color = Color(0.55, 0.85, 1, 1)
+sound = "bubble_pop"
+impact_sound = "barrier_up"
+
+[sub_resource type="Resource" id="ability_bounce"]
+script = ExtResource("3_ability")
+display_name = "Bulle-rebond"
+icon = "bounce"
+kind = 1
+cooldown = 8.0
+damage = 25
+radius = 3.5
+min_damage_ratio = 0.6
+knockback = 11.0
+explode_on_impact = true
+fuse = 2.0
+throw_speed = 18.0
+throw_up = 3.0
+object_color = Color(0.6, 0.9, 1, 1)
+sound = "throw"
+impact_sound = "bubble_pop"
+
+[sub_resource type="Resource" id="ultimate_dome"]
+script = ExtResource("3_ability")
+display_name = "Dôme de savon"
+icon = "dome"
+kind = 6
+cooldown = 0.0
+radius = 7.0
+slow = 0.3
+zone_duration = 6.0
+placed_on_self = true
+shield_rate = 50.0
+bonus_shield = 150
+dome = true
+object_color = Color(0.55, 0.85, 1, 1)
+sound = "barrier_up"
+
+[resource]
+script = ExtResource("1_hero")
+passive = "Bulles collantes : ses tirs ralentissent les ennemis de 20 %"
+display_name = "Bulle"
+role = 2
+description = "Artiste des bulles de la fête foraine. Protège ses alliés avec des boucliers et repousse les assaillants."
+color = Color(0.45, 0.8, 1, 1)
+max_hp = 250
+move_speed = 6.0
+jump_velocity = 7.2
+air_jumps = 0
+weapon = SubResource("weapon_bubbles")
+ability_1 = SubResource("ability_bubble")
+ability_2 = SubResource("ability_bounce")
+ultimate = SubResource("ultimate_dome")
+ult_cost = 1000.0
+ult_passive_rate = 5.0
+model_scene = ExtResource("4_model")
+outfit_script = ExtResource("5_outfit")

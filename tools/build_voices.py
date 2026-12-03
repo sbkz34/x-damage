@@ -4,7 +4,7 @@ puis traitées avec ffmpeg (écho, compression, ton plus grave). Vérification p
 Usage : python3 -I build_voices.py <dossier_modèles> <dossier_sons_kenney> <dossier_sortie> [id1,id2…]
   dossier_modèles : vits-piper-fr_FR-upmc-medium, vits-piper-fr_FR-siwis-medium,
                     sherpa-onnx-whisper-base (publiés par k2-fsa/sherpa-onnx sur GitHub)
-Licences : voix Piper siwis (annonceuse, Zip : données CC-BY 4.0) et upmc Pierre (Doc Fizz, Brikk : CC-BY-SA 4.0),
+Licences : voix Piper siwis (annonceuse, Zip, Gong : données CC-BY 4.0) et upmc Pierre (Doc Fizz, Brikk, Bulle : CC-BY-SA 4.0),
 sons Kenney CC0.
 La voix « tom » n'est pas utilisée (données sous AGPLv3).
 """
@@ -46,10 +46,14 @@ LINES = {
     'ult_zip': ('siwis', "C'est parti !", 0.92, ULT.replace('*0.95', '*1.06'), 'laser_large_000.ogg'),
     'ult_doc_fizz': ('pierre', "L'expérience commence !", 0.9, ULT.replace('*0.95', '*1.03'), 'force_field_004.ogg'),
     'ult_brikk': ('pierre', 'Rien ne restera debout !', 0.9, ROBOT, 'low_frequency_explosion_000.ogg'),
+    'ult_gong': ('siwis', 'Sonnez la cloche !', 0.88, ULT, 'impact_punch_heavy_000.ogg'),
+    'ult_bulle': ('pierre', 'Tout le monde dans la bulle !', 0.92, ULT.replace('*0.95', '*1.08'), 'force_field_001.ogg'),
     # Versions entendues par l'équipe adverse : réplique menaçante, son d'accompagnement plus sombre
     'ult_zip_enemy': ('siwis', 'Vous ne me verrez pas venir !', 0.95, ULT.replace('*0.95', '*1.0'), 'low_frequency_explosion_001.ogg'),
     'ult_doc_fizz_enemy': ('pierre', 'Vous serez mes cobayes !', 0.9, ULT.replace('*0.95', '*1.0'), 'low_frequency_explosion_001.ogg'),
     'ult_brikk_enemy': ('pierre', 'Je vais tout raser !', 0.9, ROBOT, 'low_frequency_explosion_001.ogg'),
+    'ult_gong_enemy': ('siwis', 'Direction le tapis !', 0.88, ULT, 'low_frequency_explosion_001.ogg'),
+    'ult_bulle_enemy': ('pierre', 'Vous ne passerez pas !', 0.88, ULT, 'low_frequency_explosion_001.ogg'),
 }
 
 _voices = {}

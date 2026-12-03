@@ -2,7 +2,7 @@ class_name WeaponData
 extends Resource
 ## Arme principale d'un héros.
 
-enum Kind { HITSCAN, PROJECTILE }
+enum Kind { HITSCAN, PROJECTILE, MELEE }
 
 @export var display_name := ""
 @export var kind: Kind = Kind.HITSCAN
@@ -11,7 +11,8 @@ enum Kind { HITSCAN, PROJECTILE }
 @export var magazine := 30
 @export var reload_time := 1.4
 @export var spread_deg := 0.0 ## demi-angle de dispersion
-@export var max_range := 150.0
+@export var max_range := 150.0 ## portée (pour le corps à corps : allonge du coup)
+@export var melee_arc_deg := 50.0 ## corps à corps : demi-angle du cône frappé devant soi
 @export_group("Projectile")
 @export var projectile_speed := 100.0
 @export var projectile_gravity := 0.0
@@ -22,6 +23,8 @@ enum Kind { HITSCAN, PROJECTILE }
 @export var splash_radius := 0.0 ## dégâts de zone autour de l'impact (0 = aucun)
 @export var splash_ratio := 0.5 ## dégâts de zone au centre (part des dégâts directs)
 @export var heal := 0 ## > 0 : les projectiles soignent les alliés touchés
+@export var hit_slow := 0.0 ## ralentissement infligé à l'ennemi touché (0,2 = -20 %)
+@export var hit_slow_time := 1.0
 @export_group("Sons")
 @export var shot_sound := "nail_shot" ## nom dans assets/sfx (sans _N.ogg)
 @export var shot_volume_db := -4.0

@@ -20,6 +20,9 @@ static func spawn_zone(d: AbilityData, owner_hero: Node, at: Vector3) -> void:
 	z.duration = d.zone_duration
 	z.heal_per_second = d.heal
 	z.slow = d.slow
+	z.shield_per_second = d.shield_rate
+	z.shield_cap = d.bonus_shield
+	z.dome = d.dome
 	z.color = d.object_color
 	if d.placed_on_self:
 		z.follow = owner_hero

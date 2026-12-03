@@ -10,6 +10,11 @@ def f(name, trim=None, fade=0.05, pitch=1.0, gain=0.0):
 
 # nom dans le jeu -> variantes (fichier Kenney, durée max, fondu de fin, hauteur, gain dB)
 BANK = {
+    # Gong (boxeuse) et Bulle (souffleur de bulles)
+    'punch_swing': [f('scratch_%03d.wav' % i, 0.16, 0.06, 1.7) for i in (1, 2, 3)],
+    'punch_hit': [f('impact_punch_heavy_%03d.ogg' % i, 0.22) for i in (0, 1, 2, 3)],
+    'bubble_shot': [f('pluck_%03d.wav' % i, 0.12, 0.04, 1.6) for i in (1, 2)],
+    'bubble_pop': [f('drop_%03d.wav' % i, 0.12, 0.04, 1.9) for i in (1, 2, 3)],
     'hit': [f('impact_plate_light_%03d.ogg' % i, 0.12) for i in range(5)],
     'heal_hit': [f('drop_%03d.wav' % i, 0.08, 0.02, 1.25) for i in (2, 3, 4)],
     'kill_bell': [f('impact_bell_heavy_003.ogg', 0.3), f('impact_bell_heavy_002.ogg', 0.3)],
