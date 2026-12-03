@@ -3,12 +3,54 @@ extends Node3D
 ## (jambes = déplacement, buste = visée selon l'angle vertical), accessoires fixés aux os.
 ## Purement visuel : rien ici n'influence les contrôles ni la physique.
 
+const Teams := preload("res://scripts/core/teams.gd")
 const SpineTwist := preload("res://scripts/player/spine_twist.gd")
 const ANIMATIONS := "res://assets/animations/ual_standard.glb"
 const SKELETON_PATH := "Armature/Skeleton3D"
 const JOG_REFERENCE_SPEED := 4.5 ## vitesse (m/s) à laquelle l'animation de course est jouée à 1x
 const MAX_LEG_YAW := 1.2 ## 70°
-const OUTLINE_SIZE := 0.012
+## Contour d'épaisseur constante à l'écran (en pixels pour un écran de 720 px de haut) :
+## il reste bien visible de loin, au lieu de s'amincir avec la distance.
+const OUTLINE_SHADER := """
+shader_type spatial;
+render_mode unshaded, cull_front, shadows_disabled, fog_disabled;
+uniform vec4 color : source_color = vec4(0.05, 0.04, 0.08, 1.0);
+uniform float width_px = 1.6;
+void vertex() {
+	vec4 clip = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));
+	vec3 n = mat3(MODELVIEW_MATRIX) * NORMAL;
+	vec2 dir = (PROJECTION_MATRIX * vec4(n, 0.0)).xy;
+	float len = length(dir);
+	if (len > 0.00001) {
+		dir /= len;
+		dir.x *= VIEWPORT_SIZE.y / VIEWPORT_SIZE.x;
+		clip.xy += dir * (width_px * 2.0 / 720.0) * clip.w;
+	}
+	POSITION = clip;
+}
+void fragment() {
+	ALBEDO = color.rgb;
+}
+"""
+## Liseré lumineux sur les bords du corps (ennemis seulement) : le contour rouge ne se confond plus
+## avec le décor rouge de la fête foraine.
+const RIM_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 color : source_color = vec4(1.0, 0.2, 0.25, 1.0);
+uniform float strength = 0.0;
+void fragment() {
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 2.2);
+	ALBEDO = color.rgb * f * strength;
+}
+"""
+const OUTLINE_SELF_PX := 1.6
+const OUTLINE_ALLY_PX := 2.2
+const OUTLINE_ENEMY_PX := 4.5
+
+static var _outline_shader: Shader
+static var _rim_shader: Shader
+var _rim: ShaderMaterial
 
 var hero: Node
 var skeleton: Skeleton3D
@@ -20,7 +62,7 @@ var _twist: SkeletonModifier3D
 var _leg_yaw := 0.0
 var _air := 0.0
 var _upper_bones: Array[NodePath] = []
-var _outline: StandardMaterial3D
+var _outline: ShaderMaterial
 var _dead := false
 
 
@@ -96,9 +138,18 @@ func _reference_bone_global(bone: String, reference_animation: String) -> Transf
 	return skeleton.global_transform * result
 
 
-## Couleur du contour : noir pour le joueur, bleu pour ses alliés, rouge pour ses ennemis.
+## Couleur du contour : noir et fin pour le joueur, bleu pour ses alliés,
+## rouge vif et épais pour ses ennemis (pour bien les détacher du décor).
 func set_outline_color(color: Color) -> void:
-	_outline.albedo_color = color
+	_outline.set_shader_parameter("color", color)
+	var width := OUTLINE_SELF_PX
+	if color == Teams.RED:
+		width = OUTLINE_ENEMY_PX
+	elif color == Teams.BLUE:
+		width = OUTLINE_ALLY_PX
+	_outline.set_shader_parameter("width_px", width)
+	_rim.set_shader_parameter("color", color)
+	_rim.set_shader_parameter("strength", 1.1 if color == Teams.RED else 0.0)
 
 
 func set_dead(dead: bool) -> void:
@@ -151,13 +202,18 @@ func _process(delta: float) -> void:
 
 
 func _apply_toon_materials() -> void:
-	var outline := StandardMaterial3D.new()
+	if _outline_shader == null:
+		_outline_shader = Shader.new()
+		_outline_shader.code = OUTLINE_SHADER
+	var outline := ShaderMaterial.new()
+	outline.shader = _outline_shader
 	_outline = outline
-	outline.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	outline.albedo_color = Color(0.05, 0.04, 0.08)
-	outline.cull_mode = BaseMaterial3D.CULL_FRONT
-	outline.grow = true
-	outline.grow_amount = OUTLINE_SIZE
+	if _rim_shader == null:
+		_rim_shader = Shader.new()
+		_rim_shader.code = RIM_SHADER
+	_rim = ShaderMaterial.new()
+	_rim.shader = _rim_shader
+	outline.next_pass = _rim
 	for mi in _instance.find_children("*", "MeshInstance3D", true, false):
 		_toon(mi, not String(mi.name).begins_with("Eye") and not String(mi.name).begins_with("Face"))
 

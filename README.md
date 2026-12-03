@@ -37,6 +37,11 @@ Chaque base est une zone protégée : on y est invulnérable et on s'y soigne vi
 - **Rideau lumineux** : il couvre chaque sortie, aux couleurs de l'équipe. L'équipe adverse ne peut pas le traverser, mais les tirs passent.
 - **Ennemi entré quand même** : par un ultime, par exemple, il est repoussé et blessé.
 
+### Lisibilité des ennemis
+
+- **Contour** : son épaisseur reste constante à l'écran, il ne s'amincit donc pas au loin. Il mesure 4,5 px pour les ennemis, 2,2 px pour les alliés et 1,6 px pour son propre héros.
+- **Liseré rouge** : un liseré lumineux souligne les bords du corps des ennemis, pour qu'ils ne se confondent pas avec le décor rouge et blanc.
+
 Test : `tests/spawn_test.gd`. Captures : `tests/shots_touch.gd`.
 
 ## Phase 2c : carte « Fête foraine »
