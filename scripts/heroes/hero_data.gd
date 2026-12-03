@@ -24,6 +24,16 @@ enum Role { TANK, DPS, SUPPORT }
 @export var jump_velocity := 7.2
 @export var air_jumps := 0 ## sauts supplémentaires en l'air (passif « double saut » = 1)
 @export var air_jump_velocity := 6.5
+@export_group("Garde")
+## Garde maintenue (gâchette gauche) : réduit les dégâts reçus, les dégâts parés deviennent du bouclier.
+@export var guard := false
+@export var guard_name := "Parade"
+@export var guard_duration := 2.0 ## durée maximale de la garde (s)
+@export var guard_block := 0.75 ## part des dégâts parés
+@export var guard_cooldown := 3.0 ## recharge après la garde (s)
+@export var guard_shield_ratio := 1.0 ## bouclier gagné par point de dégât paré
+@export var guard_shield_max := 150.0 ## bouclier maximal gagné par garde
+@export var guard_speed := 0.55 ## vitesse de déplacement en garde
 @export_group("Kit")
 @export var weapon: WeaponData
 @export var ability_1: AbilityData

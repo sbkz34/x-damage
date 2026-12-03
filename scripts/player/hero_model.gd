@@ -9,6 +9,7 @@ const ANIMATIONS := "res://assets/animations/ual_standard.glb"
 const SKELETON_PATH := "Armature/Skeleton3D"
 const JOG_REFERENCE_SPEED := 4.5 ## vitesse (m/s) à laquelle l'animation de course est jouée à 1x
 const MAX_LEG_YAW := 1.2 ## 70°
+const GUARD_POSE_T := 0.0 ## instant de « Punch_Jab » utilisé comme pose de garde
 ## Contour d'épaisseur constante à l'écran (en pixels pour un écran de 720 px de haut) :
 ## il reste bien visible de loin, au lieu de s'amincir avec la distance.
 const OUTLINE_SHADER := """
@@ -64,6 +65,8 @@ var _air := 0.0
 var _upper_bones: Array[NodePath] = []
 var _outline: ShaderMaterial
 var _dead := false
+var _guard_on := false
+var _guard := 0.0
 
 
 func setup(scene: PackedScene, outfit: Script) -> void:
@@ -250,6 +253,11 @@ func play_punch() -> void:
 	_tree.set("parameters/punch/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
+## Garde de boxe (poings levés), fondue en douceur.
+func set_guard(on: bool) -> void:
+	_guard_on = on
+
+
 func play_throw() -> void:
 	_tree.set("parameters/throw/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
@@ -284,6 +292,11 @@ func _process(delta: float) -> void:
 	_tree.set("parameters/run_speed/scale", direction * clampf(speed / JOG_REFERENCE_SPEED, 0.7, 2.0))
 	_air = move_toward(_air, 0.0 if on_floor else 1.0, 8.0 * delta)
 	_tree.set("parameters/air/blend_amount", _air)
+	var guard_target := 1.0 if _guard_on else 0.0
+	if _guard != guard_target or _guard_on:
+		_guard = move_toward(_guard, guard_target, 10.0 * delta)
+		_tree.set("parameters/guard/blend_amount", _guard)
+		_tree.set("parameters/guard_seek/seek_request", GUARD_POSE_T)
 	var pitch: float = hero.rig.pitch if hero.rig else 0.0
 	_tree.set("parameters/aim/blend_amount", clampf(pitch / 0.8, -1.0, 1.0))
 
@@ -348,6 +361,9 @@ func _build_animation_tree() -> void:
 	anim.call("reload_anim", "Pistol_Reload")
 	anim.call("throw_anim", "Spell_Simple_Shoot")
 	anim.call("punch_anim", "Punch_Jab")
+	anim.call("guard_anim", "Punch_Jab")
+	bt.add_node("guard_hold", AnimationNodeTimeScale.new())
+	bt.add_node("guard_seek", AnimationNodeTimeSeek.new())
 	anim.call("death_anim", "Death01")
 	bt.add_node("death_seek", AnimationNodeTimeSeek.new())
 	bt.add_node("dead", AnimationNodeBlend2.new())
@@ -361,13 +377,14 @@ func _build_animation_tree() -> void:
 	var reload := AnimationNodeOneShot.new()
 	var throw := AnimationNodeOneShot.new()
 	var punch := AnimationNodeOneShot.new()
+	var guard := AnimationNodeBlend2.new()
 	punch.fadein_time = 0.04
 	punch.fadeout_time = 0.12
 	throw.fadein_time = 0.05
 	throw.fadeout_time = 0.15
 	reload.fadein_time = 0.1
 	reload.fadeout_time = 0.2
-	for n in [upper, reload, throw, punch]:
+	for n in [upper, reload, throw, punch, guard]:
 		n.filter_enabled = true
 		for path in _upper_bones:
 			n.set_filter_path(path, true)
@@ -375,6 +392,7 @@ func _build_animation_tree() -> void:
 	bt.add_node("reload", reload)
 	bt.add_node("throw", throw)
 	bt.add_node("punch", punch)
+	bt.add_node("guard", guard)
 
 	bt.connect_node("run_speed", 0, "jog")
 	bt.connect_node("run", 0, "idle")
@@ -395,7 +413,11 @@ func _build_animation_tree() -> void:
 	bt.connect_node("death_seek", 0, "death_anim")
 	bt.connect_node("punch", 0, "throw")
 	bt.connect_node("punch", 1, "punch_anim")
-	bt.connect_node("dead", 0, "punch")
+	bt.connect_node("guard_hold", 0, "guard_anim")
+	bt.connect_node("guard_seek", 0, "guard_hold")
+	bt.connect_node("guard", 0, "punch")
+	bt.connect_node("guard", 1, "guard_seek")
+	bt.connect_node("dead", 0, "guard")
 	bt.connect_node("dead", 1, "death_seek")
 	bt.connect_node("output", 0, "dead")
 
@@ -405,4 +427,5 @@ func _build_animation_tree() -> void:
 	_tree.tree_root = bt
 	_instance.add_child(_tree)
 	_tree.set("parameters/upper/blend_amount", 1.0)
+	_tree.set("parameters/guard_hold/scale", 0.0) # pose figée : poings levés devant le visage
 	_tree.active = true

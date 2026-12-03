@@ -26,6 +26,8 @@ signal healed(amount: int) ## émis par le héros soigné (y compris par lui-mê
 signal damage_dealt(target: Node, amount: int) ## émis par l'attaquant
 signal eliminated(target: Node) ## émis par l'auteur de l'élimination
 signal hero_changed ## le joueur a changé de héros (nouveau kit en place)
+signal parried(blocked: int, attacker: Node) ## coup paré pendant la garde
+signal guard_changed(on: bool)
 
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 22.0
@@ -76,6 +78,13 @@ var _knock_t := 0.0
 var _recent_attackers := {} ## attaquant -> instant (ms) du dernier dégât reçu de lui
 var _stride := 0.0
 var _recent_healers := {} ## soigneur -> instant (ms) du dernier soin reçu de lui
+var _guard_t := -1.0 ## temps passé en garde (-1 = pas en garde)
+var _guard_cd := 0.0 ## recharge de la garde
+var _guard_rearm := true ## la touche doit être relâchée avant de reprendre la garde
+var _guard_gained := 0.0 ## bouclier gagné pendant cette garde
+var _guard_fx: MeshInstance3D
+var _guard_flash := 0.0
+var _parry_sound_ms := -100000
 
 
 func _ready() -> void:
@@ -128,6 +137,9 @@ func change_hero(new_data: HeroData) -> void:
 			ability.cancel()
 	abilities.clear()
 	_pending.clear()
+	_guard_t = -1.0
+	_guard_cd = 0.0
+	_guard_fx = null # MeshInstance3D : supprimée avec les autres ci-dessous
 	for child in get_children():
 		if child == weapon or child == model or child is CollisionShape3D or child is MeshInstance3D:
 			remove_child(child)
@@ -175,6 +187,8 @@ func _physics_process(delta: float) -> void:
 		_buff_t = maxf(0.0, _buff_t - delta)
 	_stun_t = maxf(0.0, _stun_t - delta)
 	_knock_t = maxf(0.0, _knock_t - delta)
+	if data.guard:
+		_update_guard(delta)
 	if shield > 0.0:
 		_shield_age += delta
 		if _shield_age > 3.0:
@@ -201,6 +215,8 @@ func _physics_process(delta: float) -> void:
 				_pending.erase(slot)
 				if slot == &"ultimate":
 					ult_charge = 0.0
+				if is_guarding():
+					end_guard() # lancer une aptitude met fin à la garde
 				ability.activate()
 				if ability.data.sound != "":
 					Sfx.play_hero(self, ability.data.sound, -2.0)
@@ -237,7 +253,7 @@ func _move(delta: float, now: int) -> void:
 		_coyote = maxf(0.0, _coyote - delta)
 	_footsteps(delta, on_floor)
 	var wish := wish_direction() * data.move_speed * (1.0 - (_slow if _slow_t > 0.0 else 0.0)) \
-		* (_buff_speed if _buff_t > 0.0 else 1.0)
+		* (_buff_speed if _buff_t > 0.0 else 1.0) * (data.guard_speed if is_guarding() else 1.0)
 	var accel := GROUND_ACCEL if on_floor else AIR_ACCEL
 	var h := Vector2(velocity.x, velocity.z).move_toward(Vector2(wish.x, wish.z), accel * delta)
 	velocity.x = h.x
@@ -296,7 +312,7 @@ func forward_flat() -> Vector3:
 
 
 func can_shoot() -> bool:
-	if not alive or _stun_t > 0.0:
+	if not alive or _stun_t > 0.0 or is_guarding():
 		return false
 	# On ne tire pas pendant un ultime qui prend le contrôle du déplacement (bond de Brikk…) ;
 	# pendant un renforcement (Zip, Gong) ou une zone (Doc Fizz, Bulle), on garde son arme.
@@ -357,11 +373,17 @@ func take_hit(amount: int, _at: Vector3, attacker: Node = null) -> bool:
 			amount = roundi(amount * (1.0 - data.frontal_armor))
 	if attacker:
 		_recent_attackers[attacker] = Time.get_ticks_msec()
+	var blocked := 0
+	if is_guarding() and amount > 0:
+		blocked = roundi(amount * data.guard_block)
+		amount -= blocked
 	var absorbed := mini(amount, floori(shield))
 	shield -= absorbed
 	amount -= absorbed
 	hp = maxi(0, hp - amount)
 	damaged.emit(amount + absorbed, attacker)
+	if blocked > 0:
+		_on_parry(blocked, attacker)
 	if hp == 0:
 		_die(attacker)
 		return true
@@ -372,6 +394,8 @@ func _die(killer: Node) -> void:
 	Game.mark("mort de " + display_name)
 	alive = false
 	_pending.clear()
+	if is_guarding():
+		end_guard()
 	collision_layer = 0
 	collision_mask = 1
 	for ability in abilities.values():
@@ -441,6 +465,122 @@ func has_infinite_ammo() -> bool:
 	return _buff_t > 0.0 and _buff_ammo
 
 
+# ---------------------------------------------------------------- Garde (Gong)
+## La garde dure tant que la touche est maintenue, au plus data.guard_duration secondes. Elle réduit
+## les dégâts reçus ; les dégâts parés deviennent du bouclier (plafonné par garde).
+func _update_guard(delta: float) -> void:
+	_guard_cd = maxf(0.0, _guard_cd - delta)
+	_guard_flash = maxf(0.0, _guard_flash - delta)
+	var held: bool = controller != null and controller.has_method("is_guard_held") and controller.is_guard_held()
+	var blocked_now := _stun_t > 0.0 or _knock_t > 0.0 or _movement_overridden()
+	if is_guarding():
+		_guard_t += delta
+		if not held or _guard_t >= data.guard_duration or blocked_now:
+			end_guard()
+	elif held and _guard_rearm and _guard_cd <= 0.0 and not blocked_now:
+		_guard_t = 0.0
+		_guard_gained = 0.0
+		_guard_rearm = false
+		_pending.erase(&"fire")
+		Sfx.play_hero(self, "barrier_up", -8.0)
+		_set_guard_visual(true)
+		guard_changed.emit(true)
+	if not held:
+		_guard_rearm = true
+	if _guard_fx and _guard_fx.visible:
+		var pulse := 1.0 + _guard_flash * 0.6
+		_guard_fx.scale = Vector3.ONE * pulse
+		var m := _guard_fx.material_override as ShaderMaterial
+		# Plus discrète sur son propre héros (ne pas gêner la vue)
+		var base := 0.2 if Sfx.is_local(self) else 0.45
+		m.set_shader_parameter("strength", base * (1.0 - 0.4 * guard_ratio_used()) + _guard_flash * 3.0)
+
+
+func end_guard() -> void:
+	if not is_guarding():
+		return
+	_guard_t = -1.0
+	_guard_cd = data.guard_cooldown
+	if _guard_gained > 0.0:
+		hold_shield(3.0) # le bouclier gagné tient encore 3 s après la garde
+	_set_guard_visual(false)
+	guard_changed.emit(false)
+
+
+func is_guarding() -> bool:
+	return _guard_t >= 0.0
+
+
+func guard_cooldown_left() -> float:
+	return _guard_cd
+
+
+## Part de la durée de garde déjà utilisée (0 → 1).
+func guard_ratio_used() -> float:
+	return clampf(_guard_t / data.guard_duration, 0.0, 1.0) if is_guarding() else 0.0
+
+
+func _movement_overridden() -> bool:
+	for ability in abilities.values():
+		if ability and ability.overrides_movement():
+			return true
+	return false
+
+
+func _on_parry(blocked: int, attacker: Node) -> void:
+	var gain := minf(blocked * data.guard_shield_ratio, data.guard_shield_max - _guard_gained)
+	if gain > 0.0:
+		_guard_gained += gain
+		shield += gain
+		hold_shield(3.0)
+		healed.emit(roundi(gain))
+	_guard_flash = 0.12
+	var now := Time.get_ticks_msec()
+	if now - _parry_sound_ms > 110:
+		_parry_sound_ms = now
+		Sfx.play_hero(self, "brick_impact", -5.0)
+	parried.emit(blocked, attacker)
+
+
+const GUARD_SHADER := """
+shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never, cull_back;
+uniform vec4 tint : source_color = vec4(1.0, 0.72, 0.2, 1.0);
+uniform float strength = 0.55;
+void fragment() {
+	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float bands = 0.75 + 0.25 * sin(UV.y * 40.0 - TIME * 6.0);
+	ALBEDO = tint.rgb;
+	ALPHA = clamp(pow(rim, 3.0) * strength * bands * 1.6, 0.0, 1.0);
+}
+"""
+
+
+## Aura dorée autour du héros pendant la garde (créée au premier usage).
+func _set_guard_visual(on: bool) -> void:
+	if model:
+		model.set_guard(on)
+	if _guard_fx == null:
+		if not on:
+			return
+		var mesh := SphereMesh.new()
+		mesh.radius = data.body_radius + 0.35
+		mesh.height = data.body_height + 0.2
+		mesh.radial_segments = 20
+		mesh.rings = 10
+		var shader := Shader.new()
+		shader.code = GUARD_SHADER
+		var mat := ShaderMaterial.new()
+		mat.shader = shader
+		_guard_fx = MeshInstance3D.new()
+		_guard_fx.mesh = mesh
+		_guard_fx.material_override = mat
+		_guard_fx.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_guard_fx.position = Vector3.UP * (data.body_height * 0.55)
+		add_child(_guard_fx)
+	_guard_fx.visible = on
+
+
 ## Empêche le bouclier de s'épuiser pendant encore « hold » secondes.
 func hold_shield(hold: float) -> void:
 	_shield_age = minf(_shield_age, 3.0 - hold)
@@ -493,6 +633,7 @@ func respawn(at: Vector3, facing_yaw: float) -> void:
 	_stun_t = 0.0
 	_knock_t = 0.0
 	_buff_t = 0.0
+	_guard_cd = 0.0
 	if pending_data:
 		change_hero(pending_data)
 		pending_data = null

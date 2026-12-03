@@ -36,6 +36,10 @@ var _stuck_t := 0.0
 var _press_slot := &"" ## aptitude à lancer dès que la visée est faite (lancers vers un allié)
 var _press_t := 0.0
 var _forced: Node3D = null
+var _guard := false ## garde maintenue (Gong)
+var _guard_hold := 0.0
+var _guard_until_reach := false ## garde d'approche : relâchée dès que la cible est à portée
+var _hurt := 0.0 ## dégâts reçus récemment (s'estompe)
 var _rng := RandomNumberGenerator.new()
 
 
@@ -56,6 +60,7 @@ func setup(owner_hero: Node, game_mode: Node, difficulty: int) -> void:
 	agent.avoidance_enabled = false
 	hero.add_child(agent)
 	hero.add_child(self)
+	hero.damaged.connect(func(amount: int, _attacker: Node) -> void: _hurt += amount)
 
 
 func get_move() -> Vector2:
@@ -66,12 +71,23 @@ func is_fire_held() -> bool:
 	return _fire
 
 
+func is_guard_held() -> bool:
+	return _guard
+
+
 func _physics_process(delta: float) -> void:
 	if not hero.alive:
 		_move = Vector2.ZERO
 		_fire = false
 		target = null
+		_guard = false
 		return
+	_hurt = maxf(0.0, _hurt - 40.0 * delta)
+	if _guard:
+		_guard_hold -= delta
+		# Garde relâchée au bout du temps prévu, ou dès que la cible est à portée de poing
+		if _guard_hold <= 0.0 or (_guard_until_reach and _target_in_reach()):
+			_guard = false
 	_think_t -= delta
 	if _think_t <= 0.0:
 		_think_t = THINK_INTERVAL + _rng.randf() * 0.03
@@ -140,6 +156,31 @@ func _think() -> void:
 		hero.press(&"reload")
 	if _rng.randf() < profile.abilities * 0.25:
 		_use_abilities()
+	_consider_guard()
+
+
+## Garde : quand on encaisse beaucoup en approchant d'une cible qu'on ne peut pas encore frapper,
+## ou brièvement au contact quand on est mal en point.
+func _consider_guard() -> void:
+	if not hero.data.guard or _guard or hero.is_guarding() or hero.guard_cooldown_left() > 0.0:
+		return
+	if _hurt < 30.0 or target == null or _rng.randf() > profile.abilities:
+		return
+	if not _target_in_reach():
+		# En approche sous le feu : garde jusqu'au contact
+		_guard = true
+		_guard_until_reach = true
+		_guard_hold = _rng.randf_range(0.9, 1.9)
+	elif float(hero.hp) / hero.data.max_hp < 0.5 and _hurt > 70.0:
+		# Au contact et mal en point : courte garde pour encaisser, puis contre-attaque
+		_guard = true
+		_guard_until_reach = false
+		_guard_hold = _rng.randf_range(0.5, 0.9)
+
+
+func _target_in_reach() -> bool:
+	return target != null and target.alive \
+		and hero.aim_point().distance_to(target.aim_point()) < hero.weapon.data.max_range + 0.6
 
 
 ## Le soutien suit ses alliés à quelques mètres derrière eux (l'allié à soigner en priorité, sinon
@@ -343,6 +384,8 @@ func _update_move(delta: float) -> void:
 
 func _update_fire() -> void:
 	_fire = false
+	if _guard:
+		return
 	if _press_slot != &"":
 		_press_t -= get_physics_process_delta_time()
 		if _press_t <= 0.0:

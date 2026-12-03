@@ -21,6 +21,7 @@ var _ammo: AmmoCounter
 var _icons := {} ## slot -> AbilityIcon
 var _heal_numbers := {} ## allié -> soin cumulé à afficher (regroupé pour ne pas créer un texte par tir)
 var _damage_numbers := {} ## cible -> dégâts cumulés à afficher
+var _parried_targets := {} ## cibles qui ont paré (affiche « PARÉ » au lieu des dégâts)
 var _heal_t := 0.0
 var _badges: Badges
 var _sounds := {} ## nom -> AudioStreamPlayer
@@ -252,6 +253,7 @@ class AbilityIcon extends Control:
 	var ult_ratio := 0.0
 	var available := false
 	var active := false
+	var active_ratio := 0.0 ## part restante d'un effet maintenu (garde)
 	var _pulse := 0.0
 	var _sig := ""
 
@@ -267,8 +269,9 @@ class AbilityIcon extends Control:
 		_pulse = fmod(_pulse + delta, 1.2)
 		# Redessin seulement si quelque chose a changé (l'icône est sinon redessinée à chaque image)
 		var pulsing := is_ult and ult_ratio >= 1.0
-		var sig := "%s|%d|%d|%s|%s|%s|%s|%d" % [cooldown_text, int(cooldown_ratio * 200.0), int(ult_ratio * 100.0),
-			available, active, glyph, Controls.touch_active(), int(_pulse * 20.0) if pulsing else -1]
+		var sig := "%s|%d|%d|%s|%s|%s|%s|%d|%d|%s" % [cooldown_text, int(cooldown_ratio * 200.0), int(ult_ratio * 100.0),
+			available, active, glyph, Controls.touch_active(), int(_pulse * 20.0) if pulsing else -1,
+			int(active_ratio * 100.0), ability_name]
 		if sig != _sig:
 			_sig = sig
 			queue_redraw()
@@ -285,11 +288,16 @@ class AbilityIcon extends Control:
 	func _draw_tile(font: Font) -> void:
 		var side := size.x - 16
 		var rect := Rect2(8, 24, side, side)
-		HUDShapes.parallelogram(self, rect.grow(3), YELLOW if available else Color(1, 1, 1, 0.3), SKEW)
+		HUDShapes.parallelogram(self, rect.grow(3), YELLOW if available or active else Color(1, 1, 1, 0.3), SKEW)
 		HUDShapes.parallelogram(self, rect, Color(0.08, 0.07, 0.13, 0.85), SKEW)
 		var center := rect.get_center()
-		_draw_glyph(center, 22.0, Color.WHITE if available else Color(1, 1, 1, 0.35))
-		if not available:
+		if active:
+			# Effet maintenu : la jauge jaune se vide au fil de la durée restante
+			var ah := rect.size.y * active_ratio
+			HUDShapes.parallelogram(self, Rect2(rect.position.x, rect.end.y - ah, rect.size.x, ah),
+				Color(YELLOW, 0.4), SKEW * ah / rect.size.y)
+		_draw_glyph(center, 22.0, Color.WHITE if available or active else Color(1, 1, 1, 0.35))
+		if not available and not active:
 			var h := rect.size.y * cooldown_ratio
 			HUDShapes.parallelogram(self, Rect2(rect.position.x, rect.end.y - h, rect.size.x, h),
 				Color(0, 0, 0, 0.45), SKEW * h / rect.size.y)
@@ -391,6 +399,13 @@ class AbilityIcon extends Control:
 				draw_arc(c + Vector2(-s * 0.25, 0), s * 0.5, 0, TAU, 20, col, 3.5)
 				for k in [-1, 0, 1]:
 					draw_line(c + Vector2(s * 0.45, k * s * 0.4), c + Vector2(s * 0.9, k * s * 0.55), col, 3.0)
+			"guard": # bouclier et deux gants levés
+				var shield_pts := PackedVector2Array([c + Vector2(-s * 0.8, -s * 0.75), c + Vector2(s * 0.8, -s * 0.75),
+					c + Vector2(s * 0.75, s * 0.1), c + Vector2(0, s * 0.85), c + Vector2(-s * 0.75, s * 0.1),
+					c + Vector2(-s * 0.8, -s * 0.75)])
+				draw_polyline(shield_pts, col, 3.5, true)
+				draw_circle(c + Vector2(-s * 0.3, -s * 0.1), s * 0.27, col)
+				draw_circle(c + Vector2(s * 0.3, -s * 0.1), s * 0.27, col)
 			"dome": # dôme de savon
 				draw_arc(c + Vector2(0, s * 0.5), s * 0.85, PI, TAU, 20, col, 4.0)
 				draw_line(c + Vector2(-s * 0.95, s * 0.5), c + Vector2(s * 0.95, s * 0.5), col, 4.0)
@@ -501,6 +516,12 @@ func _ready() -> void:
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_child(row)
+	# Garde (Gong) : visible seulement pour les héros qui en ont une
+	var guard_icon := AbilityIcon.new("guard", "LT", hero.data.guard_name if hero else "", false)
+	guard_icon.size_flags_vertical = Control.SIZE_SHRINK_END
+	guard_icon.visible = hero != null and hero.data.guard
+	row.add_child(guard_icon)
+	_icons[&"guard"] = guard_icon
 	for d in [[&"ability_1", "dash", "LB", false], [&"ability_2", "parcel", "RB", false], [&"ultimate", "ult", "Y", true]]:
 		var ability_data: AbilityData = hero.data.get(String(d[0])) if hero else null
 		var glyph: String = ability_data.icon if ability_data and ability_data.icon != "" else d[1]
@@ -527,6 +548,8 @@ func _ready() -> void:
 		hero.hit_confirmed.connect(_crosshair.show_hit)
 		hero.damage_dealt.connect(func(target: Node, amount: int) -> void:
 			_play("hit", 45)
+			if target.has_method("is_guarding") and target.is_guarding():
+				_parried_targets[target] = true
 			_damage_numbers[target] = _damage_numbers.get(target, 0) + amount)
 		hero.eliminated.connect(func(target: Node) -> void:
 			_play("kill_bell", 0)
@@ -565,9 +588,14 @@ func _process(delta: float) -> void:
 		_heal_numbers.clear()
 		for target in _damage_numbers:
 			if is_instance_valid(target):
-				FloatText.spawn(target, target.aim_point() + Vector3.UP * 0.7, "%d" % _damage_numbers[target],
-					Color(1.0, 0.92, 0.55), 80)
+				if _parried_targets.has(target):
+					FloatText.spawn(target, target.aim_point() + Vector3.UP * 0.7, "PARÉ",
+						Color(0.55, 0.85, 1.0), 80)
+				else:
+					FloatText.spawn(target, target.aim_point() + Vector3.UP * 0.7, "%d" % _damage_numbers[target],
+						Color(1.0, 0.92, 0.55), 80)
 		_damage_numbers.clear()
+		_parried_targets.clear()
 	_health.set_values(hero.hp, hero.data.max_hp, hero.data.display_name, floori(hero.shield))
 	var w = hero.weapon
 	_ammo.infinite = hero.has_infinite_ammo()
@@ -575,6 +603,17 @@ func _process(delta: float) -> void:
 	_ammo.set_values(w.ammo, w.data.magazine, w.reload_left, w.data.reload_time)
 	for slot in _icons:
 		var icon: AbilityIcon = _icons[slot]
+		if slot == &"guard":
+			# En tactile, la garde a son propre bouton rond (l'icône gênerait le bouton de saut)
+			icon.visible = hero.data.guard and not Controls.touch_active()
+			if icon.visible:
+				var cd: float = hero.guard_cooldown_left()
+				icon.active = hero.is_guarding()
+				icon.active_ratio = 1.0 - hero.guard_ratio_used()
+				icon.available = cd <= 0.0 and not icon.active
+				icon.cooldown_ratio = cd / maxf(hero.data.guard_cooldown, 0.01)
+				icon.cooldown_text = ("%d" % ceili(cd)) if cd >= 1.0 else ("%.1f" % cd)
+			continue
 		var ability = hero.abilities.get(slot)
 		if ability == null:
 			icon.visible = false
@@ -596,8 +635,12 @@ func refresh_hero() -> void:
 	_ammo.queue_redraw()
 	var defaults := {&"ability_1": "dash", &"ability_2": "parcel", &"ultimate": "ult"}
 	for slot in _icons:
-		var ability_data: AbilityData = hero.data.get(String(slot))
 		var icon: AbilityIcon = _icons[slot]
+		if slot == &"guard":
+			icon.ability_name = hero.data.guard_name
+			icon.visible = hero.data.guard
+			continue
+		var ability_data: AbilityData = hero.data.get(String(slot))
 		icon.glyph = ability_data.icon if ability_data and ability_data.icon != "" else defaults[slot]
 		icon.ability_name = ability_data.display_name if ability_data else ""
 		icon.visible = true

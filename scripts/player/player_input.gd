@@ -19,5 +19,10 @@ func get_move() -> Vector2:
 	return Vector2.ZERO if hero.input_locked else Controls.get_move()
 
 
+## Garde (Gong) : gâchette gauche ou bouton tactile maintenus.
+func is_guard_held() -> bool:
+	return not hero.input_locked and (Input.is_action_pressed("alt_fire") or Controls.touch_guard)
+
+
 func is_fire_held() -> bool:
 	return not hero.input_locked and (Input.is_action_pressed("fire") or Controls.touch_fire)

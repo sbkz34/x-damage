@@ -3,7 +3,8 @@ extends CanvasLayer
 ## - moitié gauche : joystick flottant (il apparaît sous le pouce) ;
 ## - moitié droite : glisser pour viser ; le bouton de tir vise aussi pendant qu'on le maintient ;
 ## - les icônes d'aptitudes du HUD (en bas à droite) sont directement les boutons ;
-## - boutons : tir (à droite, et un second à gauche), saut, rechargement, pause, changement de héros ;
+## - boutons : tir (à droite, et un second à gauche), saut, rechargement, garde (Gong, à maintenir),
+##   pause, changement de héros ;
 ## - mort : flèches pour changer d'allié observé.
 ## Réactivité : tout part dans l'événement tactile lui-même (hero.press, rotation de la caméra),
 ## sans passer par la boucle d'actions de Godot.
@@ -58,8 +59,11 @@ func _process(_delta: float) -> void:
 	if not visible:
 		return
 	# Redessin seulement quand l'affichage change (doigts, boutons, vivant/mort, bouton de héros)
-	var sig := "%s|%s|%s|%s|%s|%s|%s" % [_touches, _pressed, _move_origin, _move_pos, hero.alive, _hero_button_visible(),
-		hero.input_locked]
+	var guard := ""
+	if hero.data.guard:
+		guard = "%s|%d|%d" % [hero.is_guarding(), int(hero.guard_ratio_used() * 40.0), ceili(hero.guard_cooldown_left() * 10.0)]
+	var sig := "%s|%s|%s|%s|%s|%s|%s|%s" % [_touches, _pressed, _move_origin, _move_pos, hero.alive, _hero_button_visible(),
+		hero.input_locked, guard]
 	if sig != _sig:
 		_sig = sig
 		_pad.queue_redraw()
@@ -83,6 +87,8 @@ func _buttons() -> Dictionary:
 		b["fire"] = [Vector2(v.x - 170 * s, v.y - 330 * s), 66 * s]
 		b["jump"] = [Vector2(v.x - 430 * s, v.y - 92 * s), 50 * s]
 		b["reload"] = [Vector2(v.x - 300 * s, v.y - 262 * s), 34 * s]
+		if hero.data.guard:
+			b["guard"] = [Vector2(v.x - 300 * s, v.y - 420 * s), 44 * s] # garde : à maintenir
 		if Settings.touch_left_fire:
 			b["fire_left"] = [Vector2(130 * s, v.y - 440 * s), 48 * s]
 	else:
@@ -167,6 +173,8 @@ func _press_button(index: int, name: String) -> void:
 			hero.press(&"fire")
 		"jump":
 			hero.press(&"jump")
+		"guard":
+			Controls.touch_guard = true
 		"reload":
 			hero.press(&"reload")
 		"pause":
@@ -200,7 +208,7 @@ func _on_drag(index: int, pos: Vector2, relative: Vector2) -> void:
 			_move_pos = pos
 			var v := d / radius
 			Controls.touch_move = Vector2.ZERO if v.length() < 0.12 else v.limit_length(1.0)
-		"look", "btn:fire", "btn:fire_left":
+		"look", "btn:fire", "btn:fire_left", "btn:guard":
 			rig.touch_look(relative)
 
 
@@ -214,6 +222,8 @@ func _on_release(index: int) -> void:
 		_pressed.erase(name)
 		if name == "fire" or name == "fire_left":
 			Controls.touch_fire = _touches.values().has("btn:fire") or _touches.values().has("btn:fire_left")
+		elif name == "guard":
+			Controls.touch_guard = _touches.values().has("btn:guard")
 	elif role.begins_with("slot:"):
 		_pressed.erase(role.substr(5))
 
@@ -223,6 +233,7 @@ func _release_all() -> void:
 	_pressed.clear()
 	Controls.touch_move = Vector2.ZERO
 	Controls.touch_fire = false
+	Controls.touch_guard = false
 
 
 # ---------------------------------------------------------------- Dessin
@@ -247,9 +258,24 @@ func draw_pad(c: Control) -> void:
 		var fill := Color(1, 1, 1, 0.35) if on else Color(0, 0, 0, 0.3)
 		if name.begins_with("fire"):
 			fill = Color(1.0, 0.24, 0.43, 0.75 if on else 0.45)
+		var cd := 0.0
+		if name == "guard":
+			cd = hero.guard_cooldown_left()
+			if hero.is_guarding():
+				fill = Color(YELLOW, 0.65)
 		c.draw_circle(center, r, fill)
 		c.draw_arc(center, r, 0, TAU, 48, Color(1, 1, 1, 0.7), 2.5 * s, true)
-		_draw_icon(c, name, center, r)
+		if name == "guard" and hero.is_guarding():
+			# durée de garde restante
+			c.draw_arc(center, r + 5 * s, -PI / 2, -PI / 2 + TAU * (1.0 - hero.guard_ratio_used()), 48, YELLOW, 5 * s, true)
+		if cd > 0.0:
+			var txt := ("%d" % ceili(cd)) if cd >= 1.0 else ("%.1f" % cd)
+			var fs := int(26 * s)
+			var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+			c.draw_circle(center, r, Color(0, 0, 0, 0.45))
+			c.draw_string(font, center + Vector2(-tw * 0.5, fs * 0.35), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color.WHITE)
+		else:
+			_draw_icon(c, name, center, r)
 	if _hero_button_visible():
 		var rect := _hero_button_rect()
 		var on: bool = _pressed.has("hero")
@@ -289,6 +315,13 @@ func _draw_icon(c: Control, name: String, p: Vector2, r: float) -> void:
 		"scores":
 			for k in 3:
 				c.draw_rect(Rect2(p.x - r * 0.42, p.y - r * 0.36 + k * r * 0.3, r * 0.84, r * 0.14), w)
+		"guard": # bouclier et deux gants levés
+			var sh := PackedVector2Array([p + Vector2(-r * 0.48, -r * 0.45), p + Vector2(r * 0.48, -r * 0.45),
+				p + Vector2(r * 0.45, r * 0.06), p + Vector2(0, r * 0.52), p + Vector2(-r * 0.45, r * 0.06),
+				p + Vector2(-r * 0.48, -r * 0.45)])
+			c.draw_polyline(sh, w, t, true)
+			c.draw_circle(p + Vector2(-r * 0.18, -r * 0.06), r * 0.16, w)
+			c.draw_circle(p + Vector2(r * 0.18, -r * 0.06), r * 0.16, w)
 		"pause":
 			c.draw_rect(Rect2(p.x - r * 0.32, p.y - r * 0.38, r * 0.2, r * 0.76), w)
 			c.draw_rect(Rect2(p.x + r * 0.12, p.y - r * 0.38, r * 0.2, r * 0.76), w)

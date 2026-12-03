@@ -146,8 +146,8 @@ func _card(d: HeroData, index: int) -> PanelContainer:
 	desc.modulate = Color(1, 1, 1, 0.8)
 	v.add_child(desc)
 	var kit := Label.new()
-	kit.text = "LB  %s\nRB  %s\nY   %s\nPassif : %s" % [d.ability_1.display_name, d.ability_2.display_name,
-		d.ultimate.display_name, d.passive]
+	kit.text = "LB  %s\nRB  %s\nY   %s\n%sPassif : %s" % [d.ability_1.display_name, d.ability_2.display_name,
+		d.ultimate.display_name, ("LT  %s (maintenir)\n" % d.guard_name) if d.guard else "", d.passive]
 	kit.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	kit.custom_minimum_size = Vector2(205, 0)
 	kit.add_theme_font_size_override("font_size", 14)

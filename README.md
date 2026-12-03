@@ -3,6 +3,27 @@
 Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette.
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Gong : Parade (garde maintenue)
+
+Gong peut se mettre en garde, comme Iron Fist dans Marvel Rivals.
+
+- **Commande :** maintenir LT (clic droit sur PC). En tactile, un bouton rond « bouclier » apparaît au-dessus du rechargement. Il faut le garder appuyé, et glisser dessus fait aussi viser.
+- **Durée :** 2 s au maximum. La garde s'arrête quand on relâche, au bout des 2 s, si on lance une aptitude, ou si Gong est étourdie ou projetée. Elle se recharge ensuite en 3 s. Pour la reprendre, il faut relâcher puis réappuyer.
+- **Effet :**
+  - 75 % des dégâts reçus sont parés.
+  - Les dégâts parés deviennent du bouclier, jusqu'à 150 par garde. Ce bouclier tient encore 3 s après la garde.
+- **Contreparties :** pas de coup de poing pendant la garde, et le déplacement est ralenti (55 % de la vitesse).
+- **Retours :**
+  - Pose de boxe (poings devant le visage) et aura dorée, plus discrète sur son propre héros.
+  - Un son de choc à chaque coup paré. L'attaquant voit « PARÉ » au lieu de ses dégâts.
+  - Icône « Parade » (LT) dans le HUD, avec la durée restante puis la recharge.
+- **Bots :**
+  - Un Gong bot qui encaisse en approchant de sa cible se met en garde jusqu'au contact.
+  - Au contact et mal en point, il prend une courte garde.
+  - Sur 60 s de partie : 11 gardes et 8 coups parés.
+- **Paramètres :** les champs `guard*` de `HeroData` (groupe « Garde »). N'importe quel héros peut recevoir une garde.
+- **Tests :** `tests/guard_test.gd` et `tests/guard_bots_test.gd`. La capture se fait avec `tests/shots_guard.gd`.
+
 ## Phase 3b : deux nouveaux héros, Gong et Bulle
 
 - **Gong**, DPS de plongée au corps à corps, est une boxeuse de foire.
@@ -208,7 +229,7 @@ On choisit son héros avant chaque partie ou entraînement. Chaque équipe compt
 | Brikk | Tank | 600 | Canon à briques (lent, dégâts de zone) | Mur de briques (600 PV, 8 s) | Coup de bélier (projette, étourdit) | Démolition (PV remis au maximum, bond + impact 8 m) | -20 % de dégâts de face |
 | Zip | DPS | 250 | Pistolet à clous | Accélération | Colis piégé | Livraison express (5 s : +50 % de vitesse, +40 % de dégâts, munitions illimitées) | Double saut |
 | Doc Fizz | Soutien | 250 | Pistolet à soda (soigne les alliés, blesse les ennemis) | Canette pétillante (soin de zone) | Gaz collant (ralentit de 40 %) | Fontaine géante (+100 PV supplémentaires pour Doc, puis 60 PV/s pendant 6 s) | Soin en trop transformé en bouclier |
-| Gong | DPS (corps à corps) | 300 | Gants à ressort (48 dégâts, allonge 3,3 m, cône de 55°) | Saut du champion (bond + impact 3,2 m) | Uppercut (charge courte, étourdit 0,5 s) | K.-O. technique (6 s : +30 % de vitesse, +50 % de dégâts, 40 % de vol de vie) | +60 PV à chaque élimination |
+| Gong | DPS (corps à corps) | 300 | Gants à ressort (48 dégâts, allonge 3,3 m, cône de 55°) | Saut du champion (bond + impact 3,2 m) | Uppercut (charge courte, étourdit 0,5 s) | K.-O. technique (6 s : +30 % de vitesse, +50 % de dégâts, 40 % de vol de vie) | +60 PV à chaque élimination ; LT maintenu : Parade (2 s max, 75 % des dégâts parés, transformés en bouclier) |
 | Bulle | Soutien (défensif) | 250 | Souffleur à bulles (projectiles, dégâts de zone, ralentit de 20 %) | Bulle protectrice (bouclier de 120 sur l'allié visé, sinon sur soi) | Bulle-rebond (repousse et blesse) | Dôme de savon (6 s, 7 m : bouclier +50/s jusqu'à 150 pour les alliés, ennemis ralentis de 30 %) | Bulles collantes |
 
 Nouvelles briques d'aptitudes : `barrier`, `charge`, `leap_slam` et `zone`. Les héros gèrent désormais le soin, le bouclier, le ralentissement, l'étourdissement et la projection. Les bots soignent leurs alliés, compensent la chute des projectiles lents et utilisent toutes les aptitudes (`tests/abilities_usage_test.gd`).
