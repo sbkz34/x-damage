@@ -6,6 +6,7 @@ extends CanvasLayer
 ## - indicateur de direction des dégâts reçus ;
 ## - messages au centre : élimination et réapparition, fin de manche, victoire ou défaite.
 
+const MatchResults := preload("res://scripts/ui/match_results.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 const ControlPointMode := preload("res://scripts/modes/control_point_mode.gd")
@@ -28,6 +29,7 @@ var _round_banner_t := 0.0
 var _last_count := -1 ## dernier chiffre affiché par un compte à rebours (pour le « bip »)
 var _go_t := 0.0 ## « C'EST PARTI ! » affiché après le compte à rebours
 var _was_setup := false
+var _results_shown := false
 
 
 class Overlay extends Control:
@@ -67,8 +69,14 @@ func _process(delta: float) -> void:
 	if _los_t <= 0.0:
 		_los_t = 0.1
 		_refresh_visibility()
-	if mode.phase == ControlPointMode.Phase.MATCH_END and mode.phase_left <= 0.0:
-		Game.back_to_menu()
+	# Fin de partie : après la bannière de victoire / défaite (3 s), l'écran de résultats
+	if mode.phase == ControlPointMode.Phase.MATCH_END and mode.phase_left <= 3.0 and not _results_shown:
+		_results_shown = true
+		var results := MatchResults.new()
+		results.stats = get_parent().stats
+		results.mode = mode
+		results.viewer = player
+		get_parent().add_child(results)
 	_tick_countdown_sounds(delta)
 	for b in _ult_banners:
 		b[2] -= delta

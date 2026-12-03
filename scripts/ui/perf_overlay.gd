@@ -110,8 +110,8 @@ func _refresh_text() -> void:
 		"FPS %d  (cible %s)" % [roundi(fps), str(target) if target > 0 else "illimitée"],
 		"Image %.1f ms · 1 %% bas %d FPS · max %.1f ms" % [avg, roundi(1000.0 / p99), worst],
 		"GPU %.1f ms · CPU rendu %.1f ms · scripts %.1f ms" % [gpu, cpu, script_ms],
-		"Écran %d Hz · physique %d Hz · rendu %d %% · VSync %s" % [
-			roundi(DisplayServer.screen_get_refresh_rate()), Engine.physics_ticks_per_second,
+		"Écran %s Hz · physique %d Hz · rendu %d %% · VSync %s" % [
+			_screen_hz(), Engine.physics_ticks_per_second,
 			roundi(Settings.render_scale * 100.0), vsync_names[clampi(Settings.vsync, 0, 2)]],
 	]
 	if _hitches > 0:
@@ -124,3 +124,8 @@ func _refresh_text() -> void:
 		_label.modulate = Color(1.0, 0.8, 0.4)
 	else:
 		_label.modulate = Color(1.0, 0.45, 0.45)
+
+
+func _screen_hz() -> String:
+	var hz := DisplayServer.screen_get_refresh_rate()
+	return str(roundi(hz)) if hz > 0.0 and hz < 1000.0 else "?"

@@ -3,6 +3,38 @@
 Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette.
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3a : statistiques, tableau des scores, écran de fin
+
+Chaque partie suit, pour chaque héros :
+
+- les éliminations, les morts et les assistances ;
+- les dégâts infligés et les soins prodigués ;
+- le temps passé sur le point.
+
+Le code est dans `scripts/modes/match_stats.gd`.
+
+**Tableau des scores**
+
+- Il s'ouvre en maintenant Select à la manette ou Tab au clavier. En tactile, un bouton en haut, à droite du panneau du point, l'ouvre et le referme.
+- Il affiche ton équipe en bleu, avec ta ligne surlignée, puis l'équipe adverse en rouge. Chaque équipe est triée par score.
+- L'affichage de performances ne s'ouvre plus avec Select, seulement avec F3 ou depuis les options.
+
+**Écran de fin**
+
+Il apparaît 3 s après la fin de la dernière manche, et le jeu se met en pause. On y trouve :
+
+- la victoire ou la défaite, avec le score des manches ;
+- le meilleur joueur et sa ligne de stats ;
+- tes 6 statistiques ;
+- le tableau complet ;
+- deux boutons, « Rejouer » et « Menu principal ».
+
+**Calcul du meilleur joueur**
+
+Score = éliminations × 300 + assistances × 150 + dégâts + soins × 1,1 + secondes sur le point × 25 − morts × 100.
+
+Tests : `tests/stats_test.gd`. Captures : `tests/shots_scores.gd`.
+
 ## Correctif : FPS bloqués sous l'écran 120 Hz (Android)
 
 **Symptôme.** Le jeu tournait autour de 85-95 FPS, puis montait d'un coup après une capture d'écran ou un retour depuis un autre écran.

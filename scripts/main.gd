@@ -23,6 +23,8 @@ const TouchControls := preload("res://scripts/ui/touch_controls.gd")
 const HeroChanger := preload("res://scripts/ui/hero_changer.gd")
 const SpawnGates := preload("res://scripts/world/spawn_gates.gd")
 const Announcer := preload("res://scripts/ui/announcer.gd")
+const MatchStats := preload("res://scripts/modes/match_stats.gd")
+const Scoreboard := preload("res://scripts/ui/scoreboard.gd")
 
 var hero: Hero ## héros du joueur
 var rig: CameraRig
@@ -31,6 +33,8 @@ var heroes: Array[Node] = []
 var _sun: DirectionalLight3D
 var _env: Environment
 var hero_changer: HeroChanger
+var stats: Node ## statistiques de la partie (null à l'entraînement)
+var scoreboard: CanvasLayer
 
 
 func _ready() -> void:
@@ -78,6 +82,7 @@ func _ready() -> void:
 	touch.hud = hud
 	touch.mode = mode
 	touch.can_change_hero = hero_changer.can_change
+	touch.scoreboard = scoreboard
 	touch.hero_change_requested.connect(hero_changer.open)
 	add_child(touch)
 	hero.hero_changed.connect(func() -> void:
@@ -129,6 +134,14 @@ func _setup_match() -> void:
 	mode.spawn_z = FeteForaine.SPAWN_Z
 	mode.safe_zones = [FeteForaine.safe_zone(0), FeteForaine.safe_zone(1)]
 	add_child(mode)
+	stats = MatchStats.new()
+	stats.setup(mode)
+	mode.add_child(stats)
+	scoreboard = Scoreboard.new()
+	scoreboard.stats = stats
+	scoreboard.mode = mode
+	scoreboard.viewer = hero
+	add_child(scoreboard)
 	var announcer := Announcer.new()
 	announcer.mode = mode
 	announcer.team = hero.team

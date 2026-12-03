@@ -111,7 +111,8 @@ func _setup_actions() -> void:
 	_action("alt_fire", [_axis(JOY_AXIS_TRIGGER_LEFT, 1.0)] + ([_mouse(MOUSE_BUTTON_RIGHT)] if mouse else []), TRIGGER_THRESHOLD)
 	_action("hero_change", [_btn(JOY_BUTTON_DPAD_UP), _key(KEY_H)])
 	_action("pause", [_btn(JOY_BUTTON_START), _key(KEY_ESCAPE)])
-	_action("toggle_perf", [_btn(JOY_BUTTON_BACK), _key(KEY_F3)])
+	_action("toggle_perf", [_key(KEY_F3)]) # l'affichage de performances se règle aussi dans les options
+	_action("scoreboard", [_btn(JOY_BUTTON_BACK), _key(KEY_TAB)])
 	# Touches physiques (position QWERTY) : WASD = ZQSD sur un clavier AZERTY.
 	_action("move_forward", [_key(KEY_W)])
 	_action("move_back", [_key(KEY_S)])

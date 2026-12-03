@@ -17,6 +17,7 @@ var rig: Node
 var hud: Node
 var mode: Node ## null à l'entraînement
 var can_change_hero: Callable ## () -> bool
+var scoreboard: Node ## tableau des scores (null à l'entraînement)
 
 var _pad: Pad
 var _touches := {} ## index du doigt -> rôle ("move", "look", "fire", "btn:<nom>", "slot:<aptitude>")
@@ -88,6 +89,8 @@ func _buttons() -> Dictionary:
 		b["spectate_prev"] = [Vector2(v.x * 0.5 - 260 * s, v.y - 170 * s), 40 * s]
 		b["spectate_next"] = [Vector2(v.x * 0.5 + 260 * s, v.y - 170 * s), 40 * s]
 	b["pause"] = [Vector2(v.x * 0.5 - 300 * s, 40 * s), 28 * s] # à gauche du panneau du point
+	if scoreboard:
+		b["scores"] = [Vector2(v.x * 0.5 + 300 * s, 40 * s), 28 * s] # à droite : tableau des scores
 	return b
 
 
@@ -176,6 +179,8 @@ func _press_button(index: int, name: String) -> void:
 			up.pressed = false
 			Input.parse_input_event.call_deferred(up)
 			_release_all() # le jeu se met en pause : les doigts posés ne seront plus suivis
+		"scores":
+			scoreboard.touch_open = not scoreboard.touch_open
 		"spectate_prev":
 			rig.spectate_step(-1)
 		"spectate_next":
@@ -281,6 +286,9 @@ func _draw_icon(c: Control, name: String, p: Vector2, r: float) -> void:
 			var tip := p + Vector2(cos(0.4), sin(0.4)) * r * 0.45
 			c.draw_colored_polygon(PackedVector2Array([tip + Vector2(-r * 0.22, -r * 0.05), tip + Vector2(r * 0.18, -r * 0.02),
 				tip + Vector2(0, r * 0.25)]), w)
+		"scores":
+			for k in 3:
+				c.draw_rect(Rect2(p.x - r * 0.42, p.y - r * 0.36 + k * r * 0.3, r * 0.84, r * 0.14), w)
 		"pause":
 			c.draw_rect(Rect2(p.x - r * 0.32, p.y - r * 0.38, r * 0.2, r * 0.76), w)
 			c.draw_rect(Rect2(p.x + r * 0.12, p.y - r * 0.38, r * 0.2, r * 0.76), w)
