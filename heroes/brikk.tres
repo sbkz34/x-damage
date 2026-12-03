@@ -9,6 +9,7 @@
 [sub_resource type="Resource" id="weapon_bricks"]
 script = ExtResource("2_weapon")
 display_name = "Canon à briques"
+kind = 1
 damage = 45
 fire_interval = 0.7
 magazine = 8
