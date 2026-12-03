@@ -197,7 +197,7 @@ func _physics_process(delta: float) -> void:
 				if ability.data.sound != "":
 					Sfx.play_hero(self, ability.data.sound, -2.0)
 				if slot == &"ultimate":
-					Sfx.play_ult_voice(self)
+					Sfx.play_ult_voice(self, team != Game.player_team)
 				Game.mark(String(slot))
 				ability_used.emit(slot)
 

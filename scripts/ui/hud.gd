@@ -195,6 +195,8 @@ class AmmoCounter extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func set_values(a: int, m: int, reload_left: float, reload_time: float) -> void:
+		if a == ammo and m == magazine and reload_left <= 0.0 and reloading <= 0.0:
+			return
 		ammo = a
 		magazine = m
 		reloading = reload_left
@@ -236,6 +238,7 @@ class AbilityIcon extends Control:
 	var available := false
 	var active := false
 	var _pulse := 0.0
+	var _sig := ""
 
 	func _init(g: String, b: String, n: String, ult := false) -> void:
 		glyph = g
@@ -247,7 +250,13 @@ class AbilityIcon extends Control:
 
 	func _process(delta: float) -> void:
 		_pulse = fmod(_pulse + delta, 1.2)
-		queue_redraw()
+		# Redessin seulement si quelque chose a changé (l'icône est sinon redessinée à chaque image)
+		var pulsing := is_ult and ult_ratio >= 1.0
+		var sig := "%s|%d|%d|%s|%s|%s|%s|%d" % [cooldown_text, int(cooldown_ratio * 200.0), int(ult_ratio * 100.0),
+			available, active, glyph, Controls.touch_active(), int(_pulse * 20.0) if pulsing else -1]
+		if sig != _sig:
+			_sig = sig
+			queue_redraw()
 
 	func _draw() -> void:
 		var font := ThemeDB.fallback_font
@@ -355,6 +364,8 @@ class Badges extends Control:
 			entries.resize(3)
 
 	func _process(delta: float) -> void:
+		if entries.is_empty():
+			return
 		for e in entries:
 			e.t -= delta
 		entries = entries.filter(func(e: Dictionary) -> bool: return e.t > 0.0)
@@ -536,6 +547,7 @@ func _process(delta: float) -> void:
 ## Nouveau héros : icônes et noms des aptitudes.
 func refresh_hero() -> void:
 	_ammo.weapon_name = hero.data.weapon.display_name
+	_ammo.queue_redraw()
 	var defaults := {&"ability_1": "dash", &"ability_2": "parcel", &"ultimate": "ult"}
 	for slot in _icons:
 		var ability_data: AbilityData = hero.data.get(String(slot))

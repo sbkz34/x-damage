@@ -48,6 +48,17 @@ const LEAF := Color(0.36, 0.62, 0.3)
 const S := Builder.Mat.STRIPE
 const G := Builder.Mat.GLOW
 
+const SKY_SHADER := """
+shader_type sky;
+uniform vec3 top : source_color = vec3(0.32, 0.52, 0.9);
+uniform vec3 horizon : source_color = vec3(1.0, 0.8, 0.62);
+uniform vec3 ground : source_color = vec3(0.55, 0.62, 0.45);
+void sky() {
+	float y = EYEDIR.y;
+	COLOR = y > 0.0 ? mix(horizon, top, sqrt(min(y * 1.6, 1.0))) : mix(horizon, ground, min(-y * 4.0, 1.0));
+}
+"""
+
 const GROUND_SHADER := """
 shader_type spatial;
 render_mode diffuse_toon, specular_disabled;
@@ -58,7 +69,7 @@ uniform vec3 brick_dark : source_color = vec3(0.62, 0.3, 0.25);
 uniform vec3 grass : source_color = vec3(0.42, 0.66, 0.34);
 uniform vec2 half_size = vec2(34.0, 50.0);
 varying vec3 wp;
-float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 p = wp.xz;
@@ -105,15 +116,15 @@ static func build(parent: Node3D) -> void:
 
 ## Ambiance : fin d'après-midi dorée.
 static func setup_environment(env: Environment, sun: DirectionalLight3D) -> void:
-	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.32, 0.52, 0.9)
-	sky_mat.sky_horizon_color = Color(1.0, 0.8, 0.62)
-	sky_mat.ground_horizon_color = Color(1.0, 0.8, 0.62)
-	sky_mat.ground_bottom_color = Color(0.4, 0.5, 0.36)
-	sky_mat.sun_angle_max = 8.0
+	# Ciel : simple dégradé (beaucoup moins coûteux sur téléphone que le ciel procédural de Godot)
+	var sky_mat := ShaderMaterial.new()
+	var sky_shader := Shader.new()
+	sky_shader.code = SKY_SHADER
+	sky_mat.shader = sky_shader
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY # calculé une seule fois
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR

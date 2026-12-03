@@ -84,12 +84,13 @@ static func play_hero(hero: Node, sound: String, volume_db := 0.0) -> void:
 		play_3d(hero, sound, (hero as Node3D).global_position + Vector3(0, 1, 0), volume_db)
 
 
-## Réplique d'ultime d'un héros (voix + son, assets/sfx/ult_<héros>_0.ogg) : pleine voix pour le joueur,
-## entendue de loin pour les autres (on doit savoir qu'un ultime part, même de l'autre côté de la carte).
-static func play_ult_voice(hero: Node) -> void:
+## Réplique d'ultime d'un héros (voix + son) : pleine voix pour le joueur, entendue de loin pour les autres
+## (on doit savoir qu'un ultime part, même de l'autre côté de la carte). Un ennemi dit une autre phrase,
+## plus menaçante, sur un son plus sombre : ult_<héros>_0.ogg (alliés) / ult_<héros>_enemy_0.ogg (ennemis).
+static func play_ult_voice(hero: Node, enemy: bool) -> void:
 	if hero == null or not hero.is_inside_tree():
 		return
-	var sound := "ult_" + String(hero.data.resource_path.get_file().get_basename())
+	var sound := "ult_" + String(hero.data.resource_path.get_file().get_basename()) + ("_enemy" if enemy else "")
 	if not ResourceLoader.exists(DIR + sound + "_0.ogg"):
 		return
 	if is_local(hero):

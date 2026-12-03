@@ -3,6 +3,35 @@
 Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette.
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 2f : ultimes alliés / ennemis, optimisations
+
+### Ultimes : alliés ou ennemis ?
+
+- **À l'oreille** : un ultime allié joue la réplique habituelle. Un ennemi dit une autre phrase, plus menaçante, sur un son plus sombre :
+  - Zip : « Vous ne me verrez pas venir ! » ;
+  - Doc Fizz : « Vous serez mes cobayes ! » ;
+  - Brikk : « Je vais tout raser ! ».
+- **À l'écran** : un bandeau s'affiche à droite pendant 2,6 s.
+  - Ultime ennemi : bandeau rouge qui clignote, « ULTIME ENNEMI · NOM ».
+  - Ultime allié : bandeau bleu sobre, « ULTIME ALLIÉ · NOM ».
+
+### Optimisations
+
+Il s'agit de rattraper la baisse à 85 FPS.
+
+- **Accessoires des héros** : casque, arme, rollers, épaulettes… étaient faits d'environ 25 petites formes par héros. Ils sont maintenant fusionnés os par os, et reçoivent aussi le contour d'équipe.
+- **Liseré rouge** : la passe de rendu supplémentaire n'est plus faite que sur les ennemis.
+- **Interface** : les icônes d'aptitudes, les munitions, les badges et les commandes tactiles ne sont plus redessinés qu'en cas de changement, et non plus à chaque image.
+- **Ciel** : un simple dégradé remplace le ciel procédural de Godot.
+- **Sol** : la fonction de hasard du shader est moins coûteuse.
+
+| Vue chargée (8 héros à l'écran) | Avant | Après |
+|---|---|---|
+| Appels de dessin | 376 | 328 |
+| Triangles | 152 000 | 130 000 |
+
+Mesure : `tests/perf_breakdown.gd`.
+
 ## Phase 2e : annonceuse, répliques d'ultimes, soutien plus soigneur, munitions à gauche
 
 ### Annonceuse

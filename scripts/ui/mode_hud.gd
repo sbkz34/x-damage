@@ -23,6 +23,7 @@ var _damage: Array[Dictionary] = []
 var _visible_enemies := {}
 var _los_t := 0.0
 var _round_banner := ""
+var _ult_banners: Array = [] ## [texte, ennemi ?, temps restant] : ultimes lancés par les autres héros
 var _round_banner_t := 0.0
 var _last_count := -1 ## dernier chiffre affiché par un compte à rebours (pour le « bip »)
 var _go_t := 0.0 ## « C'EST PARTI ! » affiché après le compte à rebours
@@ -49,6 +50,9 @@ func _ready() -> void:
 	mode.match_over.connect(func(winner: int) -> void:
 		Sfx.play_2d(self, "point_won" if winner == player.team else "point_lost", 0.0))
 	player.damaged.connect(_on_player_damaged)
+	for h in mode.heroes:
+		if h != player:
+			h.ability_used.connect(_on_ability_used.bind(h))
 
 
 func _process(delta: float) -> void:
@@ -66,6 +70,9 @@ func _process(delta: float) -> void:
 	if mode.phase == ControlPointMode.Phase.MATCH_END and mode.phase_left <= 0.0:
 		Game.back_to_menu()
 	_tick_countdown_sounds(delta)
+	for b in _ult_banners:
+		b[2] -= delta
+	_ult_banners = _ult_banners.filter(func(b: Array) -> bool: return b[2] > 0.0)
 	_overlay.queue_redraw()
 
 
@@ -86,6 +93,16 @@ func _tick_countdown_sounds(delta: float) -> void:
 	if count != _last_count and count > 0 and count <= 5:
 		Sfx.play_2d(self, "ui_move", -2.0)
 	_last_count = count
+
+
+func _on_ability_used(slot: StringName, h: Node) -> void:
+	if slot != &"ultimate":
+		return
+	var enemy: bool = Teams.are_enemies(player, h)
+	var text: String = ("ULTIME ENNEMI  ·  " if enemy else "ULTIME ALLIÉ  ·  ") + h.data.display_name.to_upper()
+	_ult_banners.push_front([text, enemy, 2.6])
+	if _ult_banners.size() > 2:
+		_ult_banners.resize(2)
 
 
 func _on_kill(killer: Node, victim: Node) -> void:
@@ -262,7 +279,31 @@ func _draw_damage(c: Control) -> void:
 		c.draw_arc(center, 130, screen_angle - 0.35, screen_angle + 0.35, 16, Color(1, 0.15, 0.15, 0.85 * a), 10, true)
 
 
+## Bandeaux d'ultimes (à droite, au-dessus du bouton de tir tactile) : rouge et clignotant pour un ennemi,
+## bleu pour un allié.
+func _draw_ult_banners(c: Control, font: Font) -> void:
+	var y := 196.0
+	for b in _ult_banners:
+		var enemy: bool = b[1]
+		var t: float = b[2]
+		var alpha := minf(1.0, t / 0.4)
+		var size := 22 if enemy else 18
+		var w := font.get_string_size(b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size).x + 60
+		var x := c.size.x - 36.0 - w
+		var bg := Color(Teams.RED, 0.85 * alpha) if enemy else Color(0.08, 0.1, 0.2, 0.75 * alpha)
+		if enemy and fmod(t, 0.5) < 0.12:
+			bg = Color(1, 1, 1, 0.9 * alpha) # éclair d'alerte
+		c.draw_colored_polygon(PackedVector2Array([Vector2(x + 14, y), Vector2(x + w, y), Vector2(x + w - 14, y + size + 16),
+			Vector2(x, y + size + 16)]), bg)
+		if not enemy:
+			c.draw_rect(Rect2(x + 10, y, 5, size + 16), Teams.BLUE)
+		var fg := Color(1, 1, 1, alpha) if not enemy or fmod(t, 0.5) >= 0.12 else Color(Teams.RED, alpha)
+		c.draw_string(font, Vector2(x + 30, y + size + 4), b[0], HORIZONTAL_ALIGNMENT_LEFT, -1, size, fg)
+		y += size + 24
+
+
 func _draw_center(c: Control, font: Font) -> void:
+	_draw_ult_banners(c, font)
 	var center := c.size * 0.5
 	if mode.phase == ControlPointMode.Phase.MATCH_END:
 		var win: bool = mode.winner == player.team

@@ -75,6 +75,7 @@ func setup(scene: PackedScene, outfit: Script) -> void:
 	_collect_upper_body()
 	if outfit:
 		outfit.build(self) # accessoires, positionnés dans une pose de référence
+		_merge_props()
 	_build_animation_tree()
 	_twist = SpineTwist.new()
 	skeleton.add_child(_twist)
@@ -91,6 +92,86 @@ func attach_to_bone(bone: String, node: Node3D, model_transform: Transform3D,
 	skeleton.add_child(attachment)
 	attachment.add_child(node)
 	node.transform = bone_global.affine_inverse() * global_transform * model_transform
+
+
+## Performances : les accessoires (casque, arme, rollers, épaulettes…) sont faits de dizaines de petites
+## formes, soit autant d'appels de dessin par héros. On les fusionne, os par os, en un seul maillage
+## coloré par sommet (un pour les pièces éclairées, un pour les pièces lumineuses), avec le contour.
+func _merge_props() -> void:
+	for attachment in skeleton.find_children("*", "BoneAttachment3D", false, false):
+		var groups := {} # lumineux ? -> [tableaux de sommets…]
+		var merged_nodes: Array[MeshInstance3D] = []
+		for mi in attachment.find_children("*", "MeshInstance3D", true, false):
+			var mat := mi.material_override as StandardMaterial3D
+			if mat == null or mi.mesh == null or mi.mesh.get_surface_count() != 1 or mat.albedo_texture:
+				continue
+			var glow := mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED
+			# Repère de la pièce par rapport à l'attache (en remontant les parents)
+			var xf: Transform3D = mi.transform
+			var p: Node = mi.get_parent()
+			while p != attachment:
+				xf = (p as Node3D).transform * xf
+				p = p.get_parent()
+			if not groups.has(glow):
+				groups[glow] = {v = PackedVector3Array(), n = PackedVector3Array(), c = PackedColorArray(), i = PackedInt32Array()}
+			var g: Dictionary = groups[glow]
+			var arrays: Array = mi.mesh.surface_get_arrays(0)
+			var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+			var nb := xf.basis.inverse().transposed()
+			var color := mat.albedo_color.srgb_to_linear()
+			var base: int = g.v.size()
+			var v: PackedVector3Array = g.v
+			var n: PackedVector3Array = g.n
+			var c: PackedColorArray = g.c
+			var idx: PackedInt32Array = g.i
+			for k in verts.size():
+				v.append(xf * verts[k])
+				n.append((nb * normals[k]).normalized())
+				c.append(color)
+			if indices.is_empty():
+				for k in verts.size():
+					idx.append(base + k)
+			else:
+				for k in indices:
+					idx.append(base + k)
+			g.v = v
+			g.n = n
+			g.c = c
+			g.i = idx
+			merged_nodes.append(mi)
+		# Retrait après coup : une pièce peut porter d'autres pièces (on la vide sans la supprimer).
+		for mi in merged_nodes:
+			if mi.get_child_count() > 0:
+				mi.mesh = null
+				mi.material_override = null
+			else:
+				mi.get_parent().remove_child(mi)
+				mi.queue_free()
+		for glow in groups:
+			var g: Dictionary = groups[glow]
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			arrays[Mesh.ARRAY_VERTEX] = g.v
+			arrays[Mesh.ARRAY_NORMAL] = g.n
+			arrays[Mesh.ARRAY_COLOR] = g.c
+			arrays[Mesh.ARRAY_INDEX] = g.i
+			var mesh := ArrayMesh.new()
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			var mat := StandardMaterial3D.new()
+			mat.vertex_color_use_as_albedo = true
+			mat.roughness = 1.0
+			mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+			mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+			if glow:
+				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			else:
+				mat.next_pass = _outline # les accessoires ont aussi le contour d'équipe
+			var merged := MeshInstance3D.new()
+			merged.mesh = mesh
+			merged.material_override = mat
+			attachment.add_child(merged)
 
 
 ## Ajoute un maillage riggé sur le même squelette (cheveux, barbe), avec le rendu toon et le contour.
@@ -149,7 +230,9 @@ func set_outline_color(color: Color) -> void:
 		width = OUTLINE_ALLY_PX
 	_outline.set_shader_parameter("width_px", width)
 	_rim.set_shader_parameter("color", color)
-	_rim.set_shader_parameter("strength", 1.1 if color == Teams.RED else 0.0)
+	_rim.set_shader_parameter("strength", 1.1)
+	# Le liseré n'existe que sur les ennemis : pas de passe de rendu en plus pour les autres.
+	_outline.next_pass = _rim if color == Teams.RED else null
 
 
 func set_dead(dead: bool) -> void:
@@ -213,7 +296,6 @@ func _apply_toon_materials() -> void:
 		_rim_shader.code = RIM_SHADER
 	_rim = ShaderMaterial.new()
 	_rim.shader = _rim_shader
-	outline.next_pass = _rim
 	for mi in _instance.find_children("*", "MeshInstance3D", true, false):
 		_toon(mi, not String(mi.name).begins_with("Eye") and not String(mi.name).begins_with("Face"))
 

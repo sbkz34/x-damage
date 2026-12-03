@@ -1,7 +1,7 @@
 """Voix du jeu (annonceur et ultimes), synthétisées hors ligne avec Piper (piper-tts) et des voix françaises,
 puis traitées avec ffmpeg (écho, compression, ton plus grave). Vérification par reconnaissance vocale (Whisper).
 
-Usage : python3 -I build_voices.py <dossier_modèles> <dossier_sons_kenney> <dossier_sortie>
+Usage : python3 -I build_voices.py <dossier_modèles> <dossier_sons_kenney> <dossier_sortie> [id1,id2…]
   dossier_modèles : vits-piper-fr_FR-upmc-medium, vits-piper-fr_FR-siwis-medium,
                     sherpa-onnx-whisper-base (publiés par k2-fsa/sherpa-onnx sur GitHub)
 Licences : voix Piper siwis (annonceuse, Zip : données CC-BY 4.0) et upmc Pierre (Doc Fizz, Brikk : CC-BY-SA 4.0),
@@ -46,6 +46,10 @@ LINES = {
     'ult_zip': ('siwis', "C'est parti !", 0.92, ULT.replace('*0.95', '*1.06'), 'laser_large_000.ogg'),
     'ult_doc_fizz': ('pierre', "L'expérience commence !", 0.9, ULT.replace('*0.95', '*1.03'), 'force_field_004.ogg'),
     'ult_brikk': ('pierre', 'Rien ne restera debout !', 0.9, ROBOT, 'low_frequency_explosion_000.ogg'),
+    # Versions entendues par l'équipe adverse : réplique menaçante, son d'accompagnement plus sombre
+    'ult_zip_enemy': ('siwis', 'Vous ne me verrez pas venir !', 0.95, ULT.replace('*0.95', '*1.0'), 'low_frequency_explosion_001.ogg'),
+    'ult_doc_fizz_enemy': ('pierre', 'Vous serez mes cobayes !', 0.9, ULT.replace('*0.95', '*1.0'), 'low_frequency_explosion_001.ogg'),
+    'ult_brikk_enemy': ('pierre', 'Je vais tout raser !', 0.9, ROBOT, 'low_frequency_explosion_001.ogg'),
 }
 
 _voices = {}
@@ -82,7 +86,10 @@ def transcribe(path):
     return s.result.text.strip()
 
 
+only = set(sys.argv[4].split(',')) if len(sys.argv) > 4 else None
 for lid, (voice, text, speed, fx, sting) in LINES.items():
+    if only and lid not in only:
+        continue
     raw = os.path.join(tmp, lid + '_raw.wav')
     rate = synthesize(voice, text, speed, raw)
     voiced = os.path.join(tmp, lid + '_fx.wav')

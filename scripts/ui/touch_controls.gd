@@ -50,8 +50,17 @@ func _refresh_visible() -> void:
 		_release_all()
 
 
+var _sig := ""
+
+
 func _process(_delta: float) -> void:
-	if visible:
+	if not visible:
+		return
+	# Redessin seulement quand l'affichage change (doigts, boutons, vivant/mort, bouton de héros)
+	var sig := "%s|%s|%s|%s|%s|%s|%s" % [_touches, _pressed, _move_origin, _move_pos, hero.alive, _hero_button_visible(),
+		hero.input_locked]
+	if sig != _sig:
+		_sig = sig
 		_pad.queue_redraw()
 
 
