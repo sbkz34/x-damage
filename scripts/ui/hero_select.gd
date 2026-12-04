@@ -194,8 +194,10 @@ func _fill_details(d: HeroData) -> void:
 		stats.append("Longue portée" if w.max_range >= 60.0 else "Portée %d m" % roundi(w.max_range))
 	_details.add_child(_line(_weapon_tile(), "ARME  ·  " + w.display_name.to_upper(), "  ·  ".join(stats), w.description))
 	# Aptitudes
-	for entry in [[d.ability_1, "LB"], [d.ability_2, "RB"]]:
+	for entry in [[d.ability_1, "LB"], [d.ability_2, "RB"], [d.ability_3, "R3"]]:
 		var a: AbilityData = entry[0]
+		if a == null:
+			continue
 		_details.add_child(_line(GlyphTile.new(a.icon), "%s  ·  %s" % [entry[1], a.display_name.to_upper()],
 			"Recharge %d s" % roundi(a.cooldown), a.description))
 	if d.guard:

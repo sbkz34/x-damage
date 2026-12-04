@@ -38,6 +38,7 @@ enum Kind {
 @export var throw_gravity := 18.0
 @export var fuse := 1.0
 @export var explode_on_impact := false ## explose au premier contact au lieu de se coller
+@export var charge_time := 0.0 ## temps de charge avant le tir (s) ; 0 = lancer immédiat. Tir tendu si throw_gravity = 0
 @export var object_color := Color(0.78, 0.52, 0.28) ## couleur de l'objet lancé
 @export_group("Soin et contrôle")
 @export var heal := 0 ## soin (instantané) ou soin par seconde (zone)

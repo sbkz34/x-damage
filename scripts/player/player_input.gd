@@ -9,7 +9,7 @@ var hero: Node
 func _unhandled_input(event: InputEvent) -> void:
 	if hero.input_locked:
 		return
-	for action in [&"jump", &"fire", &"reload", &"ability_1", &"ability_2", &"ultimate"]:
+	for action in [&"jump", &"fire", &"reload", &"ability_1", &"ability_2", &"ability_3", &"ultimate"]:
 		if event.is_action_pressed(action):
 			hero.press(action)
 			return

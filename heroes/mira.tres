@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="HeroData" load_steps=10 format=3]
+[gd_resource type="Resource" script_class="HeroData" load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/heroes/hero_data.gd" id="1_hero"]
 [ext_resource type="Script" path="res://scripts/heroes/weapon_data.gd" id="2_weapon"]
@@ -42,6 +42,28 @@ damage = 20
 duration = 6.0
 sound = "dart_throw"
 
+[sub_resource type="Resource" id="ability_spark"]
+script = ExtResource("3_ability")
+display_name = "Charge étincelle"
+description = "Tir électrique chargé (0,45 s) qui explose : 70 dégâts sur 4 m, puis des étincelles ralentissent de 35 % pendant 3 s."
+icon = "spark"
+kind = 1
+cooldown = 10.0
+damage = 70
+radius = 4.0
+min_damage_ratio = 0.5
+throw_speed = 70.0
+throw_up = 0.0
+throw_gravity = 0.0
+fuse = 1.0
+explode_on_impact = true
+charge_time = 0.45
+object_color = Color(0.35, 0.85, 1, 1)
+slow = 0.35
+zone_duration = 3.0
+sound = "charge"
+impact_sound = "explosion"
+
 [sub_resource type="Resource" id="ultimate_champion"]
 script = ExtResource("3_ability")
 display_name = "Tir du champion"
@@ -72,6 +94,7 @@ air_jumps = 0
 weapon = SubResource("weapon_rifle")
 ability_1 = SubResource("ability_spring")
 ability_2 = SubResource("ability_dart")
+ability_3 = SubResource("ability_spark")
 ultimate = SubResource("ultimate_champion")
 ult_cost = 1100.0
 ult_passive_rate = 5.0

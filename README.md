@@ -4,6 +4,19 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3i : Charge étincelle de Mira, troisième aptitude, rééquilibrage de Gong
+
+- **Troisième emplacement d'aptitude** (facultatif, `ability_3` dans `HeroData`) : clic du stick droit (**R3**), touche **F** au clavier, ou icône du HUD sur écran tactile. L'icône et la ligne de la fiche n'apparaissent que si le héros en a une. Les bots s'en servent aussi.
+- **Mira, Charge étincelle (R3)**, inspirée du tir électro-plasma de Black Widow :
+  - 0,45 s de charge, avec une boule d'énergie au bout de la carabine. On peut bouger mais pas tirer pendant ce temps.
+  - Tir tendu très rapide (70 m/s) vers le réticule, qui traverse les alliés.
+  - Explosion à l'impact : 70 dégâts au centre, 35 au bord, sur 4 m. Les murs protègent.
+  - Des étincelles au sol ralentissent les ennemis de 35 % pendant 3 s.
+  - Recharge : 10 s.
+  - Réalisée avec la brique `THROWABLE` (nouveau champ `charge_time` ; tir tendu si `throw_gravity = 0`).
+- **Gong** : l'uppercut passe à 60 dégâts (au lieu de 70).
+- Tests : `tests/mira_spark_test.gd`. Captures : `tests/shots_spark.gd`.
+
 ## Phase 3h : riposte de Gong, coups fluides, Mira plus rapide
 
 - **Riposte (Gong)** : si la Parade a paré au moins un coup, les frappes de Gong vont 50 % plus vite pendant 2 s après la garde. Le HUD affiche « RIPOSTE ! » avec une jauge. Une garde qui ne pare rien ne donne pas de riposte, pour qu'on ne puisse pas l'enchaîner à vide. Réglages : `guard_riposte_time` et `guard_riposte_rate` dans `HeroData`.
@@ -14,7 +27,7 @@ Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
 ### Gong
 - **Combo gauche, droite, crochet** : direct du gauche (44), direct du droit (44), puis un crochet à 70 dégâts (×1,6) qui repousse la cible. Chaque coup fait un petit bond vers l'avant. Le combo repart de zéro après 0,9 s sans frapper. Le crochet est un peu plus lent à sortir, les directs un peu plus rapides.
-- **Uppercut** : 70 dégâts (au lieu de 55). Il est plus facile à placer : zone de touche plus large (2,1 m) et léger guidage (35°) vers l'ennemi le plus proche du réticule, s'il est visible. Il projette la cible en l'air et l'étourdit 0,6 s.
+- **Uppercut** : 70 dégâts (au lieu de 55 ; ramené à 60 en phase 3i). Il est plus facile à placer : zone de touche plus large (2,1 m) et léger guidage (35°) vers l'ennemi le plus proche du réticule, s'il est visible. Il projette la cible en l'air et l'étourdit 0,6 s.
 - Tests : `tests/gong_combo_test.gd`.
 
 ### Intro cinématique
@@ -422,10 +435,10 @@ On choisit son héros avant chaque partie ou entraînement. Chaque équipe compt
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Brikk | Tank | 600 | Canon à briques (lent, dégâts de zone) | Mur de briques (600 PV, 8 s) | Coup de bélier (projette, étourdit) | Démolition (PV remis au maximum, bond + impact 8 m) | -20 % de dégâts de face |
 | Bosco | Tank | 600 | Tromblon à rivets (8 plombs × 9, courte portée) | Ancre-grappin (tire l'ennemi devant soi, étourdit) | Ciré de tempête (+200 de bouclier, +25 % de vitesse, 3,5 s) | Raz-de-marée (vague de 26 m : 90 dégâts, emporte, ralentit) | Pied marin : insensible aux projections et aux ralentissements |
-| Mira | DPS | 250 | Carabine de foire (hitscan, 60 ; 90 à la lunette) | Ressort de foire (bond vertical de 4 m) | Fléchette pisteuse (repère 6 s) | Tir du champion (6 s : tous les ennemis repérés, +25 % de dégâts, munitions illimitées) | Lunette (LT maintenu) : zoom, +50 % de dégâts à la carabine |
+| Mira | DPS | 250 | Carabine de foire (hitscan, 60 ; 90 à la lunette) | Ressort de foire (bond vertical de 4 m) | Fléchette pisteuse (repère 6 s) | Tir du champion (6 s : tous les ennemis repérés, +25 % de dégâts, munitions illimitées) | Lunette (LT maintenu) : zoom, +50 % de dégâts à la carabine ; R3 : Charge étincelle (tir chargé explosif, 70 en zone, ralentit) |
 | Zip | DPS | 250 | Pistolet à clous | Accélération | Colis piégé | Livraison express (5 s : +50 % de vitesse, +40 % de dégâts, munitions illimitées) | Double saut |
 | Doc Fizz | Soutien | 250 | Pistolet à soda (soigne les alliés, blesse les ennemis) | Canette pétillante (soin de zone) | Gaz collant (ralentit de 40 %) | Fontaine géante (+100 PV supplémentaires pour Doc, puis 60 PV/s pendant 6 s) | Soin en trop transformé en bouclier |
-| Gong | DPS (corps à corps) | 300 | Gants à ressort (combo 44, 44 puis crochet à 70, allonge 3,3 m) | Saut du champion (bond + impact 3,2 m) | Uppercut (70 dégâts, guidé, étourdit 0,6 s) | K.-O. technique (6 s : +30 % de vitesse, +50 % de dégâts, 40 % de vol de vie) | +60 PV à chaque élimination ; LT maintenu : Parade (2 s max, 75 % des dégâts parés, transformés en bouclier) |
+| Gong | DPS (corps à corps) | 300 | Gants à ressort (combo 44, 44 puis crochet à 70, allonge 3,3 m) | Saut du champion (bond + impact 3,2 m) | Uppercut (60 dégâts, guidé, étourdit 0,6 s) | K.-O. technique (6 s : +30 % de vitesse, +50 % de dégâts, 40 % de vol de vie) | +60 PV à chaque élimination ; LT maintenu : Parade (2 s max, 75 % des dégâts parés, transformés en bouclier) |
 | Bulle | Soutien (défensif) | 250 | Souffleur à bulles (projectiles, dégâts de zone, ralentit de 20 %) | Bulle protectrice (bouclier de 120 sur l'allié visé, sinon sur soi) | Bulle-rebond (repousse et blesse) | Dôme de savon (6 s, 7 m : bouclier +50/s jusqu'à 150 pour les alliés, ennemis ralentis de 30 %) | Bulles collantes |
 
 Nouvelles briques d'aptitudes : `barrier`, `charge`, `leap_slam` et `zone`. Les héros gèrent désormais le soin, le bouclier, le ralentissement, l'étourdissement et la projection. Les bots soignent leurs alliés, compensent la chute des projectiles lents et utilisent toutes les aptitudes (`tests/abilities_usage_test.gd`).

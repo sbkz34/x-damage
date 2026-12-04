@@ -215,7 +215,7 @@ func _melee() -> bool:
 func _use_abilities() -> void:
 	if _press_slot != &"":
 		return
-	for slot in [&"ultimate", &"ability_2", &"ability_1"]:
+	for slot in [&"ultimate", &"ability_3", &"ability_2", &"ability_1"]:
 		var a = hero.abilities.get(slot)
 		if a == null or not a.ready_to_use():
 			continue
@@ -253,6 +253,10 @@ func _ability_target(d: AbilityData) -> Variant:
 				var ally := _injured_ally(18.0, 0.65)
 				if ally:
 					return ally
+			elif d.charge_time > 0.0 and d.throw_gravity <= 0.0:
+				# Tir tendu chargé (Mira) : à moyenne et longue portée
+				if target and td > 5.0 and td < 40.0:
+					return true
 			elif target and td > 5.0 and td < 16.0:
 				return true
 		AbilityData.Kind.BARRIER:

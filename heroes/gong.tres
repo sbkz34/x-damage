@@ -42,13 +42,13 @@ impact_sound = "punch_hit"
 [sub_resource type="Resource" id="ability_uppercut"]
 script = ExtResource("3_ability")
 display_name = "Uppercut"
-description = "Fonce vers l'ennemi le plus proche du réticule : 70 dégâts, le projette en l'air et l'étourdit."
+description = "Fonce vers l'ennemi le plus proche du réticule : 60 dégâts, le projette en l'air et l'étourdit."
 icon = "uppercut"
 kind = 4
 cooldown = 6.0
 speed = 21.0
 duration = 0.26
-damage = 70
+damage = 60
 radius = 2.1
 knockback = 6.0
 knock_up = 8.0

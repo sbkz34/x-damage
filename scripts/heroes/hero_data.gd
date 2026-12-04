@@ -46,6 +46,7 @@ enum Role { TANK, DPS, SUPPORT }
 @export var weapon: WeaponData
 @export var ability_1: AbilityData
 @export var ability_2: AbilityData
+@export var ability_3: AbilityData ## facultative : clic du stick droit (R3) / touche F
 @export var ultimate: AbilityData
 @export var ult_cost := 1000.0 ## points à accumuler : 1 point par dégât infligé
 @export var ult_passive_rate := 5.0 ## points gagnés par seconde

@@ -144,7 +144,7 @@ func _on_press(index: int, pos: Vector2) -> void:
 		hero_change_requested.emit()
 		return
 	# 3. Icônes d'aptitudes du HUD
-	for slot in [&"ability_1", &"ability_2", &"ultimate"]:
+	for slot in [&"ability_1", &"ability_2", &"ability_3", &"ultimate"]:
 		var rect: Rect2 = hud.icon_rect(slot)
 		if rect.has_area() and rect.grow(6).has_point(pos):
 			_touches[index] = "slot:" + String(slot)
@@ -287,7 +287,7 @@ func draw_pad(c: Control) -> void:
 		c.draw_string(font, Vector2(rect.get_center().x - w * 0.5, rect.get_center().y + fs * 0.35), text,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, fs, Color(0.1, 0.08, 0.16) if on else YELLOW)
 	# Retour visuel sur les icônes d'aptitudes touchées
-	for slot in [&"ability_1", &"ability_2", &"ultimate"]:
+	for slot in [&"ability_1", &"ability_2", &"ability_3", &"ultimate"]:
 		if _pressed.has(String(slot)):
 			var rect: Rect2 = hud.icon_rect(slot)
 			c.draw_rect(rect, Color(1, 1, 1, 0.18))

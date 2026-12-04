@@ -37,7 +37,7 @@ const PULL_SPEED := 30.0 ## vitesse d'un héros tiré par un grappin
 const GRAVITY := 20.0
 const COYOTE_TIME := 0.1
 const BUFFER_MS := 100
-const SLOTS: Array[StringName] = [&"ability_1", &"ability_2", &"ultimate"]
+const SLOTS: Array[StringName] = [&"ability_1", &"ability_2", &"ability_3", &"ultimate"]
 ## Calques de collision propres aux bases : portes fermées pendant le compte à rebours (tout le monde),
 ## rideau de la base bleue (bloque l'équipe rouge), rideau de la base rouge (bloque l'équipe bleue).
 const LAYER_DOORS := 8
@@ -137,7 +137,7 @@ func _animate_ability(slot: StringName) -> void:
 					AbilityData.Kind.MARK, AbilityData.Kind.WAVE, AbilityData.Kind.ZONE, AbilityData.Kind.BARRIER:
 				if slot == &"ultimate":
 					model.play_power()
-				else:
+				elif d.charge_time <= 0.0: # tir chargé (Mira) : on garde l'arme en joue, recul au départ du tir
 					model.play_throw()
 			AbilityData.Kind.BUFF:
 				model.play_power()
@@ -168,6 +168,7 @@ func _build_kit() -> void:
 	add_child(weapon)
 	abilities[&"ability_1"] = AbilityFactory.create(data.ability_1, self)
 	abilities[&"ability_2"] = AbilityFactory.create(data.ability_2, self)
+	abilities[&"ability_3"] = AbilityFactory.create(data.ability_3, self)
 	abilities[&"ultimate"] = AbilityFactory.create(data.ultimate, self)
 	if model:
 		weapon.reload_started.connect(model.play_reload)
@@ -391,6 +392,9 @@ func can_shoot() -> bool:
 		return false
 	# On ne tire pas pendant un ultime qui prend le contrôle du déplacement (bond de Brikk…) ;
 	# pendant un renforcement (Zip, Gong) ou une zone (Doc Fizz, Bulle), on garde son arme.
+	for a in abilities.values():
+		if a and a.has_method("blocks_fire") and a.blocks_fire():
+			return false # charge en cours (Mira)
 	var ult = abilities.get(&"ultimate")
 	return not (ult and ult.is_active() and ult.overrides_movement())
 

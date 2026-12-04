@@ -105,6 +105,7 @@ func _setup_actions() -> void:
 	_action("jump", [_btn(JOY_BUTTON_A), _key(KEY_SPACE)])
 	_action("ability_1", [_btn(JOY_BUTTON_LEFT_SHOULDER), _key(KEY_SHIFT)])
 	_action("ability_2", [_btn(JOY_BUTTON_RIGHT_SHOULDER), _key(KEY_E)])
+	_action("ability_3", [_btn(JOY_BUTTON_RIGHT_STICK), _key(KEY_F)])
 	_action("ultimate", [_btn(JOY_BUTTON_Y), _key(KEY_Q)])
 	_action("reload", [_btn(JOY_BUTTON_X), _key(KEY_R)])
 	_action("crouch", [_btn(JOY_BUTTON_B), _key(KEY_C)])

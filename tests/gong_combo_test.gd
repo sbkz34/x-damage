@@ -1,5 +1,5 @@
 extends SceneTree
-# Gong : enchaînement gauche (44), droite (44), crochet (70, repousse) ; Uppercut à 70, guidé vers
+# Gong : enchaînement gauche (44), droite (44), crochet (70, repousse) ; Uppercut à 60, guidé vers
 # un ennemi un peu décalé du réticule.
 var main; var frame := 0; var ok := true; var m; var h; var f; var hp0 := 0
 func check(label: String, cond: bool) -> void:
@@ -25,7 +25,7 @@ func _physics_process(_d):
 		3:
 			m = main.mode; h = main.hero; m.phase = m.Phase.PLAYING
 			for x in m.heroes:
-				if x.team != h.team:
+				if x != h: # tous figés (les bots alliés tireraient aussi sur la cible)
 					x.controller.set_physics_process(false); x.controller.set_process(false); x.controller._move = Vector2.ZERO
 			f = m.heroes.filter(func(x): return x.team != h.team and x.data.frontal_armor == 0.0 and not x.data.guard and not x.data.steady)[0]
 			h.global_position = Vector3(-12, 0.1, 21)
@@ -45,7 +45,7 @@ func _physics_process(_d):
 			main.rig.yaw = 0.0; main.rig.pitch = 0.0; main.rig._update_transform()
 			h.abilities[&"ability_2"].activate()
 		260:
-			check("Uppercut guidé : 70 dégâts (%d)" % (hp0 - f.hp), hp0 - f.hp == 70)
+			check("Uppercut guidé : 60 dégâts (%d)" % (hp0 - f.hp), hp0 - f.hp == 60)
 			# Riposte : une garde sans coup paré ne donne rien
 			root.get_node("Controls").touch_guard = true
 		264:

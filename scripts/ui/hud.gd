@@ -310,7 +310,7 @@ class AbilityIcon extends Control:
 		# Nom au-dessus de la tuile, réduit s'il déborderait sur la tuile voisine
 		var fs := 13
 		var name_w := HUDShapes.width(font, ability_name, fs)
-		while name_w > size.x + 4.0 and fs > 9:
+		while name_w > size.x - 2.0 and fs > 8:
 			fs -= 1
 			name_w = HUDShapes.width(font, ability_name, fs)
 		HUDShapes.text(self, font, Vector2(size.x * 0.5 - name_w * 0.5, 13), ability_name, fs, Color(1, 1, 1, 0.8))
@@ -429,6 +429,14 @@ class AbilityIcon extends Control:
 				draw_arc(c + Vector2(-s * 0.25, 0), s * 0.5, 0, TAU, 20, col, 3.5)
 				for k in [-1, 0, 1]:
 					draw_line(c + Vector2(s * 0.45, k * s * 0.4), c + Vector2(s * 0.9, k * s * 0.55), col, 3.0)
+			"spark": # charge étincelle : boule d'énergie, éclair et rayons
+				draw_arc(c, s * 0.5, 0, TAU, 20, col, 3.0, true)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(s * 0.12, -s * 0.42), c + Vector2(-s * 0.2, s * 0.05),
+					c + Vector2(s * 0.02, s * 0.05), c + Vector2(-s * 0.12, s * 0.42), c + Vector2(s * 0.2, -s * 0.05),
+					c + Vector2(-s * 0.02, -s * 0.05)]), col)
+				for k in 6:
+					var dir := Vector2.from_angle(k * TAU / 6.0 + 0.3)
+					draw_line(c + dir * s * 0.68, c + dir * s * 0.95, col, 2.5, true)
 			"scope": # lunette : cercle et réticule
 				draw_arc(c, s * 0.62, 0, TAU, 24, col, 3.5, true)
 				draw_line(c + Vector2(-s * 0.9, 0), c + Vector2(s * 0.9, 0), col, 2.5, true)
@@ -599,11 +607,13 @@ func _ready() -> void:
 	guard_icon.visible = hero != null and (hero.data.guard or hero.data.scope_fov > 0.0)
 	row.add_child(guard_icon)
 	_icons[&"guard"] = guard_icon
-	for d in [[&"ability_1", "dash", "LB", false], [&"ability_2", "parcel", "RB", false], [&"ultimate", "ult", "Y", true]]:
+	for d in [[&"ability_1", "dash", "LB", false], [&"ability_2", "parcel", "RB", false], [&"ability_3", "spark", "R3", false],
+			[&"ultimate", "ult", "Y", true]]:
 		var ability_data: AbilityData = hero.data.get(String(d[0])) if hero else null
 		var glyph: String = ability_data.icon if ability_data and ability_data.icon != "" else d[1]
 		var icon := AbilityIcon.new(glyph, d[2], ability_data.display_name if ability_data else "", d[3])
 		icon.size_flags_vertical = Control.SIZE_SHRINK_END
+		icon.visible = ability_data != null
 		row.add_child(icon)
 		_icons[d[0]] = icon
 
@@ -721,7 +731,7 @@ func _process(delta: float) -> void:
 func refresh_hero() -> void:
 	_ammo.weapon_name = hero.data.weapon.display_name
 	_ammo.queue_redraw()
-	var defaults := {&"ability_1": "dash", &"ability_2": "parcel", &"ultimate": "ult"}
+	var defaults := {&"ability_1": "dash", &"ability_2": "parcel", &"ability_3": "spark", &"ultimate": "ult"}
 	for slot in _icons:
 		var icon: AbilityIcon = _icons[slot]
 		if slot == &"guard":
@@ -732,7 +742,7 @@ func refresh_hero() -> void:
 		var ability_data: AbilityData = hero.data.get(String(slot))
 		icon.glyph = ability_data.icon if ability_data and ability_data.icon != "" else defaults[slot]
 		icon.ability_name = ability_data.display_name if ability_data else ""
-		icon.visible = true
+		icon.visible = ability_data != null
 
 
 ## Zone d'écran d'une icône d'aptitude (les commandes tactiles s'en servent comme bouton).
