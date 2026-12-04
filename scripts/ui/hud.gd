@@ -71,6 +71,12 @@ class Crosshair extends Control:
 	var hit_t := 0.0
 	var kill := false
 	var heal_t := 0.0
+	var zoom := 0.0 ## lunette (0 → 1)
+
+	func set_zoom(z: float) -> void:
+		if absf(z - zoom) > 0.01 or (z == 0.0) != (zoom == 0.0):
+			zoom = z
+			queue_redraw()
 
 	func _process(delta: float) -> void:
 		if hit_t > 0.0 or heal_t > 0.0:
@@ -89,6 +95,17 @@ class Crosshair extends Control:
 
 	func _draw() -> void:
 		var c := size * 0.5
+		if zoom > 0.0:
+			# Lunette : cercle net, extérieur assombri, fils fins
+			var r := size.y * 0.46
+			var band := maxf(size.x, size.y)
+			draw_arc(c, r + band * 0.5, 0, TAU, 72, Color(0.02, 0.02, 0.05, 0.82 * zoom), band)
+			draw_arc(c, r, 0, TAU, 72, Color(0, 0, 0, zoom), 5.0, true)
+			var fine := Color(0, 0, 0, 0.75 * zoom)
+			draw_line(c + Vector2(-r, 0), c + Vector2(-10, 0), fine, 2.0)
+			draw_line(c + Vector2(10, 0), c + Vector2(r, 0), fine, 2.0)
+			draw_line(c + Vector2(0, 10), c + Vector2(0, r), fine, 2.0)
+			draw_line(c + Vector2(0, -r), c + Vector2(0, -10), fine, 2.0)
 		var outline := Color(0, 0, 0, 0.6)
 		for d in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			draw_line(c + d * 6.0, c + d * 15.0, outline, 4.0)
@@ -282,8 +299,13 @@ class AbilityIcon extends Control:
 			_draw_ult(font)
 		else:
 			_draw_tile(font)
-		var name_w := HUDShapes.width(font, ability_name, 13)
-		HUDShapes.text(self, font, Vector2(size.x * 0.5 - name_w * 0.5, 13), ability_name, 13, Color(1, 1, 1, 0.8))
+		# Nom au-dessus de la tuile, réduit s'il déborderait sur la tuile voisine
+		var fs := 13
+		var name_w := HUDShapes.width(font, ability_name, fs)
+		while name_w > size.x + 4.0 and fs > 9:
+			fs -= 1
+			name_w = HUDShapes.width(font, ability_name, fs)
+		HUDShapes.text(self, font, Vector2(size.x * 0.5 - name_w * 0.5, 13), ability_name, fs, Color(1, 1, 1, 0.8))
 
 	func _draw_tile(font: Font) -> void:
 		var side := size.x - 16
@@ -399,6 +421,32 @@ class AbilityIcon extends Control:
 				draw_arc(c + Vector2(-s * 0.25, 0), s * 0.5, 0, TAU, 20, col, 3.5)
 				for k in [-1, 0, 1]:
 					draw_line(c + Vector2(s * 0.45, k * s * 0.4), c + Vector2(s * 0.9, k * s * 0.55), col, 3.0)
+			"scope": # lunette : cercle et réticule
+				draw_arc(c, s * 0.62, 0, TAU, 24, col, 3.5, true)
+				draw_line(c + Vector2(-s * 0.9, 0), c + Vector2(s * 0.9, 0), col, 2.5, true)
+				draw_line(c + Vector2(0, -s * 0.9), c + Vector2(0, s * 0.9), col, 2.5, true)
+				draw_circle(c, s * 0.12, col)
+			"dart": # fléchette et onde de repérage
+				draw_line(c + Vector2(-s * 0.7, s * 0.7), c + Vector2(s * 0.35, -s * 0.35), col, 3.5, true)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(s * 0.6, -s * 0.6), c + Vector2(s * 0.15, -s * 0.42),
+					c + Vector2(s * 0.42, -s * 0.15)]), col)
+				draw_line(c + Vector2(-s * 0.7, s * 0.7), c + Vector2(-s * 0.85, s * 0.35), col, 3.0, true)
+				draw_line(c + Vector2(-s * 0.7, s * 0.7), c + Vector2(-s * 0.35, s * 0.85), col, 3.0, true)
+				draw_arc(c + Vector2(s * 0.6, -s * 0.6), s * 0.32, PI * 0.6, PI * 1.9, 10, col, 2.5, true)
+			"spring": # ressort et flèche vers le haut
+				var zig := PackedVector2Array()
+				for k in 7:
+					zig.append(c + Vector2((-1 if k % 2 == 0 else 1) * s * 0.4, s * 0.85 - k * s * 0.2))
+				draw_polyline(zig, col, 3.0, true)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, -s * 0.95), c + Vector2(-s * 0.4, -s * 0.45),
+					c + Vector2(s * 0.4, -s * 0.45)]), col)
+			"trophy": # coupe du champion
+				draw_colored_polygon(PackedVector2Array([c + Vector2(-s * 0.55, -s * 0.7), c + Vector2(s * 0.55, -s * 0.7),
+					c + Vector2(s * 0.3, s * 0.05), c + Vector2(-s * 0.3, s * 0.05)]), col)
+				draw_arc(c + Vector2(-s * 0.55, -s * 0.4), s * 0.22, PI * 0.5, PI * 1.5, 8, col, 3.0, true)
+				draw_arc(c + Vector2(s * 0.55, -s * 0.4), s * 0.22, -PI * 0.5, PI * 0.5, 8, col, 3.0, true)
+				draw_line(c + Vector2(0, s * 0.05), c + Vector2(0, s * 0.55), col, 4.0, true)
+				draw_line(c + Vector2(-s * 0.4, s * 0.7), c + Vector2(s * 0.4, s * 0.7), col, 5.0, true)
 			"hook": # ancre : verge, jas, bras en arc, organeau
 				draw_line(c + Vector2(0, -s * 0.7), c + Vector2(0, s * 0.75), col, 3.5, true)
 				draw_line(c + Vector2(-s * 0.4, -s * 0.38), c + Vector2(s * 0.4, -s * 0.38), col, 3.5, true)
@@ -536,9 +584,11 @@ func _ready() -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_child(row)
 	# Garde (Gong) : visible seulement pour les héros qui en ont une
-	var guard_icon := AbilityIcon.new("guard", "LT", hero.data.guard_name if hero else "", false)
+	var alt_guard: bool = hero == null or hero.data.guard
+	var guard_icon := AbilityIcon.new("guard" if alt_guard else "scope", "LT",
+		(hero.data.guard_name if alt_guard else "Lunette") if hero else "", false)
 	guard_icon.size_flags_vertical = Control.SIZE_SHRINK_END
-	guard_icon.visible = hero != null and hero.data.guard
+	guard_icon.visible = hero != null and (hero.data.guard or hero.data.scope_fov > 0.0)
 	row.add_child(guard_icon)
 	_icons[&"guard"] = guard_icon
 	for d in [[&"ability_1", "dash", "LB", false], [&"ability_2", "parcel", "RB", false], [&"ultimate", "ult", "Y", true]]:
@@ -616,6 +666,8 @@ func _process(delta: float) -> void:
 		_damage_numbers.clear()
 		_parried_targets.clear()
 	_health.set_values(hero.hp, hero.data.max_hp, hero.data.display_name, floori(hero.shield))
+	if hero.rig and hero.rig.has_method("zoom_ratio"):
+		_crosshair.set_zoom(hero.rig.zoom_ratio())
 	var w = hero.weapon
 	_ammo.infinite = hero.has_infinite_ammo()
 	_ammo.buff = hero.buff_ratio()
@@ -623,8 +675,15 @@ func _process(delta: float) -> void:
 	for slot in _icons:
 		var icon: AbilityIcon = _icons[slot]
 		if slot == &"guard":
-			# En tactile, la garde a son propre bouton rond (l'icône gênerait le bouton de saut)
-			icon.visible = hero.data.guard and not Controls.touch_active()
+			# En tactile, la garde et la lunette ont leur propre bouton rond (l'icône gênerait le saut)
+			icon.visible = (hero.data.guard or hero.data.scope_fov > 0.0) and not Controls.touch_active()
+			if icon.visible and not hero.data.guard:
+				icon.active = hero.is_scoped()
+				icon.active_ratio = 1.0
+				icon.available = true
+				icon.cooldown_ratio = 0.0
+				icon.cooldown_text = ""
+				continue
 			if icon.visible:
 				var cd: float = hero.guard_cooldown_left()
 				icon.active = hero.is_guarding()
@@ -656,8 +715,9 @@ func refresh_hero() -> void:
 	for slot in _icons:
 		var icon: AbilityIcon = _icons[slot]
 		if slot == &"guard":
-			icon.ability_name = hero.data.guard_name
-			icon.visible = hero.data.guard
+			icon.ability_name = hero.data.guard_name if hero.data.guard else "Lunette"
+			icon.glyph = "guard" if hero.data.guard else "scope"
+			icon.visible = hero.data.guard or hero.data.scope_fov > 0.0
 			continue
 		var ability_data: AbilityData = hero.data.get(String(slot))
 		icon.glyph = ability_data.icon if ability_data and ability_data.icon != "" else defaults[slot]

@@ -22,6 +22,7 @@ enum View { PLAYER, KILLCAM, SPECTATE }
 var target: CharacterBody3D ## héros du joueur
 var yaw := 0.0
 var pitch := -0.14
+var _zoom := 0.0 ## lunette : 0 = vue normale, 1 = zoom complet
 var camera: Camera3D
 var view: View = View.PLAYER
 var killer: Node3D = null ## pendant la kill cam
@@ -54,8 +55,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	# Souris (tests sur PC) : appliquée dès l'événement, sans attendre l'image suivante.
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var inv := -1.0 if Settings.invert_y else 1.0
-		yaw -= deg_to_rad(event.relative.x * Settings.mouse_sens)
-		pitch -= deg_to_rad(event.relative.y * Settings.mouse_sens) * inv
+		var zs := _zoom_sens()
+		yaw -= deg_to_rad(event.relative.x * Settings.mouse_sens) * zs
+		pitch -= deg_to_rad(event.relative.y * Settings.mouse_sens) * inv * zs
 		pitch = clampf(pitch, PITCH_MIN, PITCH_MAX)
 		_update_transform()
 
@@ -64,7 +66,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func touch_look(relative: Vector2) -> void:
 	if view != View.PLAYER:
 		return
-	var k := deg_to_rad(Settings.touch_sens / 100.0)
+	var k := deg_to_rad(Settings.touch_sens / 100.0) * _zoom_sens()
 	var inv := -1.0 if Settings.invert_y else 1.0
 	yaw = wrapf(yaw - relative.x * k, -PI, PI)
 	pitch = clampf(pitch - relative.y * k * inv, PITCH_MIN, PITCH_MAX)
@@ -79,9 +81,20 @@ func spectate_step(step: int) -> void:
 
 func _process(delta: float) -> void:
 	if view != View.PLAYER:
+		_zoom = 0.0
+		camera.fov = Settings.fov
+		if target and target.model and not target.model.visible and target.data.scope_fov > 0.0:
+			target.model.visible = true
 		_process_death_view(delta)
 		return
+	# Lunette (Mira) : zoom progressif, sensibilité réduite d'autant
+	var scope: float = target.data.scope_fov
+	_zoom = move_toward(_zoom, 1.0 if scope > 0.0 and target.is_scoped() else 0.0, delta * 7.0)
+	camera.fov = lerpf(Settings.fov, scope, _zoom) if scope > 0.0 else Settings.fov
+	if scope > 0.0 and target.model:
+		target.model.visible = _zoom < 0.5 # en visée, le héros ne masque pas la vue
 	var look := Vector2.ZERO if target.input_locked else Controls.get_look_stick()
+	look *= _zoom_sens()
 	var assist := _assist.process(camera, target, look,
 		Controls.get_move(), Settings.aim_assist)
 	look = assist.look
@@ -90,6 +103,18 @@ func _process(delta: float) -> void:
 	pitch = clampf(pitch - look.y * inv * deg_to_rad(Settings.sens_y_deg) * delta + assist.pitch,
 		PITCH_MIN, PITCH_MAX)
 	_update_transform()
+
+
+## Facteur de sensibilité en visée à la lunette (proportionnel au zoom).
+func _zoom_sens() -> float:
+	if _zoom <= 0.0 or target == null:
+		return 1.0
+	return lerpf(1.0, target.data.scope_fov / maxf(Settings.fov, 1.0), _zoom)
+
+
+## Part du zoom de la lunette (0 → 1), pour l'interface.
+func zoom_ratio() -> float:
+	return _zoom
 
 
 func aim_origin() -> Vector3:

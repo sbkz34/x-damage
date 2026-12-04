@@ -187,7 +187,7 @@ func _tick_safe_zones(delta: float) -> void:
 		if enemy.has_volume() and enemy.has_point(h.global_position) and h._knock_t <= 0.0:
 			# Repoussé vers le centre de la carte, et blessé.
 			var out := Vector3(0, 0, -signf(enemy.get_center().z))
-			h.knockback(out * 14.0 + Vector3.UP * 5.0)
+			h.knockback(out * 14.0 + Vector3.UP * 5.0, true) # même Bosco (pied marin) est repoussé
 			h.take_hit(REPEL_DAMAGE, h.global_position, null)
 
 

@@ -253,6 +253,32 @@ func play_punch() -> void:
 	_tree.set("parameters/punch/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
+const XRAY_SHADER := """
+shader_type spatial;
+render_mode unshaded, depth_test_disabled, depth_draw_never, cull_back, blend_mix;
+uniform vec4 tint : source_color = vec4(1.0, 0.22, 0.3, 1.0);
+void fragment() {
+	float rim = 1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0);
+	float pulse = 0.75 + 0.25 * sin(TIME * 6.0);
+	ALBEDO = tint.rgb;
+	ALPHA = (0.28 + 0.6 * rim * rim) * pulse;
+}
+"""
+static var _xray: ShaderMaterial
+
+
+## Repéré (fléchette ou ultime de Mira) : silhouette rouge visible à travers les murs.
+func set_revealed(on: bool) -> void:
+	if on and _xray == null:
+		var sh := Shader.new()
+		sh.code = XRAY_SHADER
+		_xray = ShaderMaterial.new()
+		_xray.shader = sh
+		_xray.render_priority = 10
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_overlay = _xray if on else null
+
+
 ## Garde de boxe (poings levés), fondue en douceur.
 func set_guard(on: bool) -> void:
 	_guard_on = on

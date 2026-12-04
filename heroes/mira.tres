@@ -1,0 +1,75 @@
+[gd_resource type="Resource" script_class="HeroData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/heroes/hero_data.gd" id="1_hero"]
+[ext_resource type="Script" path="res://scripts/heroes/weapon_data.gd" id="2_weapon"]
+[ext_resource type="Script" path="res://scripts/heroes/ability_data.gd" id="3_ability"]
+[ext_resource type="PackedScene" path="res://assets/characters/mira/mira_body.gltf" id="4_model"]
+[ext_resource type="Script" path="res://scripts/heroes/visuals/mira_outfit.gd" id="5_outfit"]
+
+[sub_resource type="Resource" id="weapon_rifle"]
+script = ExtResource("2_weapon")
+display_name = "Carabine de foire"
+kind = 0
+damage = 60
+fire_interval = 0.95
+magazine = 6
+reload_time = 1.8
+max_range = 150.0
+projectile_size = 0.35
+shot_sound = "cork_shot"
+shot_volume_db = -1.0
+
+[sub_resource type="Resource" id="ability_spring"]
+script = ExtResource("3_ability")
+display_name = "Ressort de foire"
+icon = "spring"
+kind = 12
+cooldown = 9.0
+speed = 13.0
+sound = "dash"
+
+[sub_resource type="Resource" id="ability_dart"]
+script = ExtResource("3_ability")
+display_name = "Fléchette pisteuse"
+icon = "dart"
+kind = 11
+cooldown = 10.0
+radius = 60.0
+damage = 20
+duration = 6.0
+sound = "dart_throw"
+
+[sub_resource type="Resource" id="ultimate_champion"]
+script = ExtResource("3_ability")
+display_name = "Tir du champion"
+icon = "trophy"
+kind = 7
+cooldown = 0.0
+duration = 6.0
+damage_mult = 1.25
+infinite_ammo = true
+reveal = true
+sound = "assist"
+
+[resource]
+script = ExtResource("1_hero")
+passive = "Tir visé : +50 % de dégâts à la carabine en visant à la lunette"
+display_name = "Mira"
+role = 1
+description = "Championne du stand de tir. Abat ses cibles de loin et révèle les ennemis à toute son équipe."
+color = Color(0.2, 0.75, 0.5, 1)
+max_hp = 250
+scope_fov = 32.0
+scope_damage_mult = 1.5
+scope_speed = 0.6
+move_speed = 6.0
+jump_velocity = 7.2
+air_jumps = 0
+weapon = SubResource("weapon_rifle")
+ability_1 = SubResource("ability_spring")
+ability_2 = SubResource("ability_dart")
+ultimate = SubResource("ultimate_champion")
+ult_cost = 1100.0
+ult_passive_rate = 5.0
+model_scene = ExtResource("4_model")
+outfit_script = ExtResource("5_outfit")

@@ -1,7 +1,7 @@
 """Génère la texture de tenue d'un héros en repeignant les zones du corps (pose de repos) dans
 l'espace UV. Les seuils sont relatifs à la taille du modèle (hauteur H, envergure X).
 Usage : python3 -I bake_outfit.py <gltf> <texture_corps.png> <profil> <sortie.png>
-Profils : brikk (robot), fizz (blouse de chimiste), gong (boxeuse), bulle (souffleur de bulles), bosco (marin)."""
+Profils : brikk (robot), fizz (blouse de chimiste), gong (boxeuse), bulle (souffleur de bulles), bosco (marin), mira (tireuse d'élite)."""
 import json, sys, os
 import numpy as np
 from PIL import Image, ImageDraw
@@ -40,6 +40,11 @@ def zones(c):
     return 'foot'
 
 PROFILES = {
+    # Championne du stand de tir (Mira) : chemise blanche, gilet émeraude, foulard rouge, ceinture de cuir,
+    # pantalon sombre, gants et bottes de cuir
+    'mira': {'hand': (110, 70, 40), 'head': None, 'forearm': (246, 246, 246), 'upperarm': (246, 246, 246),
+             'collar': (210, 40, 50), 'torso': (30, 140, 95), 'belt': (74, 46, 28),
+             'thigh': (46, 42, 62), 'knee': (46, 42, 62), 'shin': (36, 30, 34), 'foot': (30, 26, 30)},
     # Marin (Bosco) : caban bleu marine, col de tricot crème, ceinture de cuir, pantalon gris-bleu, bottes
     'bosco': {'hand': None, 'head': None, 'forearm': (34, 50, 96), 'upperarm': (34, 50, 96),
               'collar': (236, 226, 200), 'torso': (34, 50, 96), 'belt': (112, 72, 40),

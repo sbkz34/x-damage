@@ -13,7 +13,7 @@ var device := 0
 var touch_mode := false
 var touch_move := Vector2.ZERO ## joystick virtuel (même convention que le stick gauche)
 var touch_fire := false ## bouton de tir tactile maintenu
-var touch_guard := false ## bouton de garde tactile maintenu (Gong)
+var touch_guard := false ## bouton tactile de garde (Gong) ou de lunette (Mira) maintenu
 
 signal input_mode_changed
 

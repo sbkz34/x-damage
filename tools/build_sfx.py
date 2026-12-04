@@ -11,6 +11,10 @@ def f(name, trim=None, fade=0.05, pitch=1.0, gain=0.0):
 
 # nom dans le jeu -> variantes (fichier Kenney, durée max, fondu de fin, hauteur, gain dB)
 BANK = {
+    # Mira (tireuse d'élite) : carabine à bouchon, fléchette pisteuse
+    'cork_shot': [f('explosion_crunch_%03d.ogg' % i, 0.2, 0.1, 1.9, -1) for i in (0, 2)],
+    'dart_throw': [f('scratch_%03d.wav' % i, 0.14, 0.05, 2.2, -2) for i in (1, 2)],
+    'dart_hit': [f('impact_wood_light_%03d.ogg' % i, 0.15, 0.05, 1.5) for i in (0, 1)],
     # Bosco (marin) : tromblon à rivets, grappin, raz-de-marée
     'rivet_shot': [f('explosion_crunch_%03d.ogg' % i, 0.28, 0.12, 1.35, -1) for i in (0, 1, 3)],
     'hook_throw': [f('impact_metal_light_%03d.ogg' % i, 0.25, 0.1, 0.75) for i in (0, 2)],

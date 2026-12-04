@@ -237,7 +237,7 @@ func apply_hit(collider: Object, at: Vector3) -> void:
 	if data.heal > 0 and collider.has_method("heal") and not Teams.are_enemies(hero, collider):
 		collider.heal(data.heal, hero)
 	elif collider.has_method("take_hit"):
-		hero.deal_damage(collider, data.damage, at)
+		hero.deal_damage(collider, roundi(data.damage * hero.weapon_damage_mult()), at)
 		if data.hit_slow > 0.0 and collider.has_method("apply_slow") and Teams.are_enemies(hero, collider):
 			collider.apply_slow(data.hit_slow, data.hit_slow_time)
 	if data.splash_radius > 0.0:

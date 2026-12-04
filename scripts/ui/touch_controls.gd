@@ -60,8 +60,8 @@ func _process(_delta: float) -> void:
 		return
 	# Redessin seulement quand l'affichage change (doigts, boutons, vivant/mort, bouton de héros)
 	var guard := ""
-	if hero.data.guard:
-		guard = "%s|%d|%d" % [hero.is_guarding(), int(hero.guard_ratio_used() * 40.0), ceili(hero.guard_cooldown_left() * 10.0)]
+	if hero.data.guard or hero.data.scope_fov > 0.0:
+		guard = "%s|%s|%d|%d" % [hero.is_guarding(), hero.is_scoped(), int(hero.guard_ratio_used() * 40.0), ceili(hero.guard_cooldown_left() * 10.0)]
 	var sig := "%s|%s|%s|%s|%s|%s|%s|%s" % [_touches, _pressed, _move_origin, _move_pos, hero.alive, _hero_button_visible(),
 		hero.input_locked, guard]
 	if sig != _sig:
@@ -87,8 +87,8 @@ func _buttons() -> Dictionary:
 		b["fire"] = [Vector2(v.x - 170 * s, v.y - 330 * s), 66 * s]
 		b["jump"] = [Vector2(v.x - 430 * s, v.y - 92 * s), 50 * s]
 		b["reload"] = [Vector2(v.x - 300 * s, v.y - 262 * s), 34 * s]
-		if hero.data.guard:
-			b["guard"] = [Vector2(v.x - 300 * s, v.y - 420 * s), 44 * s] # garde : à maintenir
+		if hero.data.guard or hero.data.scope_fov > 0.0:
+			b["guard"] = [Vector2(v.x - 300 * s, v.y - 420 * s), 44 * s] # garde ou lunette : à maintenir
 		if Settings.touch_left_fire:
 			b["fire_left"] = [Vector2(130 * s, v.y - 440 * s), 48 * s]
 	else:
@@ -261,7 +261,7 @@ func draw_pad(c: Control) -> void:
 		var cd := 0.0
 		if name == "guard":
 			cd = hero.guard_cooldown_left()
-			if hero.is_guarding():
+			if hero.is_guarding() or hero.is_scoped():
 				fill = Color(YELLOW, 0.65)
 		c.draw_circle(center, r, fill)
 		c.draw_arc(center, r, 0, TAU, 48, Color(1, 1, 1, 0.7), 2.5 * s, true)
@@ -315,6 +315,10 @@ func _draw_icon(c: Control, name: String, p: Vector2, r: float) -> void:
 		"scores":
 			for k in 3:
 				c.draw_rect(Rect2(p.x - r * 0.42, p.y - r * 0.36 + k * r * 0.3, r * 0.84, r * 0.14), w)
+		"guard" when not hero.data.guard: # lunette : cercle et réticule
+			c.draw_arc(p, r * 0.42, 0, TAU, 24, w, t, true)
+			c.draw_line(p + Vector2(-r * 0.6, 0), p + Vector2(r * 0.6, 0), w, t * 0.7, true)
+			c.draw_line(p + Vector2(0, -r * 0.6), p + Vector2(0, r * 0.6), w, t * 0.7, true)
 		"guard": # bouclier et deux gants levés
 			var sh := PackedVector2Array([p + Vector2(-r * 0.48, -r * 0.45), p + Vector2(r * 0.48, -r * 0.45),
 				p + Vector2(r * 0.45, r * 0.06), p + Vector2(0, r * 0.52), p + Vector2(-r * 0.45, r * 0.06),

@@ -8,6 +8,11 @@ var _left := 0.0
 func _on_activate() -> void:
 	_left = data.duration
 	hero.start_buff(data.duration, data.speed_mult, data.damage_mult, data.infinite_ammo, data.lifesteal)
+	if data.reveal:
+		# Ultime de Mira : tous les ennemis repérés (visibles à travers les murs, dégâts subis +15 %)
+		for h in hero.get_tree().get_nodes_in_group("heroes"):
+			if h.team != hero.team and h.alive:
+				h.mark(data.duration)
 
 
 func tick(delta: float) -> void:

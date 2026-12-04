@@ -14,6 +14,8 @@ enum Kind {
 	SHIELD_ALLY, ## bouclier sur l'allié visé, sinon sur soi (bonus_shield, bonus_shield_hold, radius = portée)
 	HOOK, ## grappin : tire le premier ennemi touché devant le héros (speed, radius = portée, damage, stun)
 	WAVE, ## vague qui avance en ligne droite, blesse, emporte et ralentit (speed, radius = distance, width, height, damage, knockback, slow, duration)
+	MARK, ## fléchette : repère l'ennemi visé (visible à travers les murs, +15 % de dégâts reçus) (radius = portée, duration, damage)
+	SPRING, ## ressort : bond vertical, garde le contrôle en l'air (speed = vitesse verticale)
 }
 
 @export var display_name := ""
@@ -53,6 +55,7 @@ enum Kind {
 @export var restore_hp := false ## à l'activation : PV remis au maximum
 @export var bonus_shield := 0 ## à l'activation : PV supplémentaires (bouclier temporaire)
 @export var bonus_shield_hold := 6.0 ## durée avant que ce bouclier commence à s'épuiser (s)
+@export var reveal := false ## à l'activation : tous les ennemis sont repérés pendant `duration`
 @export_group("Sons")
 @export var sound := "" ## à l'activation (nom dans assets/sfx)
 @export var impact_sound := "" ## explosion / impact au sol / zone

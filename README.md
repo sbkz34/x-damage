@@ -4,6 +4,37 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3e : Mira, tireuse d'élite (troisième DPS)
+
+**Mira**, championne du stand de tir de la fête foraine, est la DPS de longue portée.
+
+- **Arme : carabine de foire.** Tir en hitscan précis à 60 dégâts, cadence d'un tir par 0,95 s, 6 coups.
+- **Lunette** (nouveaux champs `HeroData.scope_*`) :
+  - en maintenant LT (bouton rond en tactile), la caméra zoome à 32°, la sensibilité baisse d'autant et Mira avance à 60 % de sa vitesse ;
+  - la carabine fait +50 % de dégâts, soit 90 : trois tirs pour un DPS ;
+  - un cercle de lunette assombrit le reste de l'écran, et Mira disparaît de la vue pour ne pas masquer la cible.
+- **LB : Ressort de foire** (`AbilityData.Kind.SPRING`). Bond vertical d'environ 4 m, en gardant le contrôle en l'air, pour prendre de la hauteur.
+- **RB : Fléchette pisteuse** (`AbilityData.Kind.MARK`).
+  - Tir instantané qui inflige 20 dégâts et repère l'ennemi touché pendant 6 s.
+  - Un ennemi repéré est visible à travers les murs par une silhouette rouge, et subit +15 % de dégâts de toutes les sources.
+- **Ultime : Tir du champion.** Pendant 6 s, tous les ennemis sont repérés, Mira fait +25 % de dégâts et ses munitions sont illimitées (nouveau champ `AbilityData.reveal`).
+- **Bots :**
+  - ils visent à la lunette au-delà de 16 m et utilisent la fléchette sur une cible bien visée non repérée ;
+  - ils utilisent le ressort pour fuir un ennemi trop proche.
+- **Équipes :** chaque équipe tire au sort 2 DPS parmi Zip, Gong et Mira. L'écran de choix passe à 7 cartes, plus étroites.
+- **Assets :**
+  - base féminine Quaternius ;
+  - tenue peinte (profil `mira`) : chemise blanche, gilet émeraude, foulard rouge, pantalon sombre, bottes ;
+  - cheveux longs blonds, canotier à ruban rouge, cocarde, carabine à lunette avec bouchon.
+- **Sons :**
+  - tir de bouchon et fléchette, tirés des packs Kenney ;
+  - répliques d'ultime « Personne ne m'échappe ! », et « Je vous ai dans le viseur ! » pour l'équipe adverse.
+- **Interface :** les noms d'aptitudes trop longs sont réduits pour ne pas déborder sur la tuile voisine.
+- **Correctif :** la zone protégée des bases repousse maintenant aussi Bosco, malgré son passif.
+- **Tests :**
+  - `tests/mira_test.gd` : lunette, fléchette, silhouette, ressort, ultime et bouton tactile ;
+  - `tests/shots_mira.gd` : captures.
+
 ## Phase 3d : Bosco, deuxième tank
 
 **Bosco**, maître d'équipage du Port des Mouettes, est un tank de contact. Il va chercher les ennemis et casse les regroupements.
@@ -326,6 +357,7 @@ On choisit son héros avant chaque partie ou entraînement. Chaque équipe compt
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Brikk | Tank | 600 | Canon à briques (lent, dégâts de zone) | Mur de briques (600 PV, 8 s) | Coup de bélier (projette, étourdit) | Démolition (PV remis au maximum, bond + impact 8 m) | -20 % de dégâts de face |
 | Bosco | Tank | 600 | Tromblon à rivets (8 plombs × 9, courte portée) | Ancre-grappin (tire l'ennemi devant soi, étourdit) | Ciré de tempête (+200 de bouclier, +25 % de vitesse, 3,5 s) | Raz-de-marée (vague de 26 m : 90 dégâts, emporte, ralentit) | Pied marin : insensible aux projections et aux ralentissements |
+| Mira | DPS | 250 | Carabine de foire (hitscan, 60 ; 90 à la lunette) | Ressort de foire (bond vertical de 4 m) | Fléchette pisteuse (repère 6 s) | Tir du champion (6 s : tous les ennemis repérés, +25 % de dégâts, munitions illimitées) | Lunette (LT maintenu) : zoom, +50 % de dégâts à la carabine |
 | Zip | DPS | 250 | Pistolet à clous | Accélération | Colis piégé | Livraison express (5 s : +50 % de vitesse, +40 % de dégâts, munitions illimitées) | Double saut |
 | Doc Fizz | Soutien | 250 | Pistolet à soda (soigne les alliés, blesse les ennemis) | Canette pétillante (soin de zone) | Gaz collant (ralentit de 40 %) | Fontaine géante (+100 PV supplémentaires pour Doc, puis 60 PV/s pendant 6 s) | Soin en trop transformé en bouclier |
 | Gong | DPS (corps à corps) | 300 | Gants à ressort (48 dégâts, allonge 3,3 m, cône de 55°) | Saut du champion (bond + impact 3,2 m) | Uppercut (charge courte, étourdit 0,5 s) | K.-O. technique (6 s : +30 % de vitesse, +50 % de dégâts, 40 % de vol de vie) | +60 PV à chaque élimination ; LT maintenu : Parade (2 s max, 75 % des dégâts parés, transformés en bouclier) |

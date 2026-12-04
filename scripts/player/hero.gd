@@ -31,6 +31,7 @@ signal guard_changed(on: bool)
 
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 22.0
+const MARK_BONUS := 1.15 ## dégâts subis par un ennemi repéré
 const PULL_SPEED := 30.0 ## vitesse d'un héros tiré par un grappin
 const GRAVITY := 20.0
 const COYOTE_TIME := 0.1
@@ -79,6 +80,9 @@ var _knock_t := 0.0
 var _recent_attackers := {} ## attaquant -> instant (ms) du dernier dégât reçu de lui
 var _stride := 0.0
 var _recent_healers := {} ## soigneur -> instant (ms) du dernier soin reçu de lui
+var _mark_t := 0.0 ## repéré (fléchette, ultime de Mira) : visible à travers les murs, dégâts subis +15 %
+var _scoped := false ## visée à la lunette
+var _revealed := false ## silhouette visible à travers les murs (pour l'équipe du joueur)
 var _pulled_t := 0.0 ## tiré par un grappin : la vitesse est imposée
 var _pull_to := Vector3.ZERO
 var _guard_t := -1.0 ## temps passé en garde (-1 = pas en garde)
@@ -142,6 +146,7 @@ func change_hero(new_data: HeroData) -> void:
 	_pending.clear()
 	_guard_t = -1.0
 	_guard_cd = 0.0
+	_revealed = false
 	_guard_fx = null # MeshInstance3D : supprimée avec les autres ci-dessous
 	for child in get_children():
 		if child == weapon or child == model or child is CollisionShape3D or child is MeshInstance3D:
@@ -190,8 +195,15 @@ func _physics_process(delta: float) -> void:
 		_buff_t = maxf(0.0, _buff_t - delta)
 	_stun_t = maxf(0.0, _stun_t - delta)
 	_knock_t = maxf(0.0, _knock_t - delta)
+	_mark_t = maxf(0.0, _mark_t - delta)
+	var reveal := _mark_t > 0.0 and team != Game.player_team
+	if reveal != _revealed and model:
+		_revealed = reveal
+		model.set_revealed(reveal)
 	if data.guard:
 		_update_guard(delta)
+	_scoped = data.scope_fov > 0.0 and _stun_t <= 0.0 and controller != null \
+		and controller.has_method("is_guard_held") and controller.is_guard_held()
 	if shield > 0.0:
 		_shield_age += delta
 		if _shield_age > 3.0:
@@ -268,7 +280,8 @@ func _move(delta: float, now: int) -> void:
 		_coyote = maxf(0.0, _coyote - delta)
 	_footsteps(delta, on_floor)
 	var wish := wish_direction() * data.move_speed * (1.0 - (_slow if _slow_t > 0.0 else 0.0)) \
-		* (_buff_speed if _buff_t > 0.0 else 1.0) * (data.guard_speed if is_guarding() else 1.0)
+		* (_buff_speed if _buff_t > 0.0 else 1.0) * (data.guard_speed if is_guarding() else 1.0) \
+		* (data.scope_speed if _scoped else 1.0)
 	var accel := GROUND_ACCEL if on_floor else AIR_ACCEL
 	var h := Vector2(velocity.x, velocity.z).move_toward(Vector2(wish.x, wish.z), accel * delta)
 	velocity.x = h.x
@@ -388,6 +401,8 @@ func take_hit(amount: int, _at: Vector3, attacker: Node = null) -> bool:
 			amount = roundi(amount * (1.0 - data.frontal_armor))
 	if attacker:
 		_recent_attackers[attacker] = Time.get_ticks_msec()
+	if _mark_t > 0.0:
+		amount = roundi(amount * MARK_BONUS)
 	var blocked := 0
 	if is_guarding() and amount > 0:
 		blocked = roundi(amount * data.guard_block)
@@ -408,6 +423,10 @@ func take_hit(amount: int, _at: Vector3, attacker: Node = null) -> bool:
 func _die(killer: Node) -> void:
 	Game.mark("mort de " + display_name)
 	alive = false
+	_mark_t = 0.0
+	if _revealed and model:
+		_revealed = false
+		model.set_revealed(false)
 	_pending.clear()
 	if is_guarding():
 		end_guard()
@@ -633,12 +652,32 @@ func pull_to(point: Vector3, duration: float) -> void:
 			ability.cancel()
 
 
+## Repéré pendant `duration` secondes : visible à travers les murs par l'équipe adverse, dégâts subis +15 %.
+func mark(duration: float) -> void:
+	if alive:
+		_mark_t = maxf(_mark_t, duration)
+
+
+func is_marked() -> bool:
+	return _mark_t > 0.0
+
+
+func is_scoped() -> bool:
+	return _scoped and alive
+
+
+## Multiplicateur des dégâts de l'arme (visée à la lunette).
+func weapon_damage_mult() -> float:
+	return data.scope_damage_mult if is_scoped() else 1.0
+
+
 func is_pulled() -> bool:
 	return _pulled_t > 0.0
 
 
-func knockback(impulse: Vector3) -> void:
-	if data.steady:
+## `force` : projection qui s'applique même au passif « pied marin » (zone protégée des bases).
+func knockback(impulse: Vector3, force := false) -> void:
+	if data.steady and not force:
 		return # pied marin
 	velocity = impulse
 	_knock_t = 0.35
@@ -669,6 +708,7 @@ func respawn(at: Vector3, facing_yaw: float) -> void:
 	_stun_t = 0.0
 	_knock_t = 0.0
 	_pulled_t = 0.0
+	_mark_t = 0.0
 	_buff_t = 0.0
 	_guard_cd = 0.0
 	if pending_data:

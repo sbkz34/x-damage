@@ -35,6 +35,11 @@ enum Role { TANK, DPS, SUPPORT }
 @export var guard_shield_ratio := 1.0 ## bouclier gagné par point de dégât paré
 @export var guard_shield_max := 150.0 ## bouclier maximal gagné par garde
 @export var guard_speed := 0.55 ## vitesse de déplacement en garde
+@export_group("Lunette")
+## Visée à la lunette (gâchette gauche maintenue) : zoom, dégâts de l'arme augmentés, déplacement ralenti.
+@export var scope_fov := 0.0 ## champ de vision en visée (0 = pas de lunette)
+@export var scope_damage_mult := 1.5
+@export var scope_speed := 0.6
 @export_group("Kit")
 @export var weapon: WeaponData
 @export var ability_1: AbilityData

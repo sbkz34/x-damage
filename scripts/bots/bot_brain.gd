@@ -157,6 +157,9 @@ func _think() -> void:
 	if _rng.randf() < profile.abilities * 0.25:
 		_use_abilities()
 	_consider_guard()
+	# Lunette (Mira) : visée zoomée sur les cibles lointaines
+	if hero.data.scope_fov > 0.0:
+		_guard = target != null and target.alive and hero.global_position.distance_to(target.global_position) > 16.0
 
 
 ## Garde : quand on encaisse beaucoup en approchant d'une cible qu'on ne peut pas encore frapper,
@@ -270,6 +273,14 @@ func _ability_target(d: AbilityData) -> Variant:
 		AbilityData.Kind.HOOK:
 			# Grappin : cible à portée, bien dans le viseur (l'ancre part tout droit)
 			if target and td > 4.0 and td < d.radius - 1.0 and _aim_error(target) < 0.1:
+				return true
+		AbilityData.Kind.MARK:
+			# Fléchette : cible bien visée, pas encore repérée
+			if target and td < d.radius - 2.0 and not target.is_marked() and _aim_error(target) < 0.08:
+				return true
+		AbilityData.Kind.SPRING:
+			# Ressort : fuir un ennemi trop proche, ou prendre de la hauteur de temps en temps
+			if target and (td < 6.0 or (hp_ratio < 0.4 and td < 12.0)):
 				return true
 		AbilityData.Kind.WAVE:
 			# Vague : au moins deux ennemis devant, ou un seul quand on est mal en point
@@ -419,8 +430,8 @@ func _update_move(delta: float) -> void:
 
 func _update_fire() -> void:
 	_fire = false
-	if _guard:
-		return
+	if _guard and hero.data.guard:
+		return # en garde, Gong ne frappe pas (la lunette, elle, n'empêche pas de tirer)
 	if _press_slot != &"":
 		_press_t -= get_physics_process_delta_time()
 		if _press_t <= 0.0:
