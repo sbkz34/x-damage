@@ -5,6 +5,9 @@ extends Control
 
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
 const HeroSelect := preload("res://scripts/ui/hero_select.gd")
+const Showcase := preload("res://scripts/ui/hero_showcase.gd")
+const MUSIC := "res://assets/music/menu_loop.ogg"
+const CYCLE := 6.0 ## secondes par héros en vitrine
 const Sfx := preload("res://scripts/core/sfx.gd")
 const YELLOW := Color(1.0, 0.8, 0.0)
 const PINK := Color(1.0, 0.24, 0.43)
@@ -15,6 +18,11 @@ var _options: CanvasLayer
 var _select: Control
 var _pending_mode := ""
 var _first_button: Button
+var _showcase: Control
+var _shown := 0
+var _cycle_t := 0.0
+var _hero_name: Label
+var _hero_role: Label
 
 
 func _ready() -> void:
@@ -22,8 +30,8 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 	var box := VBoxContainer.new()
-	box.position = Vector2(110, 236)
-	box.add_theme_constant_override("separation", 14)
+	box.position = Vector2(110, 214)
+	box.add_theme_constant_override("separation", 10)
 	add_child(box)
 	var play := _button("PARTIE 4v4  ·  POINT DE CONTRÔLE", func() -> void: _choose_hero("match", "point"))
 	box.add_child(play)
@@ -33,6 +41,9 @@ func _ready() -> void:
 	_difficulty_button = _button("", _cycle_difficulty)
 	box.add_child(_difficulty_button)
 	box.add_child(_button("OPTIONS", func() -> void: _options.call("_toggle")))
+	box.add_child(_button("REVOIR L'INTRO", func() -> void:
+		Game.force_intro = true
+		get_tree().change_scene_to_file("res://scenes/intro.tscn")))
 	_refresh_difficulty()
 
 	var hint := Label.new()
@@ -42,6 +53,28 @@ func _ready() -> void:
 	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hint.position += Vector2(110, -48)
 	add_child(hint)
+
+	# Vitrine : les héros défilent sur un podium, à droite
+	_showcase = Showcase.new()
+	_showcase.position = Vector2(700, 40)
+	_showcase.size = Vector2(500, 600)
+	add_child(_showcase)
+	_hero_name = Label.new()
+	_hero_name.add_theme_font_size_override("font_size", 40)
+	_hero_name.position = Vector2(700, 612)
+	_hero_name.size = Vector2(500, 50)
+	_hero_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_hero_name)
+	_hero_role = Label.new()
+	_hero_role.add_theme_font_size_override("font_size", 16)
+	_hero_role.modulate = Color(1, 1, 1, 0.65)
+	_hero_role.position = Vector2(700, 596)
+	_hero_role.size = Vector2(500, 20)
+	_hero_role.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	add_child(_hero_role)
+	_shown = randi() % HeroSelect.HEROES.size()
+	_show_next(false)
+	Music.play(MUSIC, true, 1.2)
 
 	_options = OptionsMenu.new()
 	add_child(_options)
@@ -78,7 +111,29 @@ func _draw() -> void:
 	var title_pos := Vector2(104, 150)
 	draw_string(font, title_pos + Vector2(6, 6), "X DAMAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 96, PINK)
 	draw_string(font, title_pos, "X DAMAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 96, YELLOW)
-	draw_string(font, title_pos + Vector2(4, 40), "PROTOTYPE · PHASE 3", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.55))
+	draw_string(font, title_pos + Vector2(4, 40), "HERO SHOOTER · 4 CONTRE 4", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.55))
+	# Halo derrière la vitrine
+	var c := Vector2(950, 360)
+	for i in 10:
+		draw_circle(c, 280.0 - i * 24.0, Color(1.0, 0.8, 0.2, 0.012 + i * 0.004))
+
+
+func _process(delta: float) -> void:
+	_cycle_t += delta
+	_showcase.visible = not _select.visible
+	if _cycle_t >= CYCLE and not _select.visible:
+		_cycle_t = 0.0
+		_shown = (_shown + 1) % HeroSelect.HEROES.size()
+		_show_next(true)
+
+
+func _show_next(flourish: bool) -> void:
+	var id: String = HeroSelect.HEROES[_shown]
+	var d: HeroData = load("res://heroes/%s.tres" % id)
+	_showcase.call("show_hero", id, flourish)
+	_hero_name.text = d.display_name.to_upper()
+	_hero_name.add_theme_color_override("font_color", d.color.lightened(0.25))
+	_hero_role.text = HeroSelect.ROLE_NAMES[d.role]
 
 
 func _notification(what: int) -> void:

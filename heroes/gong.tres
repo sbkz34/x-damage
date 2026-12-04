@@ -9,9 +9,12 @@
 [sub_resource type="Resource" id="weapon_gloves"]
 script = ExtResource("2_weapon")
 display_name = "Gants à ressort"
+description = "Gauche, droite, puis un crochet à 70 dégâts qui repousse. Un petit bond à chaque coup."
 kind = 2
-damage = 48
+damage = 44
 fire_interval = 0.42
+combo_finisher = 1.6
+lunge = 2.5
 magazine = 0
 reload_time = 0.0
 max_range = 3.3
@@ -25,6 +28,7 @@ impact_volume_db = 0.0
 [sub_resource type="Resource" id="ability_leap"]
 script = ExtResource("3_ability")
 display_name = "Saut du champion"
+description = "Bondit vers le point visé et retombe : 40 dégâts autour de l'impact."
 icon = "leap"
 kind = 5
 cooldown = 7.0
@@ -38,20 +42,24 @@ impact_sound = "punch_hit"
 [sub_resource type="Resource" id="ability_uppercut"]
 script = ExtResource("3_ability")
 display_name = "Uppercut"
+description = "Fonce vers l'ennemi le plus proche du réticule : 70 dégâts, le projette en l'air et l'étourdit."
 icon = "uppercut"
 kind = 4
 cooldown = 6.0
-speed = 20.0
-duration = 0.22
-damage = 55
-radius = 1.6
-knockback = 8.0
-stun = 0.5
+speed = 21.0
+duration = 0.26
+damage = 70
+radius = 2.1
+knockback = 6.0
+knock_up = 8.0
+homing_deg = 35.0
+stun = 0.6
 sound = "charge"
 
 [sub_resource type="Resource" id="ultimate_ko"]
 script = ExtResource("3_ability")
 display_name = "K.-O. technique"
+description = "Pendant 6 s : +50 % de dégâts, +30 % de vitesse et 40 % de vol de vie."
 icon = "ko"
 kind = 7
 cooldown = 0.0

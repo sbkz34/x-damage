@@ -41,11 +41,15 @@ var shadows := false
 var hud_scale := 1.0
 var show_perf := true
 var latency_flash := false
+# Son
+var music_volume := 0.7
+var intro_on_launch := true ## intro cinématique au lancement du jeu
 
 const KEYS := [
 	"sens_x_deg", "sens_y_deg", "deadzone_look", "deadzone_move", "curve", "invert_y",
 	"cam_distance", "cam_shoulder", "fov", "aim_assist", "mouse_sens", "bot_difficulty", "fps_cap", "vsync", "render_scale", "shadows", "hud_scale",
 	"show_perf", "latency_flash", "touch_controls", "touch_sens", "touch_scale", "touch_left_fire",
+	"music_volume", "intro_on_launch",
 ]
 
 

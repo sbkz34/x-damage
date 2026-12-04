@@ -9,6 +9,7 @@
 [sub_resource type="Resource" id="weapon_bricks"]
 script = ExtResource("2_weapon")
 display_name = "Canon à briques"
+description = "Canon qui projette de lourdes briques : 45 dégâts à l'impact."
 kind = 1
 damage = 45
 fire_interval = 0.7
@@ -29,6 +30,7 @@ impact_sound = "brick_impact"
 [sub_resource type="Resource" id="ability_wall"]
 script = ExtResource("3_ability")
 display_name = "Mur de briques"
+description = "Dresse un mur de briques pendant 8 s : il arrête les tirs ennemis et abrite l'équipe."
 icon = "wall"
 kind = 3
 cooldown = 12.0
@@ -41,6 +43,7 @@ sound = "barrier_up"
 [sub_resource type="Resource" id="ability_ram"]
 script = ExtResource("3_ability")
 display_name = "Coup de bélier"
+description = "Charge vers l'avant : 50 dégâts, repousse et étourdit les ennemis percutés."
 icon = "charge"
 kind = 4
 cooldown = 7.0
@@ -55,6 +58,7 @@ sound = "charge"
 [sub_resource type="Resource" id="ultimate_demolition"]
 script = ExtResource("3_ability")
 display_name = "Démolition"
+description = "Bondit vers le point visé et s'écrase : jusqu'à 120 dégâts sur 8 m. Ses PV remontent au maximum."
 icon = "slam"
 kind = 5
 cooldown = 0.0

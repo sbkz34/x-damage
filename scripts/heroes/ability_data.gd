@@ -19,6 +19,7 @@ enum Kind {
 }
 
 @export var display_name := ""
+@export_multiline var description := "" ## texte affiché à l'écran de choix des héros
 @export var icon := "" ## pictogramme du HUD : dash, parcel, ult, wall, charge, slam, can, gas, fountain, hook, storm, wave…
 @export var kind: Kind = Kind.DASH
 @export var cooldown := 5.0
@@ -55,6 +56,8 @@ enum Kind {
 @export var restore_hp := false ## à l'activation : PV remis au maximum
 @export var bonus_shield := 0 ## à l'activation : PV supplémentaires (bouclier temporaire)
 @export var bonus_shield_hold := 6.0 ## durée avant que ce bouclier commence à s'épuiser (s)
+@export var homing_deg := 0.0 ## charge : se dirige vers l'ennemi le plus proche du réticule dans ce cône (0 = tout droit)
+@export var knock_up := 4.0 ## charge : projection vers le haut
 @export var reveal := false ## à l'activation : tous les ennemis sont repérés pendant `duration`
 @export_group("Sons")
 @export var sound := "" ## à l'activation (nom dans assets/sfx)

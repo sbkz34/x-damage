@@ -72,6 +72,7 @@ var _dead := false
 var _guard_on := false
 var _guard := 0.0
 var _cross := false ## coups de poing alternés
+var _lunge := 0.0 ## élan du corps vers l'avant sur un coup de poing
 var _kick := 0.0 ## recul du tir (0 → 1)
 var _flinch := 0.0 ## recul d'un coup encaissé
 var _hit_cooldown := 0.0
@@ -278,10 +279,15 @@ func play_reload() -> void:
 	_tree.set("parameters/reload/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
+## Coup de poing : gauche (direct), droite, puis crochet appuyé (le corps plonge vers l'avant).
 func play_punch() -> void:
-	# Direct et crochet en alternance
-	_cross = not _cross
-	_fire_shot("cross" if _cross else "punch")
+	var step: int = hero.weapon.combo_step if hero and hero.weapon else 0
+	if hero == null or hero.data.weapon.combo_finisher <= 0.0:
+		_cross = not _cross
+		step = 1 if _cross else 0
+	_fire_shot("punch" if step == 0 else "cross")
+	_tree.set("parameters/cross_speed/scale", 0.95 if step == 2 else 1.25)
+	_lunge = 1.0 if step == 2 else 0.45
 
 
 ## Tir : recul du buste (animation de tir plus coup de recul proportionnel à la puissance de l'arme).
@@ -419,9 +425,10 @@ func _procedural(local_v: Vector3, speed: float, move_speed: float, delta: float
 		lean_target.y = clampf(local_v.x / maxf(move_speed, 1.0), -1.0, 1.0) * 0.08 # vers le côté du pas chassé
 	_lean = _lean.lerp(lean_target, minf(1.0, 8.0 * delta))
 	_kick = move_toward(_kick, 0.0, delta * 6.0)
+	_lunge = move_toward(_lunge, 0.0, delta * 4.0)
 	_flinch = move_toward(_flinch, 0.0, delta * 5.0)
 	_squash = move_toward(_squash, 0.0, delta * 0.6)
-	_instance.rotation.x = _lean.x - _kick * 0.07 - _flinch * 0.09
+	_instance.rotation.x = _lean.x - _kick * 0.07 - _flinch * 0.09 + _lunge * 0.16
 	_instance.rotation.z = _lean.y
 	var sq := _squash
 	_instance.scale = Vector3(1.0 + sq * 0.5, 1.0 - sq, 1.0 + sq * 0.5)

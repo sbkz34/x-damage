@@ -12,6 +12,8 @@ signal reload_started
 
 const MUZZLE := Vector3(0.42, 1.2, -0.7) ## position du canon par rapport au héros
 
+var combo_step := 0 ## corps à corps : 0 = gauche, 1 = droite, 2 = crochet
+var _last_melee_ms := -100000
 var data: WeaponData
 var hero: Node
 var ammo := 0
@@ -126,8 +128,12 @@ func _try_fire(held: bool) -> bool:
 	if _fire_cd > 0.0 or reload_left > 0.0 or hero.rig == null or not hero.can_shoot():
 		return false
 	if data.kind == WeaponData.Kind.MELEE:
-		# Corps à corps : pas de munitions
-		_fire_cd = (_fire_cd + data.fire_interval) if held else data.fire_interval
+		# Corps à corps : pas de munitions. Enchaînement gauche, droite, crochet (plus fort, plus lent).
+		var now := Time.get_ticks_msec()
+		combo_step = (combo_step + 1) % 3 if now - _last_melee_ms < 900 and data.combo_finisher > 0.0 else 0
+		_last_melee_ms = now
+		var interval := data.fire_interval * (1.35 if combo_step == 2 else 0.92) if data.combo_finisher > 0.0 else data.fire_interval
+		_fire_cd = (_fire_cd + interval) if held else interval
 		_melee()
 		return true
 	if ammo <= 0:
@@ -210,6 +216,11 @@ func _play_shot() -> void:
 func _melee() -> void:
 	var origin: Vector3 = hero.aim_point()
 	var fwd: Vector3 = hero.rig.aim_direction()
+	var finisher: bool = data.combo_finisher > 0.0 and combo_step == 2
+	if data.lunge > 0.0 and hero.is_on_floor():
+		# Petit bond vers l'avant : aide à rester au contact
+		var flat := Vector3(fwd.x, 0.0, fwd.z).normalized()
+		hero.velocity += flat * data.lunge * (1.5 if finisher else 1.0)
 	var space := get_world_3d().direct_space_state
 	for node in get_tree().get_nodes_in_group("damageable"):
 		if node == hero or not node.is_targetable() or not Teams.are_enemies(hero, node):
@@ -225,7 +236,16 @@ func _melee() -> void:
 		q.exclude = [hero.get_rid()]
 		if not space.intersect_ray(q).is_empty():
 			continue
-		apply_hit(node, node.aim_point() - to.normalized() * 0.3)
+		if finisher:
+			# Crochet : plus de dégâts, repousse
+			hero.deal_damage(node, roundi(data.damage * data.combo_finisher * hero.weapon_damage_mult()), node.aim_point())
+			if node.has_method("knockback"):
+				node.knockback(Vector3(to.x, 0.0, to.z).normalized() * 7.0 + Vector3.UP * 3.0)
+			show_impact(node.aim_point() - to.normalized() * 0.3)
+			if data.impact_sound != "":
+				Sfx.play_3d(hero, data.impact_sound, node.aim_point(), data.impact_volume_db + 3.0)
+		else:
+			apply_hit(node, node.aim_point() - to.normalized() * 0.3)
 	_play_shot() # l'animation du coup suit le signal « shot » (direct et crochet en alternance)
 	shot.emit()
 

@@ -4,6 +4,28 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3g : Gong retravaillé, intro cinématique, menu et choix des héros
+
+### Gong
+- **Combo gauche, droite, crochet** : direct du gauche (44), direct du droit (44), puis un crochet à 70 dégâts (×1,6) qui repousse la cible. Chaque coup fait un petit bond vers l'avant. Le combo repart de zéro après 0,9 s sans frapper. Le crochet est un peu plus lent à sortir, les directs un peu plus rapides.
+- **Uppercut** : 70 dégâts (au lieu de 55). Il est plus facile à placer : zone de touche plus large (2,1 m) et léger guidage (35°) vers l'ennemi le plus proche du réticule, s'il est visible. Il projette la cible en l'air et l'étourdit 0,6 s.
+- Tests : `tests/gong_combo_test.gd`.
+
+### Intro cinématique
+- `scenes/intro.tscn` est la scène de lancement. Elle dure 35 s : survol de la Fête foraine au crépuscule, un plan par héros (pose, ultime, voix et carte de présentation), un travelling sur le groupe, toutes les ultimes en même temps, puis le titre **X DAMAGE** calé sur le coup final de la musique.
+- N'importe quelle touche ou un appui sur l'écran passe l'intro. Le réglage **Options > Intro au lancement** permet de ne plus la jouer au démarrage. Le bouton **REVOIR L'INTRO** du menu la relance.
+- Tests : `tests/intro_flow_test.gd` (lancement puis passage vers le menu) et `tests/shots_intro.gd` (captures).
+
+### Musique
+- Deux morceaux originaux synthétisés par `tools/compose_music.py` (numpy et scipy, sans échantillon externe) : `assets/music/intro_theme.ogg` (thème épique, 96 BPM, cordes, cuivres, chœur, taikos) et `assets/music/menu_loop.ogg` (boucle de 8 mesures pour le menu).
+- Lecture par l'autoload `Music` (`scripts/core/music.gd`) avec fondus. Le volume se règle dans **Options > Volume de la musique**.
+
+### Menu principal et choix des héros
+- Menu : un podium 3D à droite présente les héros à tour de rôle (pose et effet d'ultime), avec la musique du menu.
+- Choix des héros (au menu et en partie) : liste à gauche, héros en 3D sur un podium aux couleurs du héros, et une fiche détaillée à droite. La fiche donne les PV, l'arme (dégâts, cadence, chargeur, portée) puis chaque capacité avec sa recharge et sa description : LB, RB, LT, l'ultime et le passif.
+- Les descriptions viennent des fichiers `heroes/*.tres` (champ `description` des armes et des capacités).
+- Tests : `tests/shots_select.gd`, `tests/shots_menu.gd` et `tests/shots_changer.gd`.
+
 ## Phase 3f : animations enrichies et effets d'ultimes
 
 ### Animations (tous les héros)
@@ -397,7 +419,7 @@ On choisit son héros avant chaque partie ou entraînement. Chaque équipe compt
 | Mira | DPS | 250 | Carabine de foire (hitscan, 60 ; 90 à la lunette) | Ressort de foire (bond vertical de 4 m) | Fléchette pisteuse (repère 6 s) | Tir du champion (6 s : tous les ennemis repérés, +25 % de dégâts, munitions illimitées) | Lunette (LT maintenu) : zoom, +50 % de dégâts à la carabine |
 | Zip | DPS | 250 | Pistolet à clous | Accélération | Colis piégé | Livraison express (5 s : +50 % de vitesse, +40 % de dégâts, munitions illimitées) | Double saut |
 | Doc Fizz | Soutien | 250 | Pistolet à soda (soigne les alliés, blesse les ennemis) | Canette pétillante (soin de zone) | Gaz collant (ralentit de 40 %) | Fontaine géante (+100 PV supplémentaires pour Doc, puis 60 PV/s pendant 6 s) | Soin en trop transformé en bouclier |
-| Gong | DPS (corps à corps) | 300 | Gants à ressort (48 dégâts, allonge 3,3 m, cône de 55°) | Saut du champion (bond + impact 3,2 m) | Uppercut (charge courte, étourdit 0,5 s) | K.-O. technique (6 s : +30 % de vitesse, +50 % de dégâts, 40 % de vol de vie) | +60 PV à chaque élimination ; LT maintenu : Parade (2 s max, 75 % des dégâts parés, transformés en bouclier) |
+| Gong | DPS (corps à corps) | 300 | Gants à ressort (combo 44, 44 puis crochet à 70, allonge 3,3 m) | Saut du champion (bond + impact 3,2 m) | Uppercut (70 dégâts, guidé, étourdit 0,6 s) | K.-O. technique (6 s : +30 % de vitesse, +50 % de dégâts, 40 % de vol de vie) | +60 PV à chaque élimination ; LT maintenu : Parade (2 s max, 75 % des dégâts parés, transformés en bouclier) |
 | Bulle | Soutien (défensif) | 250 | Souffleur à bulles (projectiles, dégâts de zone, ralentit de 20 %) | Bulle protectrice (bouclier de 120 sur l'allié visé, sinon sur soi) | Bulle-rebond (repousse et blesse) | Dôme de savon (6 s, 7 m : bouclier +50/s jusqu'à 150 pour les alliés, ennemis ralentis de 30 %) | Bulles collantes |
 
 Nouvelles briques d'aptitudes : `barrier`, `charge`, `leap_slam` et `zone`. Les héros gèrent désormais le soin, le bouclier, le ralentissement, l'étourdissement et la projection. Les bots soignent leurs alliés, compensent la chute des projectiles lents et utilisent toutes les aptitudes (`tests/abilities_usage_test.gd`).
@@ -475,6 +497,7 @@ En local : Godot 4.7.2, les modèles d'export et le SDK Android, puis
 
 ## Assets
 
+- **Musique** : composée et synthétisée pour le projet par `tools/compose_music.py`. Elle est originale et fait partie du projet, sans aucun échantillon ni soundfont tiers.
 - **Personnages et animations** : Quaternius, *Universal Base Characters* et *Universal Animation Library* (licence CC0, voir `assets/LICENSE-Quaternius-CC0.txt`). Les personnages et les animations partagent le même squelette, donc pas de retargeting. Seules les 21 animations utilisées sont gardées.
 - **Tenue de Zip** : la texture est générée par `tools/bake_zip_texture.py`, qui repeint les zones du corps dans l'espace UV. `tools/prep_assets.py` prépare le modèle et la bibliothèque d'animations.
 - **Accessoires** (pistolet, casque, rollers) : formes simples fixées aux os, dans `scripts/heroes/visuals/zip_outfit.gd`.

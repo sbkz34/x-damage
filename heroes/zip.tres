@@ -9,6 +9,7 @@
 [sub_resource type="Resource" id="weapon_nailgun"]
 script = ExtResource("2_weapon")
 display_name = "Pistolet à clous"
+description = "Pistolet automatique à clous, précis à moyenne portée."
 damage = 18
 fire_interval = 0.085
 magazine = 32
@@ -23,6 +24,7 @@ shot_sound = "nail_shot"
 [sub_resource type="Resource" id="ability_acceleration"]
 script = ExtResource("3_ability")
 display_name = "Accélération"
+description = "Fonce de quelques mètres dans la direction du stick : pour esquiver ou rattraper une cible."
 icon = "dash"
 kind = 0
 cooldown = 4.0
@@ -33,6 +35,7 @@ sound = "dash"
 [sub_resource type="Resource" id="ability_colis"]
 script = ExtResource("3_ability")
 display_name = "Colis piégé"
+description = "Lance un colis qui explose après un court délai : 90 dégâts dans un rayon de 4 m."
 icon = "parcel"
 kind = 1
 cooldown = 8.0
@@ -49,6 +52,7 @@ impact_sound = "explosion"
 [sub_resource type="Resource" id="ultimate_livraison"]
 script = ExtResource("3_ability")
 display_name = "Livraison express"
+description = "Pendant 5 s : munitions illimitées, vitesse +50 % et +40 % de dégâts."
 icon = "ult"
 kind = 7
 cooldown = 0.0

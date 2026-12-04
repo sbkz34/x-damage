@@ -9,6 +9,7 @@
 [sub_resource type="Resource" id="weapon_bubbles"]
 script = ExtResource("2_weapon")
 display_name = "Souffleur à bulles"
+description = "Bulles qui éclatent au contact : 18 dégâts en petite zone, ralentissent de 20 %."
 kind = 1
 damage = 18
 fire_interval = 0.16
@@ -33,6 +34,7 @@ impact_volume_db = -6.0
 [sub_resource type="Resource" id="ability_bubble"]
 script = ExtResource("3_ability")
 display_name = "Bulle protectrice"
+description = "Enveloppe l'allié visé, ou Bulle elle-même, d'une bulle de 120 de bouclier."
 icon = "bubble"
 kind = 8
 cooldown = 8.0
@@ -46,6 +48,7 @@ impact_sound = "barrier_up"
 [sub_resource type="Resource" id="ability_bounce"]
 script = ExtResource("3_ability")
 display_name = "Bulle-rebond"
+description = "Bulle rebondissante qui repousse les ennemis : 25 dégâts."
 icon = "bounce"
 kind = 1
 cooldown = 8.0
@@ -64,6 +67,7 @@ impact_sound = "bubble_pop"
 [sub_resource type="Resource" id="ultimate_dome"]
 script = ExtResource("3_ability")
 display_name = "Dôme de savon"
+description = "Dôme de savon de 7 m pendant 6 s : ralentit les ennemis et protège les alliés d'un bouclier."
 icon = "dome"
 kind = 6
 cooldown = 0.0

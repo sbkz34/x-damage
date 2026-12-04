@@ -9,6 +9,7 @@
 [sub_resource type="Resource" id="weapon_blunderbuss"]
 script = ExtResource("2_weapon")
 display_name = "Tromblon à rivets"
+description = "8 plombs par tir, jusqu'à 72 dégâts : redoutable à courte portée."
 kind = 0
 damage = 9
 pellets = 8
@@ -23,6 +24,7 @@ shot_volume_db = -2.0
 [sub_resource type="Resource" id="ability_hook"]
 script = ExtResource("3_ability")
 display_name = "Ancre-grappin"
+description = "Lance l'ancre jusqu'à 16 m : l'ennemi touché prend 35 dégâts, est ramené devant Bosco et étourdi."
 icon = "hook"
 kind = 9
 cooldown = 8.0
@@ -35,6 +37,7 @@ sound = "hook_throw"
 [sub_resource type="Resource" id="ability_storm"]
 script = ExtResource("3_ability")
 display_name = "Ciré de tempête"
+description = "+200 de bouclier et +25 % de vitesse pendant 3,5 s."
 icon = "storm"
 kind = 7
 cooldown = 11.0
@@ -47,6 +50,7 @@ sound = "barrier_up"
 [sub_resource type="Resource" id="ultimate_wave"]
 script = ExtResource("3_ability")
 display_name = "Raz-de-marée"
+description = "Vague de 9 m de large sur 26 m : 90 dégâts, emporte les ennemis et les ralentit."
 icon = "wave"
 kind = 10
 cooldown = 0.0

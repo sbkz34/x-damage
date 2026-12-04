@@ -9,6 +9,7 @@
 [sub_resource type="Resource" id="weapon_soda"]
 script = ExtResource("2_weapon")
 display_name = "Pistolet à soda"
+description = "Jet de soda : soigne les alliés touchés (20 PV) et blesse les ennemis (14)."
 damage = 14
 heal = 20
 fire_interval = 0.12
@@ -26,6 +27,7 @@ shot_volume_db = -8.0
 [sub_resource type="Resource" id="ability_can"]
 script = ExtResource("3_ability")
 display_name = "Canette pétillante"
+description = "Lance une canette qui éclate et soigne de 70 PV les alliés autour."
 icon = "can"
 kind = 1
 cooldown = 8.0
@@ -42,6 +44,7 @@ impact_sound = "splash"
 [sub_resource type="Resource" id="ability_gas"]
 script = ExtResource("3_ability")
 display_name = "Gaz collant"
+description = "Nuage collant de 4 s qui ralentit les ennemis pris dedans."
 icon = "gas"
 kind = 6
 cooldown = 10.0
@@ -59,6 +62,7 @@ impact_sound = "splash"
 [sub_resource type="Resource" id="ultimate_fountain"]
 script = ExtResource("3_ability")
 display_name = "Fontaine géante"
+description = "Fontaine de soda de 6 s : soigne en continu les alliés sur 7 m. Doc Fizz gagne 100 de bouclier."
 icon = "fountain"
 kind = 6
 cooldown = 0.0

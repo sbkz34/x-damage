@@ -9,6 +9,7 @@
 [sub_resource type="Resource" id="weapon_rifle"]
 script = ExtResource("2_weapon")
 display_name = "Carabine de foire"
+description = "Tir précis à longue portée : 60 dégâts, 90 en visant à la lunette."
 kind = 0
 damage = 60
 fire_interval = 0.95
@@ -22,6 +23,7 @@ shot_volume_db = -1.0
 [sub_resource type="Resource" id="ability_spring"]
 script = ExtResource("3_ability")
 display_name = "Ressort de foire"
+description = "Bond vertical d'environ 4 m pour prendre de la hauteur."
 icon = "spring"
 kind = 12
 cooldown = 9.0
@@ -31,6 +33,7 @@ sound = "dash"
 [sub_resource type="Resource" id="ability_dart"]
 script = ExtResource("3_ability")
 display_name = "Fléchette pisteuse"
+description = "Repère l'ennemi touché pendant 6 s : visible à travers les murs, +15 % de dégâts reçus."
 icon = "dart"
 kind = 11
 cooldown = 10.0
@@ -42,6 +45,7 @@ sound = "dart_throw"
 [sub_resource type="Resource" id="ultimate_champion"]
 script = ExtResource("3_ability")
 display_name = "Tir du champion"
+description = "Pendant 6 s : tous les ennemis sont repérés, +25 % de dégâts, munitions illimitées."
 icon = "trophy"
 kind = 7
 cooldown = 0.0

@@ -67,15 +67,17 @@ func is_running() -> bool:
 
 
 ## Lance l'effet pour `duration` secondes (aura et particules), avec la colonne de lumière d'entrée.
-func start(duration: float) -> void:
+func start(duration: float, pillar := true) -> void:
 	if not _built:
 		_build()
 	_pillar_gain = 0.2 if Sfx.is_local(get_parent()) else 0.55
 	_total = maxf(duration, 0.6)
 	_left = _total
 	_burst = 0.55
-	_pillar.visible = true
+	_pillar.visible = pillar
 	_ring.visible = true
+	if not pillar:
+		_pillar_gain = 0.0
 	_particles.emitting = true
 	set_process(true)
 

@@ -11,8 +11,36 @@ var _hit: Array[Node] = []
 
 func _on_activate() -> void:
 	_dir = hero.forward_flat()
+	if data.homing_deg > 0.0:
+		_dir = _home(_dir)
 	_left = data.duration
 	_hit.clear()
+
+
+## Guidage : vise l'ennemi visible le plus proche du réticule, dans le cône et à portée de la charge.
+func _home(fwd: Vector3) -> Vector3:
+	var reach: float = data.speed * data.duration + data.radius + 1.0
+	var best := fwd
+	var best_angle := deg_to_rad(data.homing_deg)
+	var space: PhysicsDirectSpaceState3D = hero.get_world_3d().direct_space_state
+	for node in hero.get_tree().get_nodes_in_group("damageable"):
+		if not node.is_targetable() or not Teams.are_enemies(hero, node):
+			continue
+		var to: Vector3 = node.global_position - hero.global_position
+		to.y = 0.0
+		if to.length() > reach or to.length() < 0.3:
+			continue
+		var angle := fwd.angle_to(to.normalized())
+		if angle > best_angle:
+			continue
+		var q := PhysicsRayQueryParameters3D.create(hero.aim_point(), node.aim_point())
+		q.collision_mask = 1 | 4
+		q.exclude = [hero.get_rid()]
+		if not space.intersect_ray(q).is_empty():
+			continue
+		best_angle = angle
+		best = to.normalized()
+	return best
 
 
 func is_active() -> bool:
@@ -36,7 +64,7 @@ func physics_update(delta: float) -> void:
 			_hit.append(node)
 			hero.deal_damage(node, data.damage, node.aim_point())
 			if node.has_method("knockback"):
-				node.knockback(_dir * data.knockback + Vector3.UP * 4.0)
+				node.knockback(_dir * data.knockback + Vector3.UP * data.knock_up)
 				node.apply_stun(data.stun)
 	# Contre un mur : fin de la charge
 	if hero.is_on_wall() and _left < data.duration - 0.08:

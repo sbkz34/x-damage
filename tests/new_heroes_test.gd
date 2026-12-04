@@ -25,7 +25,7 @@ func _process(_d):
 			hp0 = dummy.hp
 			h.press(&"fire")
 		30:
-			check("coup de poing au contact (%d -> %d)" % [hp0, dummy.hp], dummy.hp == hp0 - 48)
+			check("coup de poing au contact (%d -> %d)" % [hp0, dummy.hp], dummy.hp == hp0 - 44)
 			h.global_position = dummy.global_position + Vector3(0, 0, 8)
 			h.global_position.y = 0.05
 		34:
@@ -50,9 +50,10 @@ func _process(_d):
 			dummy.hp = 150
 			hp0 = dummy.hp
 			h.weapon._fire_cd = 0.0
+			h.weapon._last_melee_ms = -100000 # premier coup de l'enchaînement
 			h.press(&"fire")
 		50:
-			check("frappe pendant l'ultime, dégâts x1,5 (%d)" % (hp0 - dummy.hp), hp0 - dummy.hp == 72)
+			check("frappe pendant l'ultime, dégâts x1,5 (%d)" % (hp0 - dummy.hp), hp0 - dummy.hp == 66)
 		60:
 			h.change_hero(load("res://heroes/bulle.tres"))
 		62:
