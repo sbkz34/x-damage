@@ -2,7 +2,7 @@ extends SceneTree
 # Répartition des appels de dessin (interface, héros, carte) dans une vue de partie chargée.
 var frame := 0; var main
 func _initialize():
-	root.get_node("Game").mode = "match"
+	root.get_node("Game").mode = "match"; root.get_node("Game").match_mode = OS.get_environment("XD_MODE") if OS.get_environment("XD_MODE") != "" else "point"
 	main = load("res://scenes/main.tscn").instantiate(); root.add_child(main)
 func _info() -> String:
 	return "draw %d · objets %d · tris %d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),

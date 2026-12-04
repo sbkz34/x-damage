@@ -72,7 +72,7 @@ func _draw_view() -> void:
 	var size := int(62 * pop)
 	var tw := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 	_view.draw_string(font, Vector2(48, 82), title, HORIZONTAL_ALIGNMENT_LEFT, -1, size, YELLOW if won else Teams.RED)
-	var score := "%d – %d" % [mode.rounds[viewer.team], mode.rounds[1 - viewer.team]]
+	var score: String = mode.score_text(viewer.team)
 	_view.draw_string(font, Vector2(48 + tw + 24, 78), score, HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color.WHITE)
 
 	# Colonne de gauche : meilleur joueur, puis tes statistiques
@@ -93,7 +93,7 @@ func _draw_view() -> void:
 	_view.draw_string(font, Vector2(x, y + 18), "TES STATISTIQUES", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.7))
 	var l: Dictionary = stats.lines[viewer]
 	var tiles := [["Éliminations", str(l.kills)], ["Morts", str(l.deaths)], ["Assistances", str(l.assists)],
-		["Dégâts", str(l.damage)], ["Soins", str(l.healing)], ["Sur le point", "%d:%02d" % [int(l.point_time) / 60, int(l.point_time) % 60]]]
+		["Dégâts", str(l.damage)], ["Soins", str(l.healing)], ["Sur l'objectif", "%d:%02d" % [int(l.point_time) / 60, int(l.point_time) % 60]]]
 	for i in tiles.size():
 		var tx := x + (i % 2) * 192.0
 		var ty := y + 30 + (i / 2) * 74.0

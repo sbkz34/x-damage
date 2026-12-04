@@ -27,9 +27,9 @@ var viewer_team := 0
 var front_z := 36.0 ## base bleue en +z, base rouge en -z
 var openings: Array = [] ## [x début, x fin, hauteur]
 
-var _doors: Array[CollisionShape3D] = []
+var _doors := [[], []] ## formes de collision des portes, par équipe
 var _materials: Array[ShaderMaterial] = []
-var _closed := -1.0
+var _closed := [-1.0, -1.0]
 
 
 func _ready() -> void:
@@ -69,15 +69,15 @@ func _ready() -> void:
 				cs.position = center + Vector3(0, 2.0, 0)
 				body.add_child(cs)
 				if body == doors:
-					_doors.append(cs)
+					_doors[team].append(cs)
 
 
 func _physics_process(_delta: float) -> void:
-	var closed := 1.0 if mode.doors_closed() else 0.0
-	if closed == _closed:
-		return
-	_closed = closed
-	for cs in _doors:
-		cs.set_deferred("disabled", closed < 0.5)
-	for mat in _materials:
-		mat.set_shader_parameter("closed", closed)
+	for team in 2:
+		var closed := 1.0 if mode.doors_closed_for(team) else 0.0
+		if closed == _closed[team]:
+			continue
+		_closed[team] = closed
+		for cs in _doors[team]:
+			cs.set_deferred("disabled", closed < 0.5)
+		_materials[team].set_shader_parameter("closed", closed)

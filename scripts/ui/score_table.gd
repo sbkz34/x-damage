@@ -3,7 +3,7 @@ extends RefCounted
 
 const Teams := preload("res://scripts/core/teams.gd")
 const YELLOW := Color(1.0, 0.8, 0.0)
-const COLUMNS := [["HÉROS", 0.0], ["É", 0.37], ["M", 0.44], ["A", 0.51], ["DÉGÂTS", 0.62], ["SOINS", 0.76], ["POINT", 0.9]]
+const COLUMNS := [["HÉROS", 0.0], ["É", 0.37], ["M", 0.44], ["A", 0.51], ["DÉGÂTS", 0.62], ["SOINS", 0.76], ["OBJECTIF", 0.9]]
 
 
 static func draw(c: CanvasItem, font: Font, rect: Rect2, stats: Node, viewer: Node) -> void:

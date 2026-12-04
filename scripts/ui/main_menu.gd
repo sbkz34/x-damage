@@ -1,5 +1,6 @@
 extends Control
-## Menu principal : partie 4v4 contre des bots, entraînement, difficulté des bots, options.
+## Menu principal : partie 4v4 contre des bots (Point de contrôle ou Convoi), entraînement, difficulté
+## des bots, options.
 ## Navigable à la manette (croix ou stick, A pour valider) et au doigt.
 
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
@@ -24,9 +25,10 @@ func _ready() -> void:
 	box.position = Vector2(110, 236)
 	box.add_theme_constant_override("separation", 14)
 	add_child(box)
-	var play := _button("PARTIE 4v4  ·  POINT DE CONTRÔLE", func() -> void: _choose_hero("match"))
+	var play := _button("PARTIE 4v4  ·  POINT DE CONTRÔLE", func() -> void: _choose_hero("match", "point"))
 	box.add_child(play)
 	_first_button = play
+	box.add_child(_button("PARTIE 4v4  ·  CONVOI", func() -> void: _choose_hero("match", "convoy")))
 	box.add_child(_button("ENTRAÎNEMENT", func() -> void: _choose_hero("training")))
 	_difficulty_button = _button("", _cycle_difficulty)
 	box.add_child(_difficulty_button)
@@ -76,7 +78,7 @@ func _draw() -> void:
 	var title_pos := Vector2(104, 150)
 	draw_string(font, title_pos + Vector2(6, 6), "X DAMAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 96, PINK)
 	draw_string(font, title_pos, "X DAMAGE", HORIZONTAL_ALIGNMENT_LEFT, -1, 96, YELLOW)
-	draw_string(font, title_pos + Vector2(4, 40), "PROTOTYPE · PHASE 2", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.55))
+	draw_string(font, title_pos + Vector2(4, 40), "PROTOTYPE · PHASE 3", HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color(1, 1, 1, 0.55))
 
 
 func _notification(what: int) -> void:
@@ -84,8 +86,10 @@ func _notification(what: int) -> void:
 		queue_redraw()
 
 
-func _choose_hero(mode: String) -> void:
+func _choose_hero(mode: String, match_mode := "") -> void:
 	_pending_mode = mode
+	if match_mode != "":
+		Game.match_mode = match_mode
 	_select.visible = true
 	var focused := get_viewport().gui_get_focus_owner()
 	if focused:

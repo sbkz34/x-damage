@@ -356,6 +356,11 @@ func _update_move(delta: float) -> void:
 	var dir := Vector3.ZERO
 	if not agent.is_navigation_finished():
 		dir = agent.get_next_path_position() - pos
+		dir.y = 0.0
+		# Point du chemin déjà atteint à plat, mais jugé trop loin à cause de la hauteur approximative du
+		# maillage de navigation (au pied d'une rampe, par exemple) : on vise directement le but.
+		if dir.length() < 0.3:
+			dir = _goal - pos
 	elif pos.distance_to(_goal) > 0.8:
 		dir = _goal - pos
 	dir.y = 0.0

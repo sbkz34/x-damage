@@ -1,7 +1,10 @@
 extends Node
-## Annonceuse (voix) du mode Point de contrôle, du point de vue de l'équipe du joueur :
+## Annonceuse (voix) du mode Point de contrôle et du Convoi, du point de vue de l'équipe du joueur.
+## Point de contrôle :
 ## point ouvert, point pris / repris / pris par l'ennemi, 50 % atteints (par nous ou par l'ennemi),
 ## prolongations, manche remportée / perdue, victoire / défaite.
+## Convoi : rôle (« Escortez / Arrêtez le convoi »), points de passage franchis, convoi livré,
+## changement de camp, prolongations, victoire / défaite.
 ## Une réplique à la fois : les suivantes attendent leur tour (et sont oubliées si elles ont trop attendu).
 
 const Sfx := preload("res://scripts/core/sfx.gd")
@@ -25,6 +28,10 @@ func _ready() -> void:
 	add_child(_player)
 	_last_phase = mode.phase
 	mode.round_over.connect(_on_round_over)
+	if mode.kind == "convoy":
+		mode.checkpoint_reached.connect(func(attacker: int, _i: int) -> void:
+			say("ann_checkpoint_us" if attacker == team else "ann_checkpoint_enemy"))
+		mode.attack_over.connect(_on_attack_over)
 
 
 func say(line: String) -> void:
@@ -41,6 +48,9 @@ func _process(_delta: float) -> void:
 
 
 func _watch() -> void:
+	if mode.kind == "convoy":
+		_watch_convoy()
+		return
 	if mode.round_number != _round:
 		_round = mode.round_number
 		_half_said = [false, false]
@@ -67,6 +77,33 @@ func _watch() -> void:
 	if not _overtime_said and owner >= 0 and mode.percent[owner] >= 99.0 and mode.contested:
 		_overtime_said = true
 		say("ann_overtime")
+
+
+## Convoi : rôle au début de chaque manche (défenseurs à l'ouverture de leurs portes, attaquants à la
+## leur), prolongation.
+func _watch_convoy() -> void:
+	if mode.round_number != _round:
+		_round = mode.round_number
+		_overtime_said = false
+	var phase: int = mode.phase
+	if phase != _last_phase:
+		var attack: bool = mode.attacker == team
+		if phase == mode.Phase.LOCKED and not attack:
+			say("ann_convoy_defend")
+		elif phase == mode.Phase.PLAYING and attack:
+			say("ann_convoy_attack")
+		_last_phase = phase
+	if not _overtime_said and mode.overtime:
+		_overtime_said = true
+		say("ann_overtime")
+
+
+func _on_attack_over(attacker: int, _distance: float, full: bool) -> void:
+	if full:
+		say("ann_delivered_us" if attacker == team else "ann_delivered_enemy")
+	await get_tree().process_frame
+	if mode.phase == mode.Phase.ROUND_END:
+		say("ann_swap")
 
 
 func _on_round_over(winner: int) -> void:

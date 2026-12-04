@@ -1,6 +1,6 @@
 extends Node
 ## Statistiques de la partie, par héros : éliminations, morts, assistances, dégâts infligés,
-## soins prodigués, temps passé sur le point. Servent au tableau des scores et à l'écran de fin.
+## soins prodigués, temps passé sur l'objectif (le point, ou près du convoi). Servent au tableau des scores et à l'écran de fin.
 
 const Teams := preload("res://scripts/core/teams.gd")
 
@@ -30,10 +30,8 @@ func _physics_process(delta: float) -> void:
 	if mode.phase != mode.Phase.PLAYING:
 		return
 	for h in lines:
-		if h.alive:
-			var flat: Vector3 = h.global_position - mode.POINT
-			if Vector2(flat.x, flat.z).length() <= mode.RADIUS and absf(flat.y) < 3.0:
-				lines[h].point_time += delta
+		if h.alive and mode.on_objective(h):
+			lines[h].point_time += delta
 
 
 ## Score qui désigne le meilleur joueur de la partie.

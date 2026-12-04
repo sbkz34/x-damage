@@ -7,3 +7,5 @@ puis traitées (écho, compression, hauteur) avec ffmpeg.
 - Doc Fizz, Brikk, Bulle : voix « upmc / pierre » — données https://github.com/marytts/upmc-pierre-data —
   licence CC-BY-SA 4.0.
 - Sons d'accompagnement des ultimes : packs Kenney, CC0.
+
+Sons du convoi (convoy_whistle, convoy_chug) : synthétisés avec ffmpeg (ondes sinusoïdales et bruit filtré), créations originales du projet.

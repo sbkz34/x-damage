@@ -1,7 +1,68 @@
 # X Damage
 
-Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette.
+Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la manette ou au doigt.
+Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
+
+## Phase 3c : mode Convoi sur la carte « Port des Mouettes »
+
+Le menu principal propose maintenant deux parties 4v4 : **Point de contrôle** (Fête foraine) et **Convoi** (Port des Mouettes).
+
+### Règles du Convoi
+- **Deux manches.** À chaque manche, une équipe attaque et l'autre défend. Les rôles s'inversent à la seconde manche, et l'équipe qui attaque en premier est tirée au sort.
+- **Le convoi est une petite locomotive de quai qui suit des rails.**
+  - Elle part devant la base des attaquants et doit arriver devant la porte de la base adverse (89 m).
+  - Elle avance quand un attaquant est à moins de 3,6 m, à 1,5 m/s seul, 1,8 m/s à deux et 2,1 m/s à trois ou plus.
+  - Elle s'arrête dès qu'un défenseur est à côté.
+  - Laissée seule 6 s, elle recule lentement, mais jamais en deçà d'un point de passage franchi.
+- **Temps :**
+  - 1:30 au départ, +45 s à chacun des deux points de passage.
+  - Quand le temps est écoulé, la manche continue tant qu'un attaquant touche le convoi (prolongation).
+- **Avance des défenseurs :** les portes de la base des défenseurs s'ouvrent 10 s avant celles des attaquants.
+- **Vainqueur :**
+  - L'équipe qui emmène le convoi le plus loin. À la seconde manche, l'attaque gagne dès qu'elle dépasse la distance de la première.
+  - Si les deux équipes livrent le convoi, la plus rapide gagne.
+- **Bots :**
+  - Les attaquants se placent à côté ou derrière le convoi, les défenseurs juste devant pour le bloquer.
+  - Les soutiens suivent leurs alliés comme d'habitude.
+  - Sur une partie simulée, le convoi a été bloqué aux mêmes endroits dans les deux manches.
+
+### Carte « Port des Mouettes »
+- **Cadre :** un quai de port de commerce, la mer de chaque côté, des grues portiques, un cargo, un phare et la ville au loin.
+- **Symétrie :** la carte est symétrique par rotation d'un demi-tour. Les deux équipes ont le même parcours, chacune depuis sa base, et gardent leur base d'une manche à l'autre.
+- **Le long du parcours :**
+  - à gauche, le parc à conteneurs : couloirs de contournement et piles de conteneurs ;
+  - à droite, l'entrepôt et son quai de chargement surélevé, avec deux rampes et une vue sur le rail ;
+  - au centre, les capitaineries de chaque côté du rail ;
+  - des caisses, bidons et murets bas comme couverts.
+- **Bases :** hangars avec trois sorties, zone protégée (soin rapide, changement de héros) et rideaux aux couleurs de l'équipe.
+- **Coût d'affichage :** plus léger que la Fête foraine, avec 317 appels de dessin contre 340 dans une vue chargée.
+
+### Interface et sons
+- **Bandeau du haut :**
+  - ton rôle (ATTAQUE / DÉFENSE) et le temps restant ;
+  - la piste du parcours, avec les points de passage, le convoi et, à la seconde manche, la distance à battre ;
+  - une consigne : « POUSSEZ LE CONVOI », « CONVOI BLOQUÉ », « ARRÊTEZ LE CONVOI ! », « PROLONGATION… ».
+- **Repère du convoi :** au-dessus de la locomotive, avec sa distance. Hors champ, il se place au bord de l'écran.
+- **Anneau au sol autour du convoi :**
+  - couleur de l'attaque quand il avance ;
+  - couleur de la défense quand elle le bloque seule ;
+  - jaune clignotant quand il est disputé.
+- **Annonceuse (nouvelles répliques Piper, vérifiées par reconnaissance vocale) :**
+  - « Escortez le convoi ! » et « Arrêtez le convoi ! » ;
+  - les points de passage franchis, par nous ou par l'ennemi ;
+  - le convoi livré, le changement de camp et les prolongations.
+- **Sons du convoi :** « tchouf » de vapeur pendant qu'il roule, sifflet au départ et à chaque point de passage.
+- **Écrans :** le tableau des scores et l'écran de fin affichent les distances (« 62 m – livré en 1:24 »). La colonne « POINT » devient « OBJECTIF » : temps passé sur le point ou près du convoi.
+
+### Correctifs
+- Les bots pouvaient rester immobiles au pied d'une rampe. Le maillage de navigation y est un peu plus haut que le sol, et le bot pensait ne jamais atteindre le point suivant de son chemin.
+
+### Tests
+- `tests/convoy_test.gd` : partie complète entre bots.
+- `tests/convoy_path_test.gd` : vérifie qu'aucun décor n'est sur le parcours, dans les deux sens, et que la navigation accède aux zones clés.
+- `tests/shots_convoy.gd` et `tests/shots_menu.gd` : captures.
+- `tests/perf_breakdown.gd` accepte `XD_MODE=convoy`.
 
 ## Gong : Parade (garde maintenue)
 

@@ -1,11 +1,15 @@
 extends Node3D
 ## Scène de jeu. Deux modes, choisis dans le menu principal :
 ## - « training » : arène grise, mannequins d'entraînement ;
-## - « match » : 4v4 en Point de contrôle, le joueur et 3 bots alliés contre 4 bots.
+## - « match » : 4v4, le joueur et 3 bots alliés contre 4 bots, en Point de contrôle (Fête foraine)
+##   ou en Convoi (Port des Mouettes), selon Game.match_mode.
 
 const Palette := preload("res://scripts/core/palette.gd")
 const Arena := preload("res://scripts/world/arena.gd")
 const FeteForaine := preload("res://scripts/world/maps/fete_foraine.gd")
+const PortMouettes := preload("res://scripts/world/maps/port_mouettes.gd")
+const ConvoyMode := preload("res://scripts/modes/convoy_mode.gd")
+const ConvoyPayload := preload("res://scripts/world/convoy_payload.gd")
 const PointMarker := preload("res://scripts/world/point_marker.gd")
 const Hero := preload("res://scripts/player/hero.gd")
 const CameraRig := preload("res://scripts/player/camera_rig.gd")
@@ -35,6 +39,8 @@ var _env: Environment
 var hero_changer: HeroChanger
 var stats: Node ## statistiques de la partie (null à l'entraînement)
 var scoreboard: CanvasLayer
+var payload: Node3D ## convoi (mode Convoi uniquement)
+var map ## script de la carte jouée (FeteForaine ou PortMouettes)
 
 
 func _ready() -> void:
@@ -43,8 +49,9 @@ func _ready() -> void:
 	arena.name = "Arena"
 	add_child(arena)
 	if Game.mode == "match":
-		FeteForaine.build(arena)
-		FeteForaine.setup_environment(_env, _sun)
+		map = PortMouettes if Game.match_mode == "convoy" else FeteForaine
+		map.build(arena)
+		map.setup_environment(_env, _sun)
 	else:
 		Arena.build(arena)
 
@@ -108,7 +115,11 @@ func _make_hero(team: int, display_name: String, hero_id: String) -> Hero:
 
 
 func _setup_match() -> void:
-	mode = ControlPointMode.new()
+	if Game.match_mode == "convoy":
+		mode = ConvoyMode.new()
+		mode.set_path(PortMouettes.convoy_path(), PortMouettes.CHECKPOINTS)
+	else:
+		mode = ControlPointMode.new()
 	mode.name = "Mode"
 	heroes.append(hero)
 	# Composition de chaque équipe : 1 tank, 2 DPS (Zip et Gong), 1 soutien tiré au sort (Doc Fizz ou
@@ -140,8 +151,8 @@ func _setup_match() -> void:
 		if h.model:
 			h.model.set_outline_color(Teams.SELF_OUTLINE if h == hero else Teams.color_for(h.team, hero.team))
 	mode.setup(heroes)
-	mode.spawn_z = FeteForaine.SPAWN_Z
-	mode.safe_zones = [FeteForaine.safe_zone(0), FeteForaine.safe_zone(1)]
+	mode.spawn_z = map.SPAWN_Z
+	mode.safe_zones = [map.safe_zone(0), map.safe_zone(1)]
 	add_child(mode)
 	stats = MatchStats.new()
 	stats.setup(mode)
@@ -158,15 +169,22 @@ func _setup_match() -> void:
 	var gates := SpawnGates.new()
 	gates.mode = mode
 	gates.viewer_team = hero.team
-	gates.front_z = FeteForaine.SPAWN_FRONT_Z
-	gates.openings = FeteForaine.SPAWN_OPENINGS
+	gates.front_z = map.SPAWN_FRONT_Z
+	gates.openings = map.SPAWN_OPENINGS
 	add_child(gates)
-	var marker := PointMarker.new()
-	marker.mode = mode
-	marker.viewer_team = hero.team
-	marker.radius = ControlPointMode.RADIUS
-	marker.position = ControlPointMode.POINT + Vector3(0, FeteForaine.DECK_Y + 0.03, 0)
-	add_child(marker)
+	if mode.kind == "convoy":
+		payload = ConvoyPayload.new()
+		payload.name = "Convoi"
+		payload.mode = mode
+		payload.viewer_team = hero.team
+		add_child(payload) # hors de « Arena » : pas pris dans le maillage de navigation
+	else:
+		var marker := PointMarker.new()
+		marker.mode = mode
+		marker.viewer_team = hero.team
+		marker.radius = ControlPointMode.RADIUS
+		marker.position = ControlPointMode.POINT + Vector3(0, FeteForaine.DECK_Y + 0.03, 0)
+		add_child(marker)
 	var mode_hud := ModeHud.new()
 	mode_hud.mode = mode
 	mode_hud.player = hero

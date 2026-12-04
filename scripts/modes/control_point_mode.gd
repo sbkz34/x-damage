@@ -29,6 +29,7 @@ const ROUND_END_TIME := 5.0
 const ROUNDS_TO_WIN := 2
 const SPAWN_Z := 27.0 ## distance des bases au point (arène de test ; chaque carte peut la changer)
 
+var kind := "point" ## type de mode (« convoy » pour le Convoi)
 var spawn_z := SPAWN_Z
 ## Zones protégées des bases, par équipe (vides = aucune). Fournies par la carte.
 var safe_zones: Array[AABB] = [AABB(), AABB()]
@@ -98,6 +99,27 @@ func spawn_yaw(team: int) -> float:
 ## Portes des bases fermées (compte à rebours avant la manche).
 func doors_closed() -> bool:
 	return phase == Phase.SETUP
+
+
+## Portes de la base d'une équipe fermées (le Convoi garde les attaquants enfermés plus longtemps).
+func doors_closed_for(_team: int) -> bool:
+	return doors_closed()
+
+
+## Score de la partie vu par une équipe (« 2 – 1 »).
+func score_text(team: int) -> String:
+	return "%d – %d" % [rounds[team], rounds[1 - team]]
+
+
+## Score avec son intitulé, pour le tableau des scores.
+func score_label(team: int) -> String:
+	return "Manches  " + score_text(team)
+
+
+## Le héros est-il sur l'objectif (pour les statistiques) ?
+func on_objective(h: Node) -> bool:
+	var p: Vector3 = h.global_position - POINT
+	return Vector2(p.x, p.z).length() <= RADIUS and absf(p.y) < 3.0
 
 
 ## On peut changer de héros pendant le compte à rebours, mort, ou dans sa base.

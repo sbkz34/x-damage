@@ -12,6 +12,7 @@ var last_event_ms := 0
 var player_team := 0
 var player_hero := "zip" ## fiche choisie à l'écran de sélection (heroes/<nom>.tres)
 var mode := "training" ## "match" (4v4 contre des bots) ou "training" (mannequins)
+var match_mode := "point" ## pour une partie : "point" (Point de contrôle) ou "convoy" (Convoi)
 
 
 func start(new_mode: String) -> void:

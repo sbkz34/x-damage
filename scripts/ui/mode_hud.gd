@@ -49,6 +49,8 @@ func _ready() -> void:
 	add_child(_overlay)
 	mode.kill_feed.connect(_on_kill)
 	mode.round_over.connect(_on_round_over)
+	if mode.kind == "convoy":
+		mode.attack_over.connect(_on_attack_over)
 	mode.match_over.connect(func(winner: int) -> void:
 		Sfx.play_2d(self, "point_won" if winner == player.team else "point_lost", 0.0))
 	player.damaged.connect(_on_player_damaged)
@@ -119,6 +121,19 @@ func _on_kill(killer: Node, victim: Node) -> void:
 		_feed.resize(5)
 
 
+## Convoi : fin de la première attaque (bannière pendant le changement de camp).
+func _on_attack_over(team: int, distance: float, full: bool) -> void:
+	if mode.phase == ControlPointMode.Phase.MATCH_END:
+		return
+	var mine: bool = team == player.team
+	Sfx.play_2d(self, "point_won" if mine == full else "point_lost", -2.0)
+	if full:
+		_round_banner = "CONVOI LIVRÉ" if mine else "L'ENNEMI A LIVRÉ LE CONVOI"
+	else:
+		_round_banner = ("ATTAQUE TERMINÉE : %d m" if mine else "DÉFENSE TERMINÉE : %d m") % floori(distance)
+	_round_banner_t = mode.phase_left
+
+
 func _on_round_over(winner: int) -> void:
 	if mode.phase == ControlPointMode.Phase.MATCH_END:
 		return
@@ -153,6 +168,8 @@ func draw_overlay(c: Control) -> void:
 	var cam := player.get_viewport().get_camera_3d()
 	if cam:
 		_draw_overheads(c, font, cam)
+		if mode.kind == "convoy":
+			_draw_payload_marker(c, font, cam)
 	_draw_damage(c)
 	_draw_top(c, font)
 	_draw_feed(c, font)
@@ -164,6 +181,9 @@ func _team_color(team: int) -> Color:
 
 
 func _draw_top(c: Control, font: Font) -> void:
+	if mode.kind == "convoy":
+		_draw_convoy_top(c, font)
+		return
 	var cx := c.size.x * 0.5
 	var mine: int = player.team
 	var theirs := 1 - mine
@@ -188,6 +208,128 @@ func _draw_top(c: Control, font: Font) -> void:
 	_text_centered(c, font, center + Vector2(0, 9), "A", 26, Color.WHITE)
 	# Consigne
 	_text_centered(c, font, Vector2(cx, y + 86), _instruction(), 18, Color(1, 1, 1, 0.92))
+
+
+# ---------------------------------------------------------------- Convoi
+## Bandeau du haut en Convoi : rôle, piste du parcours (points de passage, convoi, distance à battre),
+## temps restant, consigne.
+func _draw_convoy_top(c: Control, font: Font) -> void:
+	var cx := c.size.x * 0.5
+	var y := 20.0
+	var mine: int = player.team
+	var attack: bool = mode.attacker == mine
+	var att_color := _team_color(mode.attacker)
+	var w := 440.0
+	var track := Rect2(cx - w * 0.5, y + 10, w, 14)
+	_parallelogram(c, track.grow(4), Color(0, 0, 0, 0.55), 6)
+	var ratio: float = mode.progress / maxf(mode.length, 0.1)
+	_parallelogram(c, Rect2(track.position, Vector2(track.size.x * ratio, track.size.y)), Color(att_color, 0.9), 4)
+	# Points de passage (le dernier = l'arrivée)
+	for i in mode.checkpoints.size():
+		var f: float = mode.checkpoints[i] / mode.length
+		var p := Vector2(track.position.x + track.size.x * f, track.get_center().y)
+		var passed: bool = i < mode.next_checkpoint
+		if i == mode.checkpoints.size() - 1:
+			c.draw_rect(Rect2(p.x - 3, p.y - 13, 6, 26), Color.WHITE)
+			for k in 3:
+				c.draw_rect(Rect2(p.x + 3, p.y - 13 + k * 6, 8, 3), Color.WHITE if k % 2 == 0 else Color(0, 0, 0, 0.6))
+		else:
+			_diamond(c, p, passed, att_color.lightened(0.3) if passed else Color(1, 1, 1, 0.6))
+	# Distance à battre (deuxième manche)
+	var first: int = mode.first_attacker
+	if mode.round_number == 2 and mode.reached[first] >= 0.0 and not mode.delivered[first]:
+		var f2: float = mode.reached[first] / mode.length
+		var p2 := Vector2(track.position.x + track.size.x * f2, track.position.y - 6)
+		c.draw_colored_polygon(PackedVector2Array([p2, p2 + Vector2(-7, -11), p2 + Vector2(7, -11)]), _team_color(first))
+	# Le convoi sur la piste
+	var lp := Vector2(track.position.x + track.size.x * ratio, track.get_center().y)
+	c.draw_circle(lp, 14, Color(0, 0, 0, 0.6))
+	c.draw_circle(lp, 11, att_color.lightened(0.15) if mode.moving != 0 or not mode.contested else Color(1, 0.82, 0.2))
+	_loco_glyph(c, lp, Color.WHITE)
+	# Rôle, à gauche ; temps restant, à droite
+	var role := "ATTAQUE" if attack else "DÉFENSE"
+	_text_centered(c, font, Vector2(track.position.x - 62, y + 26), role, 20, _team_color(mine).lightened(0.3))
+	var tl: float = mode.time_left
+	var time_text := "%d:%02d" % [int(ceil(tl)) / 60, int(ceil(tl)) % 60]
+	var urgent: bool = tl <= 10.0 and mode.phase == ControlPointMode.Phase.PLAYING
+	if mode.overtime and tl <= 0.0:
+		time_text = "PROLONGATION"
+	var tcol := Color(1.0, 0.8, 0.0) if urgent or mode.overtime else Color.WHITE
+	_text_centered(c, font, Vector2(track.end.x + 70, y + 27), time_text, 22 if not mode.overtime else 16, tcol)
+	_text_centered(c, font, Vector2(cx, y + 50), "MANCHE %d / 2  ·  %d m / %d m" % [mode.round_number, floori(mode.progress), floori(mode.length)], 14,
+		Color(1, 1, 1, 0.7))
+	_text_centered(c, font, Vector2(cx, y + 76), _convoy_instruction(), 18, Color(1, 1, 1, 0.92))
+
+
+func _convoy_instruction() -> String:
+	var attack: bool = mode.attacker == player.team
+	match mode.phase:
+		ControlPointMode.Phase.SETUP, ControlPointMode.Phase.ROUND_END, ControlPointMode.Phase.MATCH_END:
+			return ""
+		ControlPointMode.Phase.LOCKED:
+			return ("Les portes s'ouvrent dans %d" if attack else "Prenez position : les attaquants sortent dans %d") % ceili(mode.phase_left)
+	if mode.overtime and mode.time_left <= 0.0:
+		return "PROLONGATION : RESTEZ AU CONVOI !" if attack else "PROLONGATION : CHASSEZ-LES DU CONVOI !"
+	if mode.contested:
+		return "CONVOI BLOQUÉ"
+	var first: int = mode.first_attacker
+	var beat := ""
+	if attack and mode.round_number == 2 and mode.reached[first] >= 0.0:
+		beat = "  ·  À BATTRE : " + mode.attack_text(first).to_upper()
+	if attack:
+		if mode.moving > 0:
+			return "LE CONVOI AVANCE" + beat
+		if mode.moving < 0:
+			return "LE CONVOI RECULE : POUSSEZ-LE !" + beat
+		return "POUSSEZ LE CONVOI" + beat
+	if mode.moving > 0:
+		return "ARRÊTEZ LE CONVOI !"
+	if mode.moving < 0:
+		return "LE CONVOI RECULE"
+	return "DÉFENDEZ LE PARCOURS"
+
+
+## Petite locomotive stylisée (chaudière, cabine, cheminée).
+func _loco_glyph(c: Control, p: Vector2, col: Color) -> void:
+	c.draw_rect(Rect2(p.x - 6, p.y - 2, 9, 5), col)
+	c.draw_rect(Rect2(p.x + 2, p.y - 6, 5, 9), col)
+	c.draw_rect(Rect2(p.x - 5, p.y - 6, 2.5, 4), col)
+
+
+## Repère du convoi dans le monde : au-dessus de la locomotive, ou au bord de l'écran si elle est hors champ.
+func _draw_payload_marker(c: Control, font: Font, cam: Camera3D) -> void:
+	if mode.phase == ControlPointMode.Phase.MATCH_END:
+		return
+	var world: Vector3 = mode.payload_position() + Vector3.UP * 3.9
+	var color := _team_color(mode.attacker)
+	if mode.contested:
+		color = Color(1.0, 0.82, 0.2)
+	var behind := cam.is_position_behind(world)
+	var center := c.size * 0.5
+	var p := cam.unproject_position(world)
+	if behind:
+		# Derrière la caméra : repère en bas de l'écran, du bon côté
+		var local := cam.global_transform.basis.inverse() * (world - cam.global_position)
+		p = center + Vector2(local.x, absf(local.z) + maxf(-local.y, 0.0)).normalized() * 10000.0
+	var margin := 70.0
+	var area := Rect2(Vector2(margin, margin + 60), c.size - Vector2(margin * 2, margin * 2 + 60))
+	var inside := not behind and area.has_point(p)
+	if not inside:
+		# Repère ramené au bord de l'écran, dans la direction du convoi
+		var d := p - center
+		if d.length() < 1.0:
+			d = Vector2(0, 1)
+		var half := area.size * 0.5
+		var mid := area.get_center()
+		d = p - mid
+		var k := minf(half.x / maxf(absf(d.x), 0.001), half.y / maxf(absf(d.y), 0.001))
+		p = mid + d * minf(k, 1.0)
+	c.draw_circle(p, 17, Color(0, 0, 0, 0.55))
+	c.draw_arc(p, 17, 0, TAU, 32, color, 3, true)
+	_loco_glyph(c, p, color.lightened(0.3))
+	var dist := cam.global_position.distance_to(world)
+	if not inside or dist > 12.0:
+		_text_centered(c, font, p + Vector2(0, 34), "%d m" % roundi(dist), 14, Color(1, 1, 1, 0.85))
 
 
 func _instruction() -> String:
@@ -317,13 +459,19 @@ func _draw_center(c: Control, font: Font) -> void:
 		var win: bool = mode.winner == player.team
 		_panel_text(c, font, center + Vector2(0, -60), "VICTOIRE" if win else "DÉFAITE", 64,
 			Color(1.0, 0.8, 0.0) if win else Teams.RED)
-		_text_centered(c, font, center + Vector2(0, -10), "%d - %d" % [mode.rounds[player.team], mode.rounds[1 - player.team]], 26, Color.WHITE)
+		_text_centered(c, font, center + Vector2(0, -10), mode.score_text(player.team), 26, Color.WHITE)
 		_text_centered(c, font, center + Vector2(0, 24), "Retour au menu dans %d" % ceili(maxf(mode.phase_left, 0.0)), 18, Color(1, 1, 1, 0.8))
 		return
 	if mode.phase == ControlPointMode.Phase.SETUP:
 		var title := "LA PARTIE COMMENCE DANS" if mode.round_number == 1 else "MANCHE %d DANS" % mode.round_number
 		_panel_text(c, font, center + Vector2(0, -222), title, 30, Color.WHITE)
 		_big_number(c, font, center + Vector2(0, -122), mode.phase_left)
+		if mode.kind == "convoy":
+			var attack: bool = mode.attacker == player.team
+			_text_centered(c, font, center + Vector2(0, -28), "VOUS ATTAQUEZ : escortez le convoi jusqu'à la base ennemie" if attack
+				else "VOUS DÉFENDEZ : empêchez le convoi d'atteindre votre base", 20, _team_color(player.team).lightened(0.35))
+			_text_centered(c, font, center + Vector2(0, -2), _hero_hint(), 16, Color(1, 1, 1, 0.75))
+			return
 		_text_centered(c, font, center + Vector2(0, -36), _hero_hint(), 18, Color(1, 1, 1, 0.85))
 		return
 	if _go_t > 0.0:
@@ -334,7 +482,8 @@ func _draw_center(c: Control, font: Font) -> void:
 			Teams.BLUE.lightened(0.45))
 	if _round_banner_t > 0.0:
 		_panel_text(c, font, center + Vector2(0, -70), _round_banner, 48, Color(1.0, 0.8, 0.0))
-		_text_centered(c, font, center + Vector2(0, -28), "Manche %d dans %d" % [mode.round_number + 1, ceili(mode.phase_left)], 18, Color.WHITE)
+		var next := "Changement de camp : manche %d dans %d" if mode.kind == "convoy" else "Manche %d dans %d"
+		_text_centered(c, font, center + Vector2(0, -28), next % [mode.round_number + 1, ceili(mode.phase_left)], 18, Color.WHITE)
 	if not player.alive:
 		var rig = player.rig
 		# Grand compte à rebours de réapparition, au centre

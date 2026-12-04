@@ -37,7 +37,7 @@ func _draw_view() -> void:
 	_view.draw_rect(Rect2(rect.position - Vector2(16, 52), rect.size + Vector2(32, 66)), Color(0.04, 0.03, 0.08, 0.88))
 	_view.draw_string(font, rect.position + Vector2(0, -16), "TABLEAU DES SCORES", HORIZONTAL_ALIGNMENT_LEFT, -1, 26,
 		Color(1.0, 0.8, 0.0))
-	var rounds := "Manches  %d – %d" % [mode.rounds[viewer.team], mode.rounds[1 - viewer.team]]
+	var rounds: String = mode.score_label(viewer.team)
 	var rw := font.get_string_size(rounds, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x
 	_view.draw_string(font, rect.position + Vector2(w - rw, -18), rounds, HORIZONTAL_ALIGNMENT_LEFT, -1, 20, Color.WHITE)
 	ScoreTable.draw(_view, font, rect, stats, viewer)
