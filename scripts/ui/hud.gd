@@ -399,6 +399,25 @@ class AbilityIcon extends Control:
 				draw_arc(c + Vector2(-s * 0.25, 0), s * 0.5, 0, TAU, 20, col, 3.5)
 				for k in [-1, 0, 1]:
 					draw_line(c + Vector2(s * 0.45, k * s * 0.4), c + Vector2(s * 0.9, k * s * 0.55), col, 3.0)
+			"hook": # ancre : verge, jas, bras en arc, organeau
+				draw_line(c + Vector2(0, -s * 0.7), c + Vector2(0, s * 0.75), col, 3.5, true)
+				draw_line(c + Vector2(-s * 0.4, -s * 0.38), c + Vector2(s * 0.4, -s * 0.38), col, 3.5, true)
+				draw_arc(c + Vector2(0, s * 0.15), s * 0.62, 0.35, PI - 0.35, 16, col, 3.5, true)
+				draw_arc(c + Vector2(0, -s * 0.82), s * 0.16, 0, TAU, 12, col, 3.0, true)
+			"storm": # ciré : capuche et gouttes
+				draw_arc(c + Vector2(0, s * 0.05), s * 0.55, PI, TAU, 16, col, 4.0, true)
+				draw_line(c + Vector2(-s * 0.55, s * 0.05), c + Vector2(s * 0.55, s * 0.05), col, 4.0, true)
+				for k in 3:
+					var dp := c + Vector2((k - 1) * s * 0.42, s * 0.5 + (k % 2) * s * 0.18)
+					draw_circle(dp, s * 0.1, col)
+			"wave": # vague qui s'enroule
+				var pts := PackedVector2Array()
+				for k in 13:
+					var t := k / 12.0
+					pts.append(c + Vector2(-s * 0.85 + t * s * 1.7, s * 0.55 - sin(t * PI * 0.9) * s * 0.9 * t))
+				draw_polyline(pts, col, 4.0, true)
+				draw_arc(c + Vector2(s * 0.35, -s * 0.2), s * 0.3, -PI * 0.9, PI * 0.35, 12, col, 4.0, true)
+				draw_line(c + Vector2(-s * 0.85, s * 0.75), c + Vector2(s * 0.85, s * 0.75), col, 3.0, true)
 			"guard": # bouclier et deux gants levés
 				var shield_pts := PackedVector2Array([c + Vector2(-s * 0.8, -s * 0.75), c + Vector2(s * 0.8, -s * 0.75),
 					c + Vector2(s * 0.75, s * 0.1), c + Vector2(0, s * 0.85), c + Vector2(-s * 0.75, s * 0.1),

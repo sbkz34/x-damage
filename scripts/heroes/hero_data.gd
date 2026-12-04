@@ -11,6 +11,7 @@ enum Role { TANK, DPS, SUPPORT }
 @export var frontal_armor := 0.0 ## réduction des dégâts reçus de face (0,2 = -20 %)
 @export var overheal_max := 0 ## soin en trop converti en bouclier (jusqu'à cette valeur)
 @export var kill_heal := 0 ## PV rendus à chaque élimination (passif)
+@export var steady := false ## passif « pied marin » : insensible aux projections et aux ralentissements
 @export var description := "" ## résumé affiché à l'écran de choix
 @export var passive := "" ## passif, en une ligne
 @export_group("Gabarit")

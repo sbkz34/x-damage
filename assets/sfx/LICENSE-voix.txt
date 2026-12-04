@@ -4,7 +4,7 @@ puis traitées (écho, compression, hauteur) avec ffmpeg.
 
 - Annonceuse, Zip, Gong : voix « siwis » — données SIWIS French Speech Synthesis Database,
   https://datashare.is.ed.ac.uk/handle/10283/2353 — licence CC-BY 4.0.
-- Doc Fizz, Brikk, Bulle : voix « upmc / pierre » — données https://github.com/marytts/upmc-pierre-data —
+- Doc Fizz, Brikk, Bulle, Bosco : voix « upmc / pierre » — données https://github.com/marytts/upmc-pierre-data —
   licence CC-BY-SA 4.0.
 - Sons d'accompagnement des ultimes : packs Kenney, CC0.
 

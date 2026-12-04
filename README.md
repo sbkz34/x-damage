@@ -4,6 +4,43 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3d : Bosco, deuxième tank
+
+**Bosco**, maître d'équipage du Port des Mouettes, est un tank de contact. Il va chercher les ennemis et casse les regroupements.
+
+- **Arme : tromblon à rivets.**
+  - Tir en hitscan de 8 plombs à 9 dégâts, avec 3° de dispersion, soit 72 dégâts au maximum.
+  - 6 coups, puis 2,2 s de rechargement.
+  - Nouveau champ `WeaponData.pellets`, utilisable par n'importe quelle arme.
+- **LB : Ancre-grappin** (`AbilityData.Kind.HOOK`, recharge de 8 s).
+  - L'ancre part vers le réticule à 50 m/s et porte jusqu'à 16 m.
+  - Le premier ennemi touché prend 35 dégâts, est tiré devant Bosco (30 m/s), puis étourdi 0,4 s à l'arrivée.
+  - L'ancre s'arrête sur le décor.
+  - La chaîne est visible pendant tout le trajet.
+- **RB : Ciré de tempête.** Renforcement : +200 de bouclier et +25 % de vitesse pendant 3,5 s.
+- **Ultime : Raz-de-marée** (`AbilityData.Kind.WAVE`).
+  - Une vague de 9 m de large avance tout droit sur 26 m et se brise contre les murs.
+  - Chaque ennemi touché prend 90 dégâts, est emporté vers l'avant et ralenti de 35 % pendant 2 s.
+  - La vague est un nœud indépendant : elle continue même si Bosco meurt.
+- **Passif : Pied marin.**
+  - Bosco est insensible aux projections et aux ralentissements (`HeroData.steady`).
+  - Un autre grappin ne peut donc pas le tirer.
+- **Bots :**
+  - grappin quand la cible est entre 4 et 15 m et bien dans le viseur ;
+  - vague quand au moins deux ennemis sont devant, ou un seul quand le bot est mal en point.
+- **Équipes :** chaque équipe tire au sort son tank (Brikk ou Bosco, un de chaque côté) comme son soutien. L'écran de choix passe à 6 cartes.
+- **Assets :**
+  - base masculine Quaternius ;
+  - tenue peinte par `tools/bake_outfit.py` (profil `bosco`) : caban marine, col crème, ceinture de cuir, bottes ;
+  - barbe rousse, bonnet rouge, ancre dans le dos, tromblon de cuivre.
+- **Sons :**
+  - tromblon, grappin et déferlante, tirés des packs Kenney (`tools/build_sfx.py` accepte maintenant une liste de noms à reconstruire) ;
+  - répliques d'ultime « À l'abordage ! », et « Tous à la mer ! » pour l'équipe adverse.
+- **Héros tiré par un grappin :** nouvelle fonction `Hero.pull_to()`, qui interrompt aussi ses aptitudes de déplacement.
+- **Tests :**
+  - `tests/bosco_test.gd` : tromblon, grappin, ciré, passif, et vague qui continue après la mort de Bosco ;
+  - `tests/shots_bosco.gd` : captures.
+
 ## Phase 3c : mode Convoi sur la carte « Port des Mouettes »
 
 Le menu principal propose maintenant deux parties 4v4 : **Point de contrôle** (Fête foraine) et **Convoi** (Port des Mouettes).
@@ -288,6 +325,7 @@ On choisit son héros avant chaque partie ou entraînement. Chaque équipe compt
 | Héros | Rôle | PV | Arme | LB | RB | Y (ultime) | Passif |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Brikk | Tank | 600 | Canon à briques (lent, dégâts de zone) | Mur de briques (600 PV, 8 s) | Coup de bélier (projette, étourdit) | Démolition (PV remis au maximum, bond + impact 8 m) | -20 % de dégâts de face |
+| Bosco | Tank | 600 | Tromblon à rivets (8 plombs × 9, courte portée) | Ancre-grappin (tire l'ennemi devant soi, étourdit) | Ciré de tempête (+200 de bouclier, +25 % de vitesse, 3,5 s) | Raz-de-marée (vague de 26 m : 90 dégâts, emporte, ralentit) | Pied marin : insensible aux projections et aux ralentissements |
 | Zip | DPS | 250 | Pistolet à clous | Accélération | Colis piégé | Livraison express (5 s : +50 % de vitesse, +40 % de dégâts, munitions illimitées) | Double saut |
 | Doc Fizz | Soutien | 250 | Pistolet à soda (soigne les alliés, blesse les ennemis) | Canette pétillante (soin de zone) | Gaz collant (ralentit de 40 %) | Fontaine géante (+100 PV supplémentaires pour Doc, puis 60 PV/s pendant 6 s) | Soin en trop transformé en bouclier |
 | Gong | DPS (corps à corps) | 300 | Gants à ressort (48 dégâts, allonge 3,3 m, cône de 55°) | Saut du champion (bond + impact 3,2 m) | Uppercut (charge courte, étourdit 0,5 s) | K.-O. technique (6 s : +30 % de vitesse, +50 % de dégâts, 40 % de vol de vie) | +60 PV à chaque élimination ; LT maintenu : Parade (2 s max, 75 % des dégâts parés, transformés en bouclier) |

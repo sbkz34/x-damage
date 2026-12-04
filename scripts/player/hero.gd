@@ -31,6 +31,7 @@ signal guard_changed(on: bool)
 
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 22.0
+const PULL_SPEED := 30.0 ## vitesse d'un héros tiré par un grappin
 const GRAVITY := 20.0
 const COYOTE_TIME := 0.1
 const BUFFER_MS := 100
@@ -78,6 +79,8 @@ var _knock_t := 0.0
 var _recent_attackers := {} ## attaquant -> instant (ms) du dernier dégât reçu de lui
 var _stride := 0.0
 var _recent_healers := {} ## soigneur -> instant (ms) du dernier soin reçu de lui
+var _pulled_t := 0.0 ## tiré par un grappin : la vitesse est imposée
+var _pull_to := Vector3.ZERO
 var _guard_t := -1.0 ## temps passé en garde (-1 = pas en garde)
 var _guard_cd := 0.0 ## recharge de la garde
 var _guard_rearm := true ## la touche doit être relâchée avant de reprendre la garde
@@ -193,6 +196,18 @@ func _physics_process(delta: float) -> void:
 		_shield_age += delta
 		if _shield_age > 3.0:
 			shield = maxf(0.0, shield - 15.0 * delta)
+	if _pulled_t > 0.0:
+		# Tiré par un grappin : glisse vers le point d'arrivée, sans contrôle
+		_pulled_t -= delta
+		var to := _pull_to - global_position
+		to.y = 0.0
+		if to.length() < 0.7 or (is_on_wall() and _pulled_t < 0.3):
+			_pulled_t = 0.0
+			velocity = Vector3.ZERO
+		else:
+			velocity = to.normalized() * PULL_SPEED + Vector3.UP * (velocity.y - GRAVITY * delta if not is_on_floor() else 0.0)
+		move_and_slide()
+		return
 	if _stun_t > 0.0 or _knock_t > 0.0:
 		# Étourdi ou projeté : pas de contrôle, seule la physique agit.
 		if not is_on_floor():
@@ -312,7 +327,7 @@ func forward_flat() -> Vector3:
 
 
 func can_shoot() -> bool:
-	if not alive or _stun_t > 0.0 or is_guarding():
+	if not alive or _stun_t > 0.0 or is_guarding() or _pulled_t > 0.0:
 		return false
 	# On ne tire pas pendant un ultime qui prend le contrôle du déplacement (bond de Brikk…) ;
 	# pendant un renforcement (Zip, Gong) ou une zone (Doc Fizz, Bulle), on garde son arme.
@@ -594,6 +609,8 @@ func add_shield(amount: float, hold: float) -> void:
 
 
 func apply_slow(amount: float, duration: float) -> void:
+	if data.steady:
+		return # pied marin
 	_slow = maxf(_slow if _slow_t > 0.0 else 0.0, amount)
 	_slow_t = maxf(_slow_t, duration)
 
@@ -603,7 +620,26 @@ func apply_stun(duration: float) -> void:
 	_pending.clear()
 
 
+## Tiré par un grappin jusqu'à `point` (au plus `duration` secondes). Interrompt les aptitudes de
+## déplacement en cours.
+func pull_to(point: Vector3, duration: float) -> void:
+	if data.steady or not alive:
+		return
+	_pull_to = point
+	_pulled_t = duration
+	_pending.clear()
+	for ability in abilities.values():
+		if ability and ability.is_active() and ability.overrides_movement():
+			ability.cancel()
+
+
+func is_pulled() -> bool:
+	return _pulled_t > 0.0
+
+
 func knockback(impulse: Vector3) -> void:
+	if data.steady:
+		return # pied marin
 	velocity = impulse
 	_knock_t = 0.35
 
@@ -632,6 +668,7 @@ func respawn(at: Vector3, facing_yaw: float) -> void:
 	_slow_t = 0.0
 	_stun_t = 0.0
 	_knock_t = 0.0
+	_pulled_t = 0.0
 	_buff_t = 0.0
 	_guard_cd = 0.0
 	if pending_data:

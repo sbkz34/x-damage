@@ -10,6 +10,8 @@ const LeapSlam := preload("res://scripts/abilities/leap_slam.gd")
 const Zone := preload("res://scripts/abilities/zone.gd")
 const Buff := preload("res://scripts/abilities/buff.gd")
 const ShieldAlly := preload("res://scripts/abilities/shield_ally.gd")
+const Hook := preload("res://scripts/abilities/hook.gd")
+const Wave := preload("res://scripts/abilities/wave.gd")
 
 
 static func create(data: AbilityData, hero: Node) -> RefCounted:
@@ -35,6 +37,10 @@ static func create(data: AbilityData, hero: Node) -> RefCounted:
 			ability = Buff.new()
 		AbilityData.Kind.SHIELD_ALLY:
 			ability = ShieldAlly.new()
+		AbilityData.Kind.HOOK:
+			ability = Hook.new()
+		AbilityData.Kind.WAVE:
+			ability = Wave.new()
 	ability.data = data
 	ability.hero = hero
 	return ability

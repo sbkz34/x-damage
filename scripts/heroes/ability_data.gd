@@ -12,10 +12,12 @@ enum Kind {
 	ZONE, ## zone au sol : soin pour les alliés et/ou ralentissement des ennemis (radius, heal, slow, zone_duration)
 	BUFF, ## renforcement temporaire du héros (duration, speed_mult, damage_mult, infinite_ammo, lifesteal)
 	SHIELD_ALLY, ## bouclier sur l'allié visé, sinon sur soi (bonus_shield, bonus_shield_hold, radius = portée)
+	HOOK, ## grappin : tire le premier ennemi touché devant le héros (speed, radius = portée, damage, stun)
+	WAVE, ## vague qui avance en ligne droite, blesse, emporte et ralentit (speed, radius = distance, width, height, damage, knockback, slow, duration)
 }
 
 @export var display_name := ""
-@export var icon := "" ## pictogramme du HUD : dash, parcel, ult, wall, charge, slam, can, gas, fountain
+@export var icon := "" ## pictogramme du HUD : dash, parcel, ult, wall, charge, slam, can, gas, fountain, hook, storm, wave…
 @export var kind: Kind = Kind.DASH
 @export var cooldown := 5.0
 @export_group("Mouvement")

@@ -161,13 +161,16 @@ func _shoot() -> void:
 
 	if data.kind == WeaponData.Kind.HITSCAN:
 		# Touche instantanée : le rayon part de la caméra (ce que vise le réticule), avec la dispersion de l'arme.
-		if data.spread_deg > 0.0:
-			query.to = cam_origin + _apply_spread(cam_dir) * data.max_range
-			hit = get_world_3d().direct_space_state.intersect_ray(query)
-		var end: Vector3 = hit.position if not hit.is_empty() else query.to
-		if not hit.is_empty():
-			apply_hit(hit.collider, hit.position)
-		_tracer(hero.muzzle_position(), end)
+		# Plusieurs plombs (tromblon) : chacun a sa propre dispersion ; 3 traçantes au plus.
+		for i in maxi(data.pellets, 1):
+			if data.spread_deg > 0.0:
+				query.to = cam_origin + _apply_spread(cam_dir) * data.max_range
+				hit = get_world_3d().direct_space_state.intersect_ray(query)
+			var end: Vector3 = hit.position if not hit.is_empty() else query.to
+			if not hit.is_empty():
+				apply_hit(hit.collider, hit.position)
+			if i < 3:
+				_tracer(hero.muzzle_position(), end)
 	else:
 		# Le projectile part du canon et converge vers le point visé au centre de l'écran.
 		var muzzle_pos: Vector3 = hero.muzzle_position()

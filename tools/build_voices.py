@@ -56,12 +56,14 @@ LINES = {
     'ult_brikk': ('pierre', 'Rien ne restera debout !', 0.9, ROBOT, 'low_frequency_explosion_000.ogg'),
     'ult_gong': ('siwis', 'Sonnez la cloche !', 0.88, ULT, 'impact_punch_heavy_000.ogg'),
     'ult_bulle': ('pierre', 'Tout le monde dans la bulle !', 0.92, ULT.replace('*0.95', '*1.08'), 'force_field_001.ogg'),
+    'ult_bosco': ('pierre', "À l'abordage !", 0.92, ULT, 'slime_001.ogg'),
     # Versions entendues par l'équipe adverse : réplique menaçante, son d'accompagnement plus sombre
     'ult_zip_enemy': ('siwis', 'Vous ne me verrez pas venir !', 0.95, ULT.replace('*0.95', '*1.0'), 'low_frequency_explosion_001.ogg'),
     'ult_doc_fizz_enemy': ('pierre', 'Vous serez mes cobayes !', 0.9, ULT.replace('*0.95', '*1.0'), 'low_frequency_explosion_001.ogg'),
     'ult_brikk_enemy': ('pierre', 'Je vais tout raser !', 0.9, ROBOT, 'low_frequency_explosion_001.ogg'),
     'ult_gong_enemy': ('siwis', 'Direction le tapis !', 0.88, ULT, 'low_frequency_explosion_001.ogg'),
     'ult_bulle_enemy': ('pierre', 'Vous ne passerez pas !', 0.88, ULT, 'low_frequency_explosion_001.ogg'),
+    'ult_bosco_enemy': ('pierre', 'Tous à la mer !', 0.9, ULT, 'low_frequency_explosion_001.ogg'),
 }
 
 _voices = {}

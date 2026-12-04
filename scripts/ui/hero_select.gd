@@ -6,7 +6,7 @@ signal chosen(hero_id: String)
 signal cancelled
 
 const Sfx := preload("res://scripts/core/sfx.gd")
-const HEROES := ["brikk", "zip", "gong", "doc_fizz", "bulle"]
+const HEROES := ["brikk", "bosco", "zip", "gong", "doc_fizz", "bulle"]
 const ROLE_NAMES := ["TANK", "DPS", "SOUTIEN"]
 const ROLE_COLORS := [Color(0.95, 0.55, 0.15), Color(1.0, 0.3, 0.4), Color(0.35, 0.95, 0.55)]
 const YELLOW := Color(1.0, 0.8, 0.0)
@@ -100,7 +100,7 @@ func _refresh() -> void:
 
 func _card(d: HeroData, index: int) -> PanelContainer:
 	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(236, 470)
+	card.custom_minimum_size = Vector2(222, 470)
 	var style := StyleBoxFlat.new()
 	style.set_border_width_all(3)
 	style.set_corner_radius_all(14)

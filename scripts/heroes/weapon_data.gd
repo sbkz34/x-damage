@@ -11,6 +11,7 @@ enum Kind { HITSCAN, PROJECTILE, MELEE }
 @export var magazine := 30
 @export var reload_time := 1.4
 @export var spread_deg := 0.0 ## demi-angle de dispersion
+@export var pellets := 1 ## plombs par tir (tromblon) : chacun touche avec la dispersion et inflige `damage`
 @export var max_range := 150.0 ## portée (pour le corps à corps : allonge du coup)
 @export var melee_arc_deg := 50.0 ## corps à corps : demi-angle du cône frappé devant soi
 @export_group("Projectile")

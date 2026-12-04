@@ -1,0 +1,87 @@
+[gd_resource type="Resource" script_class="HeroData" load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/heroes/hero_data.gd" id="1_hero"]
+[ext_resource type="Script" path="res://scripts/heroes/weapon_data.gd" id="2_weapon"]
+[ext_resource type="Script" path="res://scripts/heroes/ability_data.gd" id="3_ability"]
+[ext_resource type="PackedScene" path="res://assets/characters/bosco/bosco_body.gltf" id="4_model"]
+[ext_resource type="Script" path="res://scripts/heroes/visuals/bosco_outfit.gd" id="5_outfit"]
+
+[sub_resource type="Resource" id="weapon_blunderbuss"]
+script = ExtResource("2_weapon")
+display_name = "Tromblon à rivets"
+kind = 0
+damage = 9
+pellets = 8
+spread_deg = 3.0
+fire_interval = 0.8
+magazine = 6
+reload_time = 2.2
+max_range = 28.0
+shot_sound = "rivet_shot"
+shot_volume_db = -2.0
+
+[sub_resource type="Resource" id="ability_hook"]
+script = ExtResource("3_ability")
+display_name = "Ancre-grappin"
+icon = "hook"
+kind = 9
+cooldown = 8.0
+speed = 50.0
+radius = 16.0
+damage = 35
+stun = 0.4
+sound = "hook_throw"
+
+[sub_resource type="Resource" id="ability_storm"]
+script = ExtResource("3_ability")
+display_name = "Ciré de tempête"
+icon = "storm"
+kind = 7
+cooldown = 11.0
+duration = 3.5
+speed_mult = 1.25
+bonus_shield = 200
+bonus_shield_hold = 3.5
+sound = "barrier_up"
+
+[sub_resource type="Resource" id="ultimate_wave"]
+script = ExtResource("3_ability")
+display_name = "Raz-de-marée"
+icon = "wave"
+kind = 10
+cooldown = 0.0
+speed = 15.0
+radius = 26.0
+width = 9.0
+height = 3.2
+damage = 90
+knockback = 13.0
+slow = 0.35
+duration = 2.0
+sound = "ult_splash"
+
+[resource]
+script = ExtResource("1_hero")
+passive = "Pied marin : insensible aux projections et aux ralentissements"
+display_name = "Bosco"
+role = 0
+description = "Maître d'équipage du Port des Mouettes. Harponne les ennemis isolés et renverse les combats avec sa vague."
+color = Color(0.25, 0.55, 0.95, 1)
+max_hp = 600
+steady = true
+body_radius = 0.55
+body_height = 2.05
+camera_height = 1.9
+camera_distance = 3.9
+model_scale = 1.13
+move_speed = 5.4
+jump_velocity = 7.0
+air_jumps = 0
+weapon = SubResource("weapon_blunderbuss")
+ability_1 = SubResource("ability_hook")
+ability_2 = SubResource("ability_storm")
+ultimate = SubResource("ultimate_wave")
+ult_cost = 1100.0
+ult_passive_rate = 5.0
+model_scene = ExtResource("4_model")
+outfit_script = ExtResource("5_outfit")

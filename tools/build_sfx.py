@@ -1,8 +1,9 @@
 """Construit la banque de sons du jeu à partir des packs Kenney (CC0) : découpe, fondu, hauteur,
-mono OGG. Usage : python3 -I build_sfx.py <dossier_sons_kenney> <dossier_sortie>"""
+mono OGG. Usage : python3 -I build_sfx.py <dossier_sons_kenney> <dossier_sortie> [noms,séparés,par,virgules]"""
 import os, subprocess, sys
 
 src, dst = sys.argv[1:3]
+only = set(sys.argv[3].split(',')) if len(sys.argv) > 3 else None
 os.makedirs(dst, exist_ok=True)
 
 def f(name, trim=None, fade=0.05, pitch=1.0, gain=0.0):
@@ -10,6 +11,10 @@ def f(name, trim=None, fade=0.05, pitch=1.0, gain=0.0):
 
 # nom dans le jeu -> variantes (fichier Kenney, durée max, fondu de fin, hauteur, gain dB)
 BANK = {
+    # Bosco (marin) : tromblon à rivets, grappin, raz-de-marée
+    'rivet_shot': [f('explosion_crunch_%03d.ogg' % i, 0.28, 0.12, 1.35, -1) for i in (0, 1, 3)],
+    'hook_throw': [f('impact_metal_light_%03d.ogg' % i, 0.25, 0.1, 0.75) for i in (0, 2)],
+    'ult_splash': [f('slime_001.ogg', 1.2, 0.5, 0.55, 4), f('slime_000.ogg', 1.2, 0.5, 0.5, 4)],
     # Gong (boxeuse) et Bulle (souffleur de bulles)
     'punch_swing': [f('scratch_%03d.wav' % i, 0.16, 0.06, 1.7) for i in (1, 2, 3)],
     'punch_hit': [f('impact_punch_heavy_%03d.ogg' % i, 0.22) for i in (0, 1, 2, 3)],
@@ -46,6 +51,8 @@ BANK = {
 }
 
 for name, variants in BANK.items():
+    if only and name not in only:
+        continue
     for i, (file, trim, fade, pitch, gain) in enumerate(variants):
         path = os.path.join(src, file)
         if not os.path.exists(path):

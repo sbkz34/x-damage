@@ -267,6 +267,15 @@ func _ability_target(d: AbilityData) -> Variant:
 				return ally
 			if target and hp_ratio < 0.55:
 				return true # sur soi-même
+		AbilityData.Kind.HOOK:
+			# Grappin : cible à portée, bien dans le viseur (l'ancre part tout droit)
+			if target and td > 4.0 and td < d.radius - 1.0 and _aim_error(target) < 0.1:
+				return true
+		AbilityData.Kind.WAVE:
+			# Vague : au moins deux ennemis devant, ou un seul quand on est mal en point
+			var ahead := _enemies_in_lane(d.radius * 0.8, d.width * 0.5)
+			if ahead >= 2 or (ahead >= 1 and hp_ratio < 0.35):
+				return true
 		AbilityData.Kind.ZONE:
 			if d.placed_on_self:
 				if _injured_allies_near(d.radius, 0.6) >= 2 or (hp_ratio < 0.4 and target):
@@ -274,6 +283,27 @@ func _ability_target(d: AbilityData) -> Variant:
 			elif target and td > 4.0 and td < 14.0:
 				return true
 	return null
+
+
+## Écart angulaire (radians) entre la visée du bot et le centre de la cible.
+func _aim_error(node: Node3D) -> float:
+	var to: Vector3 = node.aim_point() - hero.rig.aim_origin()
+	return hero.rig.aim_direction().angle_to(to)
+
+
+## Ennemis visibles dans un couloir devant le bot (longueur, demi-largeur).
+func _enemies_in_lane(length: float, half_width: float) -> int:
+	var fwd: Vector3 = hero.forward_flat()
+	var side := Vector3(-fwd.z, 0.0, fwd.x)
+	var n := 0
+	for h in get_tree().get_nodes_in_group("heroes"):
+		if not h.alive or h.team == hero.team or h.get("safe") == true:
+			continue
+		var rel: Vector3 = h.global_position - hero.global_position
+		var along := rel.dot(fwd)
+		if along > 1.0 and along < length and absf(rel.dot(side)) < half_width:
+			n += 1
+	return n
 
 
 func _injured_ally(max_dist: float, below: float) -> Node3D:
