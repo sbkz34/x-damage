@@ -14,6 +14,7 @@ const PlayerInput := preload("res://scripts/player/player_input.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 const FloatText := preload("res://scripts/world/float_text.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
+const UltFx := preload("res://scripts/player/ult_fx.gd")
 const STRIDE := 1.9 ## mètres parcourus entre deux bruits de pas
 
 signal hit_confirmed(killed: bool)
@@ -82,7 +83,8 @@ var _stride := 0.0
 var _recent_healers := {} ## soigneur -> instant (ms) du dernier soin reçu de lui
 var _mark_t := 0.0 ## repéré (fléchette, ultime de Mira) : visible à travers les murs, dégâts subis +15 %
 var _scoped := false ## visée à la lunette
-var _revealed := false ## silhouette visible à travers les murs (pour l'équipe du joueur)
+var _revealed := false
+var ult_fx: Node3D ## effets visibles pendant l'ultime ## silhouette visible à travers les murs (pour l'équipe du joueur)
 var _pulled_t := 0.0 ## tiré par un grappin : la vitesse est imposée
 var _pull_to := Vector3.ZERO
 var _guard_t := -1.0 ## temps passé en garde (-1 = pas en garde)
@@ -110,13 +112,48 @@ func _ready() -> void:
 	collision_layer = 2 # personnages
 	collision_mask = base_mask()
 	_build_kit()
-	ability_used.connect(func(slot: StringName) -> void:
-		if slot == &"ability_2" and model:
-			model.play_throw())
+	ability_used.connect(_animate_ability)
+	damaged.connect(func(amount: int, _attacker: Node) -> void:
+		if model:
+			model.play_hit(amount))
 
 
 ## Ce que le héros heurte : décor, personnages, portes des bases (fermées pendant le compte à rebours)
 ## et rideau de la base adverse.
+## Animation et effets d'une aptitude lancée : roulade pour les dashs, geste de lancer, mains levées
+## et effet d'ultime (aura, particules, colonne de lumière) pour l'ultime.
+func _animate_ability(slot: StringName) -> void:
+	var ability = abilities.get(slot)
+	if ability == null:
+		return
+	var d: AbilityData = ability.data
+	if model:
+		match d.kind:
+			AbilityData.Kind.DASH, AbilityData.Kind.MULTI_DASH:
+				model.play_roll()
+			AbilityData.Kind.THROWABLE, AbilityData.Kind.SHIELD_ALLY, AbilityData.Kind.HOOK, \
+					AbilityData.Kind.MARK, AbilityData.Kind.WAVE, AbilityData.Kind.ZONE, AbilityData.Kind.BARRIER:
+				if slot == &"ultimate":
+					model.play_power()
+				else:
+					model.play_throw()
+			AbilityData.Kind.BUFF:
+				model.play_power()
+			AbilityData.Kind.CHARGE:
+				if data.weapon.kind == WeaponData.Kind.MELEE:
+					model.play_punch() # l'uppercut de Gong part avec un crochet
+	if slot == &"ultimate" and ult_fx:
+		var duration := 1.5
+		match d.kind:
+			AbilityData.Kind.BUFF:
+				duration = d.duration
+			AbilityData.Kind.ZONE:
+				duration = d.zone_duration
+			AbilityData.Kind.LEAP_SLAM:
+				duration = 1.2
+		ult_fx.start(duration)
+
+
 func base_mask() -> int:
 	return 1 | 2 | LAYER_DOORS | (LAYER_SPAWN_RED if team == 0 else LAYER_SPAWN_BLUE)
 
@@ -132,6 +169,12 @@ func _build_kit() -> void:
 	abilities[&"ultimate"] = AbilityFactory.create(data.ultimate, self)
 	if model:
 		weapon.reload_started.connect(model.play_reload)
+		weapon.shot.connect(model.play_shot)
+	ult_fx = UltFx.new()
+	ult_fx.style = data.ult_fx
+	ult_fx.body_radius = data.body_radius
+	ult_fx.body_height = data.body_height
+	add_child(ult_fx)
 
 
 ## Change de héros sur place (dans sa base ou à la réapparition) : nouveau modèle, arme, aptitudes,
@@ -149,7 +192,7 @@ func change_hero(new_data: HeroData) -> void:
 	_revealed = false
 	_guard_fx = null # MeshInstance3D : supprimée avec les autres ci-dessous
 	for child in get_children():
-		if child == weapon or child == model or child is CollisionShape3D or child is MeshInstance3D:
+		if child == weapon or child == model or child == ult_fx or child is CollisionShape3D or child is MeshInstance3D:
 			remove_child(child)
 			child.queue_free()
 	model = null
@@ -424,6 +467,8 @@ func _die(killer: Node) -> void:
 	Game.mark("mort de " + display_name)
 	alive = false
 	_mark_t = 0.0
+	if ult_fx:
+		ult_fx.stop()
 	if _revealed and model:
 		_revealed = false
 		model.set_revealed(false)

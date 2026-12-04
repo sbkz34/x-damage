@@ -159,6 +159,11 @@ func _setup_match() -> void:
 	mode.spawn_z = map.SPAWN_Z
 	mode.safe_zones = [map.safe_zone(0), map.safe_zone(1)]
 	add_child(mode)
+	# Fin de partie : l'équipe gagnante danse
+	mode.match_over.connect(func(winner: int) -> void:
+		for h in heroes:
+			if h.team == winner and h.alive and h.model:
+				h.model.play_dance())
 	stats = MatchStats.new()
 	stats.setup(mode)
 	mode.add_child(stats)

@@ -4,6 +4,43 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3f : animations enrichies et effets d'ultimes
+
+### Animations (tous les héros)
+- **Nouveaux clips Quaternius :** coup croisé, mains levées, coup à la tête. `tools/trim_animations.py` reconstruit la bibliothèque avec les clips utilisés.
+- **Déplacement :**
+  - marche à faible vitesse (visée à la lunette, garde, ralentissements), puis course, puis sprint ;
+  - réception de saut sur les jambes seulement (on vise toujours), avec un léger tassement du corps ;
+  - roulade pour les dashs (Accélération et Livraison express de Zip).
+- **Tir :**
+  - animation de tir avec un recul proportionnel à la puissance de l'arme (forte pour le tromblon et le canon, légère pour le pistolet à clous) ;
+  - Gong garde une posture de boxe permanente et enchaîne direct et crochet en alternance ; son Uppercut part avec un crochet.
+- **Coups encaissés :** le buste sursaute, au plus deux fois par seconde, et le corps recule un peu selon les dégâts.
+- **Inclinaison :** le corps se penche en avant au sprint et pendant les charges, et sur le côté en pas chassé.
+- **Gestes d'aptitudes :**
+  - lancer pour les objets, boucliers, grappin, fléchette et murs ;
+  - mains levées pour les renforcements et les ultimes.
+- **Fin de partie :** l'équipe gagnante danse.
+
+### Effets d'ultimes (`scripts/player/ult_fx.gd`, champ `HeroData.ult_fx`)
+- **Au lancement :** une colonne de lumière et une onde au sol, à la couleur du héros. Elles sont plus discrètes sur son propre héros pour ne pas masquer la vue.
+- **Pendant l'ultime :** la silhouette du héros rayonne (liseré lumineux épais qui pulse) et des particules propres au héros l'entourent :
+
+| Héros | Effet |
+|---|---|
+| Zip | traînée d'étincelles jaunes |
+| Brikk | braises orange |
+| Doc Fizz | bulles de soda vertes |
+| Gong | flammes rouges |
+| Bulle | bulles de savon irisées |
+| Bosco | gerbes d'eau |
+| Mira | paillettes dorées |
+
+- **Durée :** celle du renforcement (Zip, Gong, Mira) ou de la zone (Doc Fizz, Bulle), sinon 1,2 à 1,5 s (Brikk, Bosco).
+- **Visibilité :** les alliés comme les ennemis voient l'effet, pour repérer un ultime en cours.
+- **Coût :** tout est créé au premier ultime puis réutilisé. Hors ultime, rien n'est dessiné et les appels de dessin ne changent pas.
+- **Tests :** `tests/shots_ult_fx.gd` (les 7 héros, au lancement et en cours, plus les animations) et `tests/shots_ult_ingame.gd`.
+
 ## Phase 3e : Mira, tireuse d'élite (troisième DPS)
 
 **Mira**, championne du stand de tir de la fête foraine, est la DPS de longue portée.

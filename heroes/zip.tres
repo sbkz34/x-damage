@@ -78,4 +78,5 @@ ult_cost = 900.0
 ult_passive_rate = 5.0
 model_scene = ExtResource("4_model")
 outfit_script = ExtResource("5_outfit")
+ult_fx = "speed"
 model_lift = 0.07

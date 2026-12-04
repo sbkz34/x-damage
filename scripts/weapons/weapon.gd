@@ -226,9 +226,7 @@ func _melee() -> void:
 		if not space.intersect_ray(q).is_empty():
 			continue
 		apply_hit(node, node.aim_point() - to.normalized() * 0.3)
-	if hero.model:
-		hero.model.play_punch()
-	_play_shot()
+	_play_shot() # l'animation du coup suit le signal « shot » (direct et crochet en alternance)
 	shot.emit()
 
 

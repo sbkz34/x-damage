@@ -8,6 +8,7 @@ const SpineTwist := preload("res://scripts/player/spine_twist.gd")
 const ANIMATIONS := "res://assets/animations/ual_standard.glb"
 const SKELETON_PATH := "Armature/Skeleton3D"
 const JOG_REFERENCE_SPEED := 4.5 ## vitesse (m/s) à laquelle l'animation de course est jouée à 1x
+const WALK_REFERENCE_SPEED := 1.6 ## idem pour la marche
 const MAX_LEG_YAW := 1.2 ## 70°
 const GUARD_POSE_T := 0.0 ## instant de « Punch_Jab » utilisé comme pose de garde
 ## Contour d'épaisseur constante à l'écran (en pixels pour un écran de 720 px de haut) :
@@ -52,6 +53,9 @@ const OUTLINE_ENEMY_PX := 4.5
 static var _outline_shader: Shader
 static var _rim_shader: Shader
 var _rim: ShaderMaterial
+var _enemy_rim := false
+var _glow := 0.0
+var _glow_color := Color.WHITE
 
 var hero: Node
 var skeleton: Skeleton3D
@@ -67,6 +71,14 @@ var _outline: ShaderMaterial
 var _dead := false
 var _guard_on := false
 var _guard := 0.0
+var _cross := false ## coups de poing alternés
+var _kick := 0.0 ## recul du tir (0 → 1)
+var _flinch := 0.0 ## recul d'un coup encaissé
+var _hit_cooldown := 0.0
+var _lean := Vector2.ZERO ## inclinaison du corps (avant, côté)
+var _was_on_floor := true
+var _air_time := 0.0
+var _squash := 0.0 ## tassement à la réception
 
 
 func setup(scene: PackedScene, outfit: Script) -> void:
@@ -232,10 +244,27 @@ func set_outline_color(color: Color) -> void:
 	elif color == Teams.BLUE:
 		width = OUTLINE_ALLY_PX
 	_outline.set_shader_parameter("width_px", width)
-	_rim.set_shader_parameter("color", color)
+	_enemy_rim = color == Teams.RED
+	_apply_rim()
+
+
+## Lueur d'ultime : liseré lumineux épais à la couleur de l'ultime (strength 0 = retour à la normale).
+func set_ult_glow(color: Color, strength: float) -> void:
+	_glow_color = color
+	_glow = strength
+	_apply_rim()
+
+
+func _apply_rim() -> void:
+	if _glow > 0.0:
+		_rim.set_shader_parameter("color", _glow_color)
+		_rim.set_shader_parameter("strength", _glow)
+		_outline.next_pass = _rim
+		return
+	_rim.set_shader_parameter("color", Teams.RED)
 	_rim.set_shader_parameter("strength", 1.1)
 	# Le liseré n'existe que sur les ennemis : pas de passe de rendu en plus pour les autres.
-	_outline.next_pass = _rim if color == Teams.RED else null
+	_outline.next_pass = _rim if _enemy_rim else null
 
 
 func set_dead(dead: bool) -> void:
@@ -250,7 +279,47 @@ func play_reload() -> void:
 
 
 func play_punch() -> void:
-	_tree.set("parameters/punch/request", AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
+	# Direct et crochet en alternance
+	_cross = not _cross
+	_fire_shot("cross" if _cross else "punch")
+
+
+## Tir : recul du buste (animation de tir plus coup de recul proportionnel à la puissance de l'arme).
+func play_shot() -> void:
+	var w: WeaponData = hero.data.weapon
+	if w.kind == WeaponData.Kind.MELEE:
+		play_punch()
+		return
+	_fire_shot("shoot")
+	_kick = clampf(w.damage * maxi(w.pellets, 1) / 70.0, 0.25, 1.0)
+
+
+## Coup encaissé : sursaut du buste (au plus deux fois par seconde) et léger recul.
+func play_hit(amount: int) -> void:
+	if amount < 12 or _dead or _hit_cooldown > 0.0:
+		return
+	_hit_cooldown = 0.5
+	_fire_shot("hit")
+	_flinch = clampf(amount / 60.0, 0.3, 1.0)
+
+
+## Roulade (dashs).
+func play_roll() -> void:
+	_fire_shot("roll")
+
+
+## Mains levées : lancement d'un ultime.
+func play_power() -> void:
+	_fire_shot("power")
+
+
+## Danse de victoire (fin de partie).
+func play_dance(on := true) -> void:
+	_tree.set("parameters/dance/blend_amount", 1.0 if on else 0.0)
+
+
+func _fire_shot(node: String) -> void:
+	_tree.set("parameters/%s/request" % node, AnimationNodeOneShot.ONE_SHOT_REQUEST_FIRE)
 
 
 const XRAY_SHADER := """
@@ -293,6 +362,9 @@ func _process(delta: float) -> void:
 		return
 	if _dead:
 		_twist.yaw = 0.0
+		_instance.rotation.x = 0.0
+		_instance.rotation.z = 0.0
+		_instance.scale = Vector3.ONE
 		return
 	var local_v: Vector3 = hero.global_basis.inverse() * hero.velocity
 	var speed := Vector2(local_v.x, local_v.z).length()
@@ -313,11 +385,21 @@ func _process(delta: float) -> void:
 	_twist.yaw = _leg_yaw
 
 	var move_speed: float = hero.data.move_speed
-	_tree.set("parameters/run/blend_amount", clampf(speed / move_speed, 0.0, 1.0))
+	# Marche jusqu'à 2,8 m/s (visée, garde, ralentissements), puis course, puis sprint
+	_tree.set("parameters/walking/blend_amount", clampf(speed / 1.2, 0.0, 1.0))
+	_tree.set("parameters/run/blend_amount", clampf((speed - 2.2) / maxf(move_speed - 2.2, 0.5), 0.0, 1.0))
 	_tree.set("parameters/sprint/blend_amount", clampf((speed - move_speed) / 8.0, 0.0, 1.0))
+	_tree.set("parameters/walk_speed/scale", direction * clampf(speed / WALK_REFERENCE_SPEED, 0.6, 1.6))
 	_tree.set("parameters/run_speed/scale", direction * clampf(speed / JOG_REFERENCE_SPEED, 0.7, 2.0))
 	_air = move_toward(_air, 0.0 if on_floor else 1.0, 8.0 * delta)
 	_tree.set("parameters/air/blend_amount", _air)
+	# Réception : jambes qui amortissent et léger tassement, si la chute a duré
+	if on_floor and not _was_on_floor and _air_time > 0.35:
+		_fire_shot("land")
+		_squash = clampf(_air_time * 0.12, 0.04, 0.1)
+	_air_time = 0.0 if on_floor else _air_time + delta
+	_was_on_floor = on_floor
+	_procedural(local_v, speed, move_speed, delta)
 	var guard_target := 1.0 if _guard_on else 0.0
 	if _guard != guard_target or _guard_on:
 		_guard = move_toward(_guard, guard_target, 10.0 * delta)
@@ -325,6 +407,24 @@ func _process(delta: float) -> void:
 		_tree.set("parameters/guard_seek/seek_request", GUARD_POSE_T)
 	var pitch: float = hero.rig.pitch if hero.rig else 0.0
 	_tree.set("parameters/aim/blend_amount", clampf(pitch / 0.8, -1.0, 1.0))
+
+
+## Mouvements procéduraux, par-dessus les animations : inclinaison dans les virages et au sprint,
+## recul du tir et des coups encaissés, tassement à la réception.
+func _procedural(local_v: Vector3, speed: float, move_speed: float, delta: float) -> void:
+	_hit_cooldown = maxf(0.0, _hit_cooldown - delta)
+	var lean_target := Vector2.ZERO
+	if hero.is_on_floor():
+		lean_target.x = clampf((speed - move_speed * 0.9) / move_speed, 0.0, 1.0) * 0.22 # penché en avant au sprint, en charge
+		lean_target.y = clampf(local_v.x / maxf(move_speed, 1.0), -1.0, 1.0) * 0.08 # vers le côté du pas chassé
+	_lean = _lean.lerp(lean_target, minf(1.0, 8.0 * delta))
+	_kick = move_toward(_kick, 0.0, delta * 6.0)
+	_flinch = move_toward(_flinch, 0.0, delta * 5.0)
+	_squash = move_toward(_squash, 0.0, delta * 0.6)
+	_instance.rotation.x = _lean.x - _kick * 0.07 - _flinch * 0.09
+	_instance.rotation.z = _lean.y
+	var sq := _squash
+	_instance.scale = Vector3(1.0 + sq * 0.5, 1.0 - sq, 1.0 + sq * 0.5)
 
 
 func _apply_toon_materials() -> void:
@@ -372,78 +472,120 @@ func _collect_upper_body() -> void:
 
 func _build_animation_tree() -> void:
 	var lib: AnimationLibrary = load(ANIMATIONS)
+	var melee: bool = hero != null and hero.data.weapon and hero.data.weapon.kind == WeaponData.Kind.MELEE
 	var bt := AnimationNodeBlendTree.new()
 	var anim := func(node_name: String, animation: String) -> void:
 		var n := AnimationNodeAnimation.new()
 		n.animation = animation
 		bt.add_node(node_name, n)
+	var add := func(node_name: String, node: AnimationNode) -> void:
+		bt.add_node(node_name, node)
+	# Déplacement : immobile → marche → course → sprint, en l'air, réception, roulade
 	anim.call("idle", "Pistol_Idle")
+	anim.call("walk", "Walk")
 	anim.call("jog", "Jog_Fwd")
 	anim.call("sprint_anim", "Sprint")
 	anim.call("jump", "Jump")
+	anim.call("land_anim", "Jump_Land")
+	anim.call("roll_anim", "Roll")
+	# Buste : visée (ou garde de boxe pour le corps à corps) et actions
 	anim.call("aim_down", "Pistol_Aim_Down")
 	anim.call("aim_neutral", "Pistol_Aim_Neutral")
 	anim.call("aim_up", "Pistol_Aim_Up")
+	anim.call("stance_anim", "Punch_Jab")
+	anim.call("shoot_anim", "Pistol_Shoot")
 	anim.call("reload_anim", "Pistol_Reload")
 	anim.call("throw_anim", "Spell_Simple_Shoot")
+	anim.call("power_anim", "Spell_Simple_Enter")
 	anim.call("punch_anim", "Punch_Jab")
+	anim.call("cross_anim", "Punch_Cross")
+	anim.call("hit_anim", "Hit_Chest")
 	anim.call("guard_anim", "Punch_Jab")
-	bt.add_node("guard_hold", AnimationNodeTimeScale.new())
-	bt.add_node("guard_seek", AnimationNodeTimeSeek.new())
 	anim.call("death_anim", "Death01")
-	bt.add_node("death_seek", AnimationNodeTimeSeek.new())
-	bt.add_node("dead", AnimationNodeBlend2.new())
-
-	bt.add_node("run_speed", AnimationNodeTimeScale.new())
-	bt.add_node("run", AnimationNodeBlend2.new())
-	bt.add_node("sprint", AnimationNodeBlend2.new())
-	bt.add_node("air", AnimationNodeBlend2.new())
-	bt.add_node("aim", AnimationNodeBlend3.new())
-	var upper := AnimationNodeBlend2.new()
-	var reload := AnimationNodeOneShot.new()
-	var throw := AnimationNodeOneShot.new()
-	var punch := AnimationNodeOneShot.new()
-	var guard := AnimationNodeBlend2.new()
-	punch.fadein_time = 0.04
-	punch.fadeout_time = 0.12
-	throw.fadein_time = 0.05
-	throw.fadeout_time = 0.15
-	reload.fadein_time = 0.1
-	reload.fadeout_time = 0.2
-	for n in [upper, reload, throw, punch, guard]:
-		n.filter_enabled = true
+	anim.call("dance_anim", "Dance")
+	for n in ["walk_speed", "run_speed", "land_speed", "roll_speed", "shoot_speed", "cross_speed", "stance_hold",
+			"guard_hold"]:
+		add.call(n, AnimationNodeTimeScale.new())
+	for n in ["stance_seek", "guard_seek", "death_seek"]:
+		add.call(n, AnimationNodeTimeSeek.new())
+	for n in ["walking", "run", "sprint", "air", "upper", "guard", "dead", "dance"]:
+		add.call(n, AnimationNodeBlend2.new())
+	add.call("aim", AnimationNodeBlend3.new())
+	var shots := {
+		"land": [0.05, 0.2, false], "roll": [0.05, 0.15, false],
+		"shoot": [0.02, 0.12, true], "reload": [0.1, 0.2, true], "throw": [0.05, 0.15, true],
+		"power": [0.06, 0.2, true], "punch": [0.04, 0.12, true], "cross": [0.04, 0.12, true],
+		"hit": [0.03, 0.12, true],
+	}
+	for n in shots:
+		var o := AnimationNodeOneShot.new()
+		o.fadein_time = shots[n][0]
+		o.fadeout_time = shots[n][1]
+		if shots[n][2]:
+			o.filter_enabled = true
+			for path in _upper_bones:
+				o.set_filter_path(path, true)
+		add.call(n, o)
+	# La réception ne touche que les jambes (on continue de viser pendant l'atterrissage)
+	var land: AnimationNodeOneShot = bt.get_node("land")
+	land.filter_enabled = true
+	for i in skeleton.get_bone_count():
+		var path := NodePath(SKELETON_PATH + ":" + skeleton.get_bone_name(i))
+		if not path in _upper_bones:
+			land.set_filter_path(path, true)
+	for n in ["upper", "guard"]:
+		var b2: AnimationNodeBlend2 = bt.get_node(n)
+		b2.filter_enabled = true
 		for path in _upper_bones:
-			n.set_filter_path(path, true)
-	bt.add_node("upper", upper)
-	bt.add_node("reload", reload)
-	bt.add_node("throw", throw)
-	bt.add_node("punch", punch)
-	bt.add_node("guard", guard)
+			b2.set_filter_path(path, true)
 
+	bt.connect_node("walk_speed", 0, "walk")
 	bt.connect_node("run_speed", 0, "jog")
-	bt.connect_node("run", 0, "idle")
+	bt.connect_node("walking", 0, "idle")
+	bt.connect_node("walking", 1, "walk_speed")
+	bt.connect_node("run", 0, "walking")
 	bt.connect_node("run", 1, "run_speed")
 	bt.connect_node("sprint", 0, "run")
 	bt.connect_node("sprint", 1, "sprint_anim")
 	bt.connect_node("air", 0, "sprint")
 	bt.connect_node("air", 1, "jump")
+	bt.connect_node("land_speed", 0, "land_anim")
+	bt.connect_node("land", 0, "air")
+	bt.connect_node("land", 1, "land_speed")
+	bt.connect_node("roll_speed", 0, "roll_anim")
+	bt.connect_node("roll", 0, "land")
+	bt.connect_node("roll", 1, "roll_speed")
 	bt.connect_node("aim", 0, "aim_down")
 	bt.connect_node("aim", 1, "aim_neutral")
 	bt.connect_node("aim", 2, "aim_up")
-	bt.connect_node("upper", 0, "air")
-	bt.connect_node("upper", 1, "aim")
-	bt.connect_node("reload", 0, "upper")
+	bt.connect_node("stance_hold", 0, "stance_anim")
+	bt.connect_node("stance_seek", 0, "stance_hold")
+	bt.connect_node("upper", 0, "roll")
+	bt.connect_node("upper", 1, "stance_seek" if melee else "aim")
+	bt.connect_node("shoot_speed", 0, "shoot_anim")
+	bt.connect_node("shoot", 0, "upper")
+	bt.connect_node("shoot", 1, "shoot_speed")
+	bt.connect_node("reload", 0, "shoot")
 	bt.connect_node("reload", 1, "reload_anim")
 	bt.connect_node("throw", 0, "reload")
 	bt.connect_node("throw", 1, "throw_anim")
-	bt.connect_node("death_seek", 0, "death_anim")
-	bt.connect_node("punch", 0, "throw")
+	bt.connect_node("power", 0, "throw")
+	bt.connect_node("power", 1, "power_anim")
+	bt.connect_node("punch", 0, "power")
 	bt.connect_node("punch", 1, "punch_anim")
+	bt.connect_node("cross_speed", 0, "cross_anim")
+	bt.connect_node("cross", 0, "punch")
+	bt.connect_node("cross", 1, "cross_speed")
+	bt.connect_node("hit", 0, "cross")
+	bt.connect_node("hit", 1, "hit_anim")
 	bt.connect_node("guard_hold", 0, "guard_anim")
 	bt.connect_node("guard_seek", 0, "guard_hold")
-	bt.connect_node("guard", 0, "punch")
+	bt.connect_node("guard", 0, "hit")
 	bt.connect_node("guard", 1, "guard_seek")
-	bt.connect_node("dead", 0, "guard")
+	bt.connect_node("dance", 0, "guard")
+	bt.connect_node("dance", 1, "dance_anim")
+	bt.connect_node("death_seek", 0, "death_anim")
+	bt.connect_node("dead", 0, "dance")
 	bt.connect_node("dead", 1, "death_seek")
 	bt.connect_node("output", 0, "dead")
 
@@ -454,4 +596,10 @@ func _build_animation_tree() -> void:
 	_instance.add_child(_tree)
 	_tree.set("parameters/upper/blend_amount", 1.0)
 	_tree.set("parameters/guard_hold/scale", 0.0) # pose figée : poings levés devant le visage
+	_tree.set("parameters/stance_hold/scale", 0.0) # garde de boxe permanente pour le corps à corps
+	_tree.set("parameters/stance_seek/seek_request", GUARD_POSE_T)
+	_tree.set("parameters/land_speed/scale", 1.7)
+	_tree.set("parameters/roll_speed/scale", 2.6)
+	_tree.set("parameters/shoot_speed/scale", 1.4)
+	_tree.set("parameters/cross_speed/scale", 1.15)
 	_tree.active = true

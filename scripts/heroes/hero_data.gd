@@ -50,4 +50,5 @@ enum Role { TANK, DPS, SUPPORT }
 @export_group("Visuel")
 @export var model_scene: PackedScene ## modèle 3D (vide = capsule de prototypage)
 @export var outfit_script: Script ## accessoires du héros (fonction statique build(model))
+@export var ult_fx := "stars" ## effet visible sur le héros pendant son ultime (voir ult_fx.gd) : speed, embers, fizz, flames, bubbles, water, stars
 @export var model_lift := 0.0 ## décalage vertical du modèle (ex. rollers)

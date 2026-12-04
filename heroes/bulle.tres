@@ -96,3 +96,4 @@ ult_cost = 1000.0
 ult_passive_rate = 5.0
 model_scene = ExtResource("4_model")
 outfit_script = ExtResource("5_outfit")
+ult_fx = "bubbles"
