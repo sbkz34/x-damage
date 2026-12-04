@@ -46,5 +46,29 @@ func _physics_process(_d):
 			h.abilities[&"ability_2"].activate()
 		260:
 			check("Uppercut guidé : 70 dégâts (%d)" % (hp0 - f.hp), hp0 - f.hp == 70)
+			# Riposte : une garde sans coup paré ne donne rien
+			root.get_node("Controls").touch_guard = true
+		264:
+			check("en garde", h.is_guarding())
+			root.get_node("Controls").touch_guard = false
+		268:
+			check("garde sans coup paré : pas de riposte", h.riposte_ratio() == 0.0 and h.fire_interval_mult() == 1.0)
+			h._guard_cd = 0.0
+			root.get_node("Controls").touch_guard = true
+		272:
+			f.deal_damage(h, 40, h.global_position)
+		276:
+			root.get_node("Controls").touch_guard = false
+		280:
+			check("coup paré puis garde relâchée : riposte active", h.riposte_ratio() > 0.9)
+			h.weapon._last_melee_ms = -100000
+			punch()
+			check("intervalle pendant la riposte : %.3f s (normal %.3f s)" % [h.weapon.last_interval, h.data.weapon.fire_interval * 0.92],
+				absf(h.weapon.last_interval - h.data.weapon.fire_interval * 0.92 / 1.5) < 0.001)
+		280 + 250:
+			check("riposte terminée au bout de 2 s", h.riposte_ratio() == 0.0)
+			h.weapon._last_melee_ms = -100000
+			punch()
+			check("cadence normale ensuite", absf(h.weapon.last_interval - h.data.weapon.fire_interval * 0.92) < 0.001)
 			print("RÉSULTAT : ", "tout est bon" if ok else "des vérifications ont échoué"); quit()
 	return false

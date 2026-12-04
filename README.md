@@ -4,6 +4,12 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3h : riposte de Gong, coups fluides, Mira plus rapide
+
+- **Riposte (Gong)** : si la Parade a paré au moins un coup, les frappes de Gong vont 50 % plus vite pendant 2 s après la garde. Le HUD affiche « RIPOSTE ! » avec une jauge. Une garde qui ne pare rien ne donne pas de riposte, pour qu'on ne puisse pas l'enchaîner à vide. Réglages : `guard_riposte_time` et `guard_riposte_rate` dans `HeroData`.
+- **Animation des coups** : avant, chaque coup redémarrait l'animation d'origine en plein mouvement (le poing revenait jusqu'à 33 cm en arrière d'une image à l'autre). Désormais, la garde, le direct, la droite et le crochet sont des extraits de l'animation sans le temps mort du début. Ils s'enchaînent par un fondu court, et leur vitesse suit la cadence de frappe, riposte comprise. Mesuré par `tests/_punch_smooth.gd` : recul maximal de 4 cm par image, aucun saut. Planche : `tests/shots_punch.gd`.
+- **Mira** : un tir toutes les 0,85 s (au lieu de 0,95 s), soit environ 12 % de cadence en plus.
+
 ## Phase 3g : Gong retravaillé, intro cinématique, menu et choix des héros
 
 ### Gong

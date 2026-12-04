@@ -201,7 +201,9 @@ func _fill_details(d: HeroData) -> void:
 	if d.guard:
 		_details.add_child(_line(GlyphTile.new("guard"), "LT  ·  " + d.guard_name.to_upper(),
 			"Maintenir, %d s au plus" % roundi(d.guard_duration),
-			"Pare %d %% des dégâts reçus ; les dégâts parés deviennent du bouclier." % roundi(d.guard_block * 100.0)))
+			("Pare %d %% des dégâts reçus ; les dégâts parés deviennent du bouclier." % roundi(d.guard_block * 100.0))
+			+ (" Après un coup paré : riposte, cadence +%d %% pendant %s s." % [roundi((d.guard_riposte_rate - 1.0) * 100.0),
+				str(d.guard_riposte_time).trim_suffix(".0")] if d.guard_riposte_time > 0.0 else "")))
 	elif d.scope_fov > 0.0:
 		_details.add_child(_line(GlyphTile.new("scope"), "LT  ·  LUNETTE", "Maintenir",
 			"Zoom et +%d %% de dégâts à l'arme, déplacement ralenti." % roundi((d.scope_damage_mult - 1.0) * 100.0)))

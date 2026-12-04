@@ -94,6 +94,8 @@ var _guard_gained := 0.0 ## bouclier gagné pendant cette garde
 var _guard_fx: MeshInstance3D
 var _guard_flash := 0.0
 var _parry_sound_ms := -100000
+var _guard_parried := false ## la garde en cours a paré au moins un coup
+var _riposte_t := 0.0 ## riposte après une parade : cadence de frappe augmentée
 
 
 func _ready() -> void:
@@ -189,6 +191,8 @@ func change_hero(new_data: HeroData) -> void:
 	_pending.clear()
 	_guard_t = -1.0
 	_guard_cd = 0.0
+	_riposte_t = 0.0
+	_guard_parried = false
 	_revealed = false
 	_guard_fx = null # MeshInstance3D : supprimée avec les autres ci-dessous
 	for child in get_children():
@@ -549,6 +553,7 @@ func has_infinite_ammo() -> bool:
 ## les dégâts reçus ; les dégâts parés deviennent du bouclier (plafonné par garde).
 func _update_guard(delta: float) -> void:
 	_guard_cd = maxf(0.0, _guard_cd - delta)
+	_riposte_t = maxf(0.0, _riposte_t - delta)
 	_guard_flash = maxf(0.0, _guard_flash - delta)
 	var held: bool = controller != null and controller.has_method("is_guard_held") and controller.is_guard_held()
 	var blocked_now := _stun_t > 0.0 or _knock_t > 0.0 or _movement_overridden()
@@ -559,6 +564,7 @@ func _update_guard(delta: float) -> void:
 	elif held and _guard_rearm and _guard_cd <= 0.0 and not blocked_now:
 		_guard_t = 0.0
 		_guard_gained = 0.0
+		_guard_parried = false
 		_guard_rearm = false
 		_pending.erase(&"fire")
 		Sfx.play_hero(self, "barrier_up", -8.0)
@@ -582,8 +588,22 @@ func end_guard() -> void:
 	_guard_cd = data.guard_cooldown
 	if _guard_gained > 0.0:
 		hold_shield(3.0) # le bouclier gagné tient encore 3 s après la garde
+	if _guard_parried and alive and data.guard_riposte_time > 0.0:
+		# Riposte : la garde a paré au moins un coup, les frappes s'accélèrent un moment
+		_riposte_t = data.guard_riposte_time
+		Sfx.play_hero(self, "charge", -8.0)
 	_set_guard_visual(false)
 	guard_changed.emit(false)
+
+
+## Multiplicateur du délai entre deux tirs ou coups (< 1 pendant la riposte).
+func fire_interval_mult() -> float:
+	return 1.0 / data.guard_riposte_rate if _riposte_t > 0.0 else 1.0
+
+
+## Riposte en cours : part de la durée restante (0 = pas de riposte).
+func riposte_ratio() -> float:
+	return _riposte_t / data.guard_riposte_time if _riposte_t > 0.0 and data.guard_riposte_time > 0.0 else 0.0
 
 
 func is_guarding() -> bool:
@@ -614,6 +634,7 @@ func _on_parry(blocked: int, attacker: Node) -> void:
 		hold_shield(3.0)
 		healed.emit(roundi(gain))
 	_guard_flash = 0.12
+	_guard_parried = true
 	var now := Time.get_ticks_msec()
 	if now - _parry_sound_ms > 110:
 		_parry_sound_ms = now

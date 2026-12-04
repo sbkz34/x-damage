@@ -14,6 +14,7 @@ const MUZZLE := Vector3(0.42, 1.2, -0.7) ## position du canon par rapport au hé
 
 var combo_step := 0 ## corps à corps : 0 = gauche, 1 = droite, 2 = crochet
 var _last_melee_ms := -100000
+var last_interval := 0.4 ## délai avant le coup suivant, fixé au dernier coup (sert à caler l'animation)
 var data: WeaponData
 var hero: Node
 var ammo := 0
@@ -133,13 +134,17 @@ func _try_fire(held: bool) -> bool:
 		combo_step = (combo_step + 1) % 3 if now - _last_melee_ms < 900 and data.combo_finisher > 0.0 else 0
 		_last_melee_ms = now
 		var interval := data.fire_interval * (1.35 if combo_step == 2 else 0.92) if data.combo_finisher > 0.0 else data.fire_interval
+		interval *= hero.fire_interval_mult()
+		last_interval = interval
 		_fire_cd = (_fire_cd + interval) if held else interval
 		_melee()
 		return true
 	if ammo <= 0:
 		start_reload()
 		return false
-	_fire_cd = (_fire_cd + data.fire_interval) if held else data.fire_interval
+	var shot_interval: float = data.fire_interval * hero.fire_interval_mult()
+	last_interval = shot_interval
+	_fire_cd = (_fire_cd + shot_interval) if held else shot_interval
 	if not hero.has_infinite_ammo():
 		ammo -= 1
 	_shoot()

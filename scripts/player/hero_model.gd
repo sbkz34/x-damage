@@ -73,6 +73,14 @@ var _guard_on := false
 var _guard := 0.0
 var _cross := false ## coups de poing alternés
 var _lunge := 0.0 ## élan du corps vers l'avant sur un coup de poing
+var _punch_left := 0.0 ## temps restant du coup en cours (retour en garde ensuite)
+var _melee_tree := false
+## Extraits des coups : [animation, durée, début] (le début saute l'attente de l'animation d'origine).
+const PUNCH_CLIPS := {
+	"jab": ["Punch_Jab", 0.7, 0.11],
+	"cross": ["Punch_Cross", 0.84, 0.15],
+	"hook": ["Punch_Cross", 0.84, 0.13],
+}
 var _kick := 0.0 ## recul du tir (0 → 1)
 var _flinch := 0.0 ## recul d'un coup encaissé
 var _hit_cooldown := 0.0
@@ -280,13 +288,24 @@ func play_reload() -> void:
 
 
 ## Coup de poing : gauche (direct), droite, puis crochet appuyé (le corps plonge vers l'avant).
+## Chaque coup est un extrait de l'animation (sans le temps mort du début) qui s'enchaîne au précédent
+## par un fondu court ; sa vitesse suit la cadence de l'arme, pour qu'aucun coup ne soit coupé net.
 func play_punch() -> void:
 	var step: int = hero.weapon.combo_step if hero and hero.weapon else 0
+	var interval: float = hero.weapon.last_interval if hero and hero.weapon else 0.4
 	if hero == null or hero.data.weapon.combo_finisher <= 0.0:
 		_cross = not _cross
 		step = 1 if _cross else 0
-	_fire_shot("punch" if step == 0 else "cross")
-	_tree.set("parameters/cross_speed/scale", 0.95 if step == 2 else 1.25)
+	if not _melee_tree:
+		_fire_shot("power") # héros sans arbre de corps à corps (ne devrait pas arriver)
+		return
+	var clip: String = PUNCH_CLIPS.keys()[step]
+	var length: float = PUNCH_CLIPS[clip][1]
+	# Le coup entier dure à peu près l'intervalle : le bras revient en garde juste avant le coup suivant.
+	var speed := clampf(length / maxf(interval * 1.05, 0.05), 1.0, 3.2)
+	_tree.set("parameters/%s_speed/scale" % clip, speed)
+	_tree.set("parameters/melee/transition_request", clip)
+	_punch_left = length / speed
 	_lunge = 1.0 if step == 2 else 0.45
 
 
@@ -406,6 +425,10 @@ func _process(delta: float) -> void:
 	_air_time = 0.0 if on_floor else _air_time + delta
 	_was_on_floor = on_floor
 	_procedural(local_v, speed, move_speed, delta)
+	if _punch_left > 0.0:
+		_punch_left -= delta
+		if _punch_left <= 0.0:
+			_tree.set("parameters/melee/transition_request", "stance")
 	var guard_target := 1.0 if _guard_on else 0.0
 	if _guard != guard_target or _guard_on:
 		_guard = move_toward(_guard, guard_target, 10.0 * delta)
@@ -504,13 +527,11 @@ func _build_animation_tree() -> void:
 	anim.call("reload_anim", "Pistol_Reload")
 	anim.call("throw_anim", "Spell_Simple_Shoot")
 	anim.call("power_anim", "Spell_Simple_Enter")
-	anim.call("punch_anim", "Punch_Jab")
-	anim.call("cross_anim", "Punch_Cross")
 	anim.call("hit_anim", "Hit_Chest")
 	anim.call("guard_anim", "Punch_Jab")
 	anim.call("death_anim", "Death01")
 	anim.call("dance_anim", "Dance")
-	for n in ["walk_speed", "run_speed", "land_speed", "roll_speed", "shoot_speed", "cross_speed", "stance_hold",
+	for n in ["walk_speed", "run_speed", "land_speed", "roll_speed", "shoot_speed", "stance_hold",
 			"guard_hold"]:
 		add.call(n, AnimationNodeTimeScale.new())
 	for n in ["stance_seek", "guard_seek", "death_seek"]:
@@ -521,7 +542,7 @@ func _build_animation_tree() -> void:
 	var shots := {
 		"land": [0.05, 0.2, false], "roll": [0.05, 0.15, false],
 		"shoot": [0.02, 0.12, true], "reload": [0.1, 0.2, true], "throw": [0.05, 0.15, true],
-		"power": [0.06, 0.2, true], "punch": [0.04, 0.12, true], "cross": [0.04, 0.12, true],
+		"power": [0.06, 0.2, true],
 		"hit": [0.03, 0.12, true],
 	}
 	for n in shots:
@@ -568,7 +589,33 @@ func _build_animation_tree() -> void:
 	bt.connect_node("stance_hold", 0, "stance_anim")
 	bt.connect_node("stance_seek", 0, "stance_hold")
 	bt.connect_node("upper", 0, "roll")
-	bt.connect_node("upper", 1, "stance_seek" if melee else "aim")
+	if melee:
+		# Corps à corps : garde de boxe et coups, enchaînés par un fondu court (jamais coupés net)
+		var tr := AnimationNodeTransition.new()
+		tr.xfade_time = 0.07
+		tr.allow_transition_to_self = true
+		bt.add_node("melee", tr)
+		tr.add_input("stance")
+		bt.connect_node("melee", 0, "stance_seek")
+		for clip in PUNCH_CLIPS:
+			var a := AnimationNodeAnimation.new()
+			a.animation = PUNCH_CLIPS[clip][0]
+			a.use_custom_timeline = true
+			a.timeline_length = PUNCH_CLIPS[clip][1]
+			a.start_offset = PUNCH_CLIPS[clip][2]
+			a.stretch_time_scale = false
+			a.loop_mode = Animation.LOOP_NONE
+			bt.add_node(clip + "_anim", a)
+			bt.add_node(clip + "_speed", AnimationNodeTimeScale.new())
+			bt.connect_node(clip + "_speed", 0, clip + "_anim")
+			var i := tr.get_input_count()
+			tr.add_input(clip)
+			tr.set_input_reset(i, true)
+			bt.connect_node("melee", i, clip + "_speed")
+		bt.connect_node("upper", 1, "melee")
+		_melee_tree = true
+	else:
+		bt.connect_node("upper", 1, "aim")
 	bt.connect_node("shoot_speed", 0, "shoot_anim")
 	bt.connect_node("shoot", 0, "upper")
 	bt.connect_node("shoot", 1, "shoot_speed")
@@ -578,12 +625,7 @@ func _build_animation_tree() -> void:
 	bt.connect_node("throw", 1, "throw_anim")
 	bt.connect_node("power", 0, "throw")
 	bt.connect_node("power", 1, "power_anim")
-	bt.connect_node("punch", 0, "power")
-	bt.connect_node("punch", 1, "punch_anim")
-	bt.connect_node("cross_speed", 0, "cross_anim")
-	bt.connect_node("cross", 0, "punch")
-	bt.connect_node("cross", 1, "cross_speed")
-	bt.connect_node("hit", 0, "cross")
+	bt.connect_node("hit", 0, "power")
 	bt.connect_node("hit", 1, "hit_anim")
 	bt.connect_node("guard_hold", 0, "guard_anim")
 	bt.connect_node("guard_seek", 0, "guard_hold")
@@ -605,8 +647,9 @@ func _build_animation_tree() -> void:
 	_tree.set("parameters/guard_hold/scale", 0.0) # pose figée : poings levés devant le visage
 	_tree.set("parameters/stance_hold/scale", 0.0) # garde de boxe permanente pour le corps à corps
 	_tree.set("parameters/stance_seek/seek_request", GUARD_POSE_T)
+	if _melee_tree:
+		_tree.set("parameters/melee/transition_request", "stance") # sinon aucun état au départ (pose de repos)
 	_tree.set("parameters/land_speed/scale", 1.7)
 	_tree.set("parameters/roll_speed/scale", 2.6)
 	_tree.set("parameters/shoot_speed/scale", 1.4)
-	_tree.set("parameters/cross_speed/scale", 1.15)
 	_tree.active = true

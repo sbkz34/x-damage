@@ -205,6 +205,8 @@ class AmmoCounter extends Control:
 	var weapon_name := ""
 	var infinite := false ## munitions illimitées (ultime de Zip)
 	var buff := 0.0 ## part restante du renforcement (0 = aucun)
+	var riposte := 0.0 ## part restante de la riposte de Gong (0 = aucune)
+	var riposte_bonus := 50
 	var _was_special := false
 	var ammo := 0
 	var magazine := 0
@@ -216,7 +218,7 @@ class AmmoCounter extends Control:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 	func set_values(a: int, m: int, reload_left: float, reload_time: float) -> void:
-		var special := buff > 0.0 or infinite
+		var special := buff > 0.0 or infinite or riposte > 0.0
 		if a == ammo and m == magazine and reload_left <= 0.0 and reloading <= 0.0 and not special and not _was_special:
 			return
 		_was_special = special
@@ -238,7 +240,13 @@ class AmmoCounter extends Control:
 		# Munitions : chargeur, gros chiffre, capacité
 		for i in 3:
 			HUDShapes.parallelogram(self, Rect2(4 + i * 10, 40, 6, 26), Color(1, 1, 1, 0.35 + i * 0.2), 3)
-		if magazine <= 0:
+		if magazine <= 0 and riposte > 0.0:
+			HUDShapes.text(self, font, Vector2(42, 66), "RIPOSTE !", 26, YELLOW)
+			HUDShapes.text(self, font, Vector2(176, 66), "cadence +%d %%" % riposte_bonus, 15, YELLOW)
+			var bar_y := 90.0 if buff > 0.0 else 82.0
+			HUDShapes.parallelogram(self, Rect2(0, bar_y, 220, 5), Color(0, 0, 0, 0.5), 3)
+			HUDShapes.parallelogram(self, Rect2(0, bar_y, 220 * riposte, 5), Color(1.0, 0.55, 0.15), 3)
+		elif magazine <= 0:
 			HUDShapes.text(self, font, Vector2(42, 66), "CORPS À CORPS", 24, Color.WHITE)
 		elif infinite:
 			HUDShapes.text(self, font, Vector2(42, 72), "∞", 56, YELLOW)
@@ -671,6 +679,8 @@ func _process(delta: float) -> void:
 	var w = hero.weapon
 	_ammo.infinite = hero.has_infinite_ammo()
 	_ammo.buff = hero.buff_ratio()
+	_ammo.riposte = hero.riposte_ratio()
+	_ammo.riposte_bonus = roundi((hero.data.guard_riposte_rate - 1.0) * 100.0)
 	_ammo.set_values(w.ammo, w.data.magazine, w.reload_left, w.data.reload_time)
 	for slot in _icons:
 		var icon: AbilityIcon = _icons[slot]
