@@ -192,6 +192,8 @@ func _fill_details(d: HeroData) -> void:
 	stats.append("Chargeur %d" % w.magazine if w.magazine > 0 else "Corps à corps")
 	if w.kind != WeaponData.Kind.MELEE:
 		stats.append("Longue portée" if w.max_range >= 60.0 else "Portée %d m" % roundi(w.max_range))
+	if w.headshot_mult > 1.0:
+		stats.append("Tête ×%s" % str(w.headshot_mult).trim_suffix(".0").replace(".", ","))
 	_details.add_child(_line(_weapon_tile(), "ARME  ·  " + w.display_name.to_upper(), "  ·  ".join(stats), w.description))
 	# Aptitudes
 	for entry in [[d.ability_1, "LB"], [d.ability_2, "RB"], [d.ability_3, "R3"]]:

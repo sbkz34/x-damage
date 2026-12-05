@@ -40,6 +40,8 @@ var _guard := false ## garde maintenue (Gong)
 var _guard_hold := 0.0
 var _guard_until_reach := false ## garde d'approche : relâchée dès que la cible est à portée
 var _hurt := 0.0 ## dégâts reçus récemment (s'estompe)
+var _aim_head := false ## vise la tête de la cible actuelle (tirage à chaque nouvelle cible)
+var _aim_head_for: Node = null
 var _pack: Node3D = null ## pack de santé visé quand on est mal en point
 var _rng := RandomNumberGenerator.new()
 
@@ -394,6 +396,13 @@ func _update_aim(delta: float) -> void:
 	if focus:
 		var origin := aim.aim_origin()
 		var point: Vector3 = focus.aim_point()
+		var w_head: float = hero.weapon.data.headshot_mult
+		if focus != _aim_head_for:
+			_aim_head_for = focus
+			# Les armes qui récompensent la tête la visent parfois (souvent pour la tireuse d'élite)
+			_aim_head = w_head > 1.0 and Teams.are_enemies(hero, focus) and _rng.randf() < (0.5 if w_head >= 2.0 else 0.2)
+		if _aim_head and focus.has_method("head_point"):
+			point = focus.head_point()
 		var dist := origin.distance_to(point)
 		var w: WeaponData = hero.weapon.data
 		if w.kind == WeaponData.Kind.PROJECTILE and w.projectile_speed > 0.0:

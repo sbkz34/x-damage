@@ -13,7 +13,7 @@ func _motion(axis, value):
 func _err() -> float:
 	var d = null
 	for n in main.get_children():
-		if n.has_method("aim_point") and n.strafe_amplitude == 3.5: d = n
+		if n.has_method("aim_point") and n.get("strafe_amplitude") == 3.5: d = n
 	var cam = main.rig.camera
 	return rad_to_deg((-cam.global_basis.z).angle_to((d.aim_point() - cam.global_position).normalized()))
 func _process(_d):

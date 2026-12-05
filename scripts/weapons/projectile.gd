@@ -87,7 +87,7 @@ func _physics_process(delta: float) -> void:
 
 func _impact(collider: Object, at: Vector3) -> void:
 	if is_instance_valid(shooter):
-		shooter.weapon.apply_hit(collider, at)
+		shooter.weapon.apply_hit(collider, at, velocity.normalized())
 
 func _orient() -> void:
 	if velocity.length_squared() > 0.01:

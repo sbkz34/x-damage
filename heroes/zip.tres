@@ -11,6 +11,7 @@ script = ExtResource("2_weapon")
 display_name = "Pistolet à clous"
 description = "Pistolet automatique à clous, précis à moyenne portée."
 damage = 18
+headshot_mult = 1.5
 fire_interval = 0.085
 magazine = 32
 reload_time = 1.3

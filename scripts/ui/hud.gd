@@ -23,6 +23,8 @@ var _ammo: AmmoCounter
 var _icons := {} ## slot -> AbilityIcon
 var _heal_numbers := {} ## allié -> soin cumulé à afficher (regroupé pour ne pas créer un texte par tir)
 var _damage_numbers := {} ## cible -> dégâts cumulés à afficher
+var _head_numbers := {} ## cibles touchées à la tête depuis le dernier affichage
+var _head_kills := {} ## cibles éliminées d'un tir à la tête
 var _parried_targets := {} ## cibles qui ont paré (affiche « PARÉ » au lieu des dégâts)
 var _heal_t := 0.0
 var _badges: Badges
@@ -72,6 +74,7 @@ class HUDShapes:
 class Crosshair extends Control:
 	var hit_t := 0.0
 	var kill := false
+	var head_t := 0.0 ## tir à la tête : marqueur plus grand, orange (rouge si élimination)
 	var heal_t := 0.0
 	var zoom := 0.0 ## lunette (0 → 1)
 
@@ -81,13 +84,19 @@ class Crosshair extends Control:
 			queue_redraw()
 
 	func _process(delta: float) -> void:
-		if hit_t > 0.0 or heal_t > 0.0:
+		if hit_t > 0.0 or heal_t > 0.0 or head_t > 0.0:
 			hit_t = maxf(0.0, hit_t - delta)
 			heal_t = maxf(0.0, heal_t - delta)
+			head_t = maxf(0.0, head_t - delta)
 			queue_redraw()
 
 	func show_heal() -> void:
 		heal_t = 0.15
+		queue_redraw()
+
+	func show_headshot(killed: bool) -> void:
+		head_t = 0.22
+		kill = killed
 		queue_redraw()
 
 	func show_hit(killed: bool) -> void:
@@ -113,7 +122,17 @@ class Crosshair extends Control:
 			draw_line(c + d * 6.0, c + d * 15.0, outline, 4.0)
 			draw_line(c + d * 6.0, c + d * 15.0, Color.WHITE, 2.0)
 		draw_circle(c, 2.0, Color.WHITE)
-		if hit_t > 0.0:
+		if head_t > 0.0:
+			# Tir à la tête : grandes branches orange (rouges si élimination) qui s'écartent, petit cercle
+			var k := head_t / 0.22
+			var col := Color(1.0, 0.2, 0.25) if kill else Color(1.0, 0.55, 0.1)
+			var spread := 12.0 + 6.0 * (1.0 - k)
+			for d in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
+				var dn: Vector2 = d.normalized()
+				draw_line(c + dn * spread, c + dn * (spread + 16.0), Color(0, 0, 0, 0.6), 7.0)
+				draw_line(c + dn * spread, c + dn * (spread + 16.0), col, 4.5)
+			draw_arc(c, 7.0, 0, TAU, 20, col, 2.5, true)
+		elif hit_t > 0.0:
 			var col := Color(1.0, 0.25, 0.3) if kill else Color.WHITE
 			for d in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, 1), Vector2(-1, -1)]:
 				draw_line(c + d * 9.0, c + d * 18.0, col, 3.0)
@@ -528,7 +547,7 @@ class Badges extends Control:
 			var pop := 1.0 + 0.35 * maxf(0.0, 1.0 - age / 0.15) # apparition qui « claque »
 			var alpha := clampf(e.t / 0.4, 0.0, 1.0)
 			var c := Vector2(x0 + i * spacing, y)
-			var kill: bool = e.kind == "kill"
+			var kill: bool = e.kind == "kill" or e.kind == "headshot"
 			var r := (30.0 if kill else 24.0) * pop
 			var col := Color(0.95, 0.2, 0.25, alpha) if kill else Color(1.0, 0.8, 0.0, alpha)
 			# Losange
@@ -550,7 +569,7 @@ class Badges extends Control:
 				# Main tendue : un « + »
 				draw_line(c + Vector2(-r * 0.4, 0), c + Vector2(r * 0.4, 0), white, 5.0)
 				draw_line(c + Vector2(0, -r * 0.4), c + Vector2(0, r * 0.4), white, 5.0)
-			var label := "ÉLIMINATION" if kill else "ASSISTANCE"
+			var label := "TIR À LA TÊTE" if e.kind == "headshot" else ("ÉLIMINATION" if kill else "ASSISTANCE")
 			var lw := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x
 			HUDShapes.text(self, font, c + Vector2(-lw * 0.5, r + 22), label, 16, Color(col, alpha))
 			var nw := font.get_string_size(e.name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
@@ -630,7 +649,8 @@ func _ready() -> void:
 	_root.add_child(_badges)
 	# Sons de retour (banque Kenney) : nom interne, son, volume
 	for sound in [["hit", "hit", -5.0], ["heal", "heal_hit", -5.0], ["kill_bell", "kill_bell", -1.0],
-			["kill_glass", "kill_glass", -7.0], ["assist", "assist", -2.0], ["hurt", "hurt", -9.0]]:
+			["kill_glass", "kill_glass", -7.0], ["assist", "assist", -2.0], ["hurt", "hurt", -9.0],
+			["headshot", "headshot", -1.0]]:
 		var p := AudioStreamPlayer.new()
 		p.stream = Sfx.stream(sound[1], 1.03)
 		p.volume_db = sound[2]
@@ -639,16 +659,26 @@ func _ready() -> void:
 		_sounds[sound[0]] = p
 
 	if hero:
-		hero.hit_confirmed.connect(_crosshair.show_hit)
+		hero.hit_confirmed.connect(func(killed: bool) -> void:
+			if not hero.last_hit_headshot:
+				_crosshair.show_hit(killed))
+		hero.headshot_hit.connect(func(target: Node, killed: bool) -> void:
+			_crosshair.show_headshot(killed)
+			_play("headshot", 40)
+			_head_numbers[target] = true
+			if killed:
+				_head_kills[target] = true)
 		hero.damage_dealt.connect(func(target: Node, amount: int) -> void:
-			_play("hit", 45)
+			if not hero.last_hit_headshot:
+				_play("hit", 45)
 			if target.has_method("is_guarding") and target.is_guarding():
 				_parried_targets[target] = true
 			_damage_numbers[target] = _damage_numbers.get(target, 0) + amount)
 		hero.eliminated.connect(func(target: Node) -> void:
 			_play("kill_bell", 0)
 			_play("kill_glass", 0)
-			_badges.add("kill", _name_of(target)))
+			_badges.add("headshot" if _head_kills.has(target) else "kill", _name_of(target))
+			_head_kills.erase(target))
 		# Assistances : un ennemi éliminé par un autre, qu'on a blessé (ou dont on a soigné le tueur)
 		for h in get_tree().get_nodes_in_group("heroes"):
 			if h != hero and Teams.are_enemies(hero, h):
@@ -685,10 +715,15 @@ func _process(delta: float) -> void:
 				if _parried_targets.has(target):
 					FloatText.spawn(target, target.aim_point() + Vector3.UP * 0.7, "PARÉ",
 						Color(0.55, 0.85, 1.0), 80)
+				elif _head_numbers.has(target):
+					# Tir à la tête : chiffre plus gros, orange vif, avec un repère
+					FloatText.spawn(target, target.aim_point() + Vector3.UP * 0.85, "◎ %d" % _damage_numbers[target],
+						Color(1.0, 0.45, 0.12), 112)
 				else:
 					FloatText.spawn(target, target.aim_point() + Vector3.UP * 0.7, "%d" % _damage_numbers[target],
 						Color(1.0, 0.92, 0.55), 80)
 		_damage_numbers.clear()
+		_head_numbers.clear()
 		_parried_targets.clear()
 	_health.set_values(hero.hp, hero.data.max_hp, hero.data.display_name, floori(hero.shield))
 	if hero.rig and hero.rig.has_method("zoom_ratio"):

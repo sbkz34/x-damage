@@ -12,6 +12,7 @@ display_name = "Canon à briques"
 description = "Canon qui projette de lourdes briques : 45 dégâts à l'impact."
 kind = 1
 damage = 45
+headshot_mult = 1.5
 fire_interval = 0.7
 magazine = 8
 reload_time = 2.0

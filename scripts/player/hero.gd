@@ -12,12 +12,14 @@ const AbilityFactory := preload("res://scripts/abilities/factory.gd")
 const HeroModel := preload("res://scripts/player/hero_model.gd")
 const PlayerInput := preload("res://scripts/player/player_input.gd")
 const Teams := preload("res://scripts/core/teams.gd")
+const HeadZone := preload("res://scripts/weapons/head_zone.gd")
 const FloatText := preload("res://scripts/world/float_text.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
 const UltFx := preload("res://scripts/player/ult_fx.gd")
 const STRIDE := 1.9 ## mètres parcourus entre deux bruits de pas
 
 signal hit_confirmed(killed: bool)
+signal headshot_hit(target: Node, killed: bool) ## tir à la tête (émis par l'attaquant, avant hit_confirmed)
 signal ability_used(slot: StringName)
 signal damaged(amount: int, attacker: Node)
 signal died(victim: Node, killer: Node)
@@ -46,6 +48,8 @@ const LAYER_SPAWN_RED := 32
 
 var data: HeroData
 var team := 0
+var last_hit_headshot := false ## le dernier coup infligé était un tir à la tête
+var _head_bone := -2
 var display_name := "" ## nom affiché (fil des éliminations, au-dessus de la tête)
 ## Visée : caméra du joueur ou visée du bot. Expose yaw, pitch, aim_origin(), aim_direction().
 var rig
@@ -412,12 +416,15 @@ func ult_ratio() -> float:
 
 ## Point d'entrée unique des dégâts infligés par ce héros : pas de tir ami, charge l'ultime,
 ## confirme la touche.
-func deal_damage(target: Object, amount: int, at: Vector3) -> void:
+func deal_damage(target: Object, amount: int, at: Vector3, headshot := false) -> void:
 	if not Teams.are_enemies(self, target) or target.get("safe") == true:
 		return
 	if _buff_t > 0.0:
 		amount = roundi(amount * _buff_damage)
 	var killed: bool = target.take_hit(amount, at, self)
+	last_hit_headshot = headshot
+	if headshot:
+		headshot_hit.emit(target, killed)
 	damage_dealt.emit(target, amount)
 	if _buff_t > 0.0 and _buff_lifesteal > 0.0:
 		heal(amount * _buff_lifesteal, null) # vol de vie pendant le renforcement
@@ -439,6 +446,31 @@ func is_targetable() -> bool:
 
 func aim_point() -> Vector3:
 	return get_global_transform_interpolated().origin + Vector3.UP * (data.body_height * 0.6)
+
+
+## Centre de la tête : suit l'os « Head » du squelette (la tête bouge avec la posture : garde de Gong,
+## visée de Mira…). L'os est à la base du crâne, le centre est un peu au-dessus.
+func head_point() -> Vector3:
+	var sk: Skeleton3D = model.skeleton if model else null
+	if sk == null:
+		return global_position + Vector3.UP * (data.body_height - 0.22)
+	if _head_bone == -2:
+		_head_bone = -1
+		for i in sk.get_bone_count():
+			if sk.get_bone_name(i) == "Head":
+				_head_bone = i
+				break
+	if _head_bone < 0:
+		return global_position + Vector3.UP * (data.body_height - 0.22)
+	var scale_y := sk.global_transform.basis.get_scale().y
+	return (sk.global_transform * sk.get_bone_global_pose(_head_bone)).origin + Vector3.UP * 0.12 * scale_y
+
+
+## Le tir (point d'impact `at`, direction `dir`) passe-t-il par la tête ?
+func is_head_hit(at: Vector3, dir: Vector3) -> bool:
+	var c := head_point()
+	var r := data.head_radius * (model.skeleton.global_transform.basis.get_scale().y if model and model.skeleton else 1.0)
+	return HeadZone.line_hits(at, dir, c, r)
 
 
 ## Retourne true si ce coup élimine le héros.

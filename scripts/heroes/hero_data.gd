@@ -17,6 +17,7 @@ enum Role { TANK, DPS, SUPPORT }
 @export_group("Gabarit")
 @export var body_radius := 0.4
 @export var body_height := 1.8
+@export var head_radius := 0.24 ## rayon de la zone « tête » (multiplié par l'échelle du modèle)
 @export var camera_height := 1.55
 @export var camera_distance := 3.2
 @export var model_scale := 1.0

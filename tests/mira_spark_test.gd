@@ -19,13 +19,13 @@ func _physics_process(_d):
 			m = main.mode; h = main.hero; m.phase = m.Phase.PLAYING
 			check("Mira a une 3e aptitude (R3)", h.abilities.get(&"ability_3") != null and h.data.ability_3.display_name == "Charge étincelle")
 			for x in m.heroes:
-				if x.team != h.team:
+				if x != h: # tous figés (un Bosco allié pourrait tirer la cible avec son crochet)
 					x.controller.set_physics_process(false); x.controller.set_process(false); x.controller._move = Vector2.ZERO
 			var foes: Array = m.heroes.filter(func(x): return x.team != h.team and x.data.frontal_armor == 0.0 and not x.data.guard and not x.data.steady)
 			f = foes[0]; g = foes[1]
-			h.global_position = Vector3(-12, 0.1, 21)
-			f.global_position = Vector3(-12, 0.1, 5); f.velocity = Vector3.ZERO
-			g.global_position = Vector3(-9.5, 0.1, 5); g.velocity = Vector3.ZERO
+			h.global_position = Vector3(0, 0.1, 19)
+			f.global_position = Vector3(0, 0.1, 7); f.velocity = Vector3.ZERO
+			g.global_position = Vector3(2.5, 0.1, 7); g.velocity = Vector3.ZERO
 			for x in [f, g]: x.safe = false
 		8:
 			for x in [f, g]:
@@ -40,7 +40,6 @@ func _physics_process(_d):
 		100:
 			var df: int = hp_f - f.hp; var dg: int = hp_g - g.hp
 			check("touché direct : environ 70 dégâts (%d)" % df, df >= 62 and df <= 70)
-			print("voisin : ", g.data.display_name, " pos ", g.global_position.snapped(Vector3.ONE*0.1), " f ", f.global_position.snapped(Vector3.ONE*0.1), " hp ", g.hp, " bouclier ", g.shield)
 			check("voisin à 2,5 m : dégâts réduits (%d)" % dg, dg > 25 and dg < df)
 			check("tir à nouveau possible", h.can_shoot())
 			check("recharge lancée (%.1f s)" % h.abilities[&"ability_3"].cooldown_left, h.abilities[&"ability_3"].cooldown_left > 8.5)

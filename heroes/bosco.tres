@@ -12,6 +12,7 @@ display_name = "Tromblon à rivets"
 description = "8 plombs par tir, jusqu'à 72 dégâts : redoutable à courte portée."
 kind = 0
 damage = 9
+headshot_mult = 1.5
 pellets = 8
 spread_deg = 3.0
 fire_interval = 0.8

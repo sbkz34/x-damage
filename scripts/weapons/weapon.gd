@@ -179,7 +179,7 @@ func _shoot() -> void:
 				hit = get_world_3d().direct_space_state.intersect_ray(query)
 			var end: Vector3 = hit.position if not hit.is_empty() else query.to
 			if not hit.is_empty():
-				apply_hit(hit.collider, hit.position)
+				apply_hit(hit.collider, hit.position, (query.to - query.from).normalized())
 			if i < 3:
 				_tracer(hero.muzzle_position(), end)
 	else:
@@ -256,11 +256,14 @@ func _melee() -> void:
 
 
 ## Effet d'une touche (balle hitscan ou projectile) : soin d'un allié ou dégâts, dégâts de zone, impact, son.
-func apply_hit(collider: Object, at: Vector3) -> void:
+## `dir` : direction du tir (sert à savoir s'il passe par la tête ; zéro = pas de tir à la tête).
+func apply_hit(collider: Object, at: Vector3, dir := Vector3.ZERO) -> void:
 	if data.heal > 0 and collider.has_method("heal") and not Teams.are_enemies(hero, collider):
 		collider.heal(data.heal, hero)
 	elif collider.has_method("take_hit"):
-		hero.deal_damage(collider, roundi(data.damage * hero.weapon_damage_mult()), at)
+		var head: bool = data.headshot_mult > 1.0 and dir != Vector3.ZERO and collider.has_method("is_head_hit") \
+			and Teams.are_enemies(hero, collider) and collider.is_head_hit(at, dir)
+		hero.deal_damage(collider, roundi(data.damage * hero.weapon_damage_mult() * (data.headshot_mult if head else 1.0)), at, head)
 		if data.hit_slow > 0.0 and collider.has_method("apply_slow") and Teams.are_enemies(hero, collider):
 			collider.apply_slow(data.hit_slow, data.hit_slow_time)
 	if data.splash_radius > 0.0:

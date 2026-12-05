@@ -4,6 +4,25 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3l : tirs à la tête
+
+- **Dégâts** : un tir qui passe par la tête multiplie les dégâts de l'arme (`headshot_mult` dans `WeaponData`).
+  - Mira ×2 : 120 dégâts, 180 avec la lunette.
+  - Zip ×1,5 (27 par clou).
+  - Brikk ×1,5 (68 par brique).
+  - Bosco ×1,5 par plomb.
+  - Bulle, Doc Fizz et Gong : pas de tir à la tête (jets, bulles, poings).
+- **Détection** : la tête est une sphère centrée sur l'os « Head » du squelette. Elle suit donc la posture (garde de Gong, visée de Mira, accroupi). Le rayon vient de `head_radius` dans `HeroData`, à l'échelle du modèle. Le tir compte si sa trajectoire traverse la sphère (`scripts/weapons/head_zone.gd`), pour les tirs instantanés comme pour les projectiles.
+- **Retours au joueur** :
+  - son propre, un « tink » métallique synthétisé par `tools/make_headshot.py`, à la place du son de touche ;
+  - marqueur de réticule orange, plus grand, avec un cercle (rouge si l'ennemi est éliminé) ;
+  - chiffre de dégâts orange, plus gros, précédé de « ◎ » ;
+  - badge « TIR À LA TÊTE » quand l'élimination se fait à la tête.
+- **Entraînement** : les mannequins ont un corps, un cou et une tête, entourée d'un cercle de cible qui s'allume en jaune quand un tir passe par la tête.
+- **Bots** : à chaque nouvelle cible, la tireuse d'élite vise la tête une fois sur deux, et les autres armes qui récompensent la tête une fois sur cinq.
+- Fiche du héros : la ligne de l'arme indique « Tête ×N ».
+- Tests : `tests/headshot_test.gd` (`-- mira match`, `-- zip training`…). Captures : `tests/shots_headshot.gd`.
+
 ## Phase 3k : alerte PV bas
 
 - **À l'écran** (`scripts/ui/low_health_fx.gd`, une couche du HUD sous le reste de l'interface) :
@@ -544,7 +563,7 @@ En local : Godot 4.7.2, les modèles d'export et le SDK Android, puis
 
 ## Assets
 
-- **Musique et battement de cœur** : composés et synthétisés pour le projet par `tools/compose_music.py` et `tools/make_heartbeat.py`. Ils sont originaux et font partie du projet, sans aucun échantillon ni soundfont tiers.
+- **Musique, battement de cœur et son de tir à la tête** : composés et synthétisés pour le projet par `tools/compose_music.py`, `tools/make_heartbeat.py` et `tools/make_headshot.py`. Ils sont originaux et font partie du projet, sans aucun échantillon ni soundfont tiers.
 - **Personnages et animations** : Quaternius, *Universal Base Characters* et *Universal Animation Library* (licence CC0, voir `assets/LICENSE-Quaternius-CC0.txt`). Les personnages et les animations partagent le même squelette, donc pas de retargeting. Seules les 21 animations utilisées sont gardées.
 - **Tenue de Zip** : la texture est générée par `tools/bake_zip_texture.py`, qui repeint les zones du corps dans l'espace UV. `tools/prep_assets.py` prépare le modèle et la bibliothèque d'animations.
 - **Accessoires** (pistolet, casque, rollers) : formes simples fixées aux os, dans `scripts/heroes/visuals/zip_outfit.gd`.

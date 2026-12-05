@@ -12,6 +12,7 @@ display_name = "Carabine de foire"
 description = "Tir précis à longue portée : 60 dégâts, 90 en visant à la lunette."
 kind = 0
 damage = 60
+headshot_mult = 2.0
 fire_interval = 0.85
 magazine = 6
 reload_time = 1.8
