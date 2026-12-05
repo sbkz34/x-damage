@@ -14,7 +14,7 @@ Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
   - Des étincelles au sol ralentissent les ennemis de 35 % pendant 3 s.
   - Recharge : 10 s.
   - Réalisée avec la brique `THROWABLE` (nouveau champ `charge_time` ; tir tendu si `throw_gravity = 0`).
-- **Gong** : l'uppercut passe à 60 dégâts (au lieu de 70).
+- **Gong** : l'uppercut et le crochet (3e coup du combo) passent à 60 dégâts (au lieu de 70).
 - Tests : `tests/mira_spark_test.gd`. Captures : `tests/shots_spark.gd`.
 
 ## Phase 3h : riposte de Gong, coups fluides, Mira plus rapide
@@ -26,7 +26,7 @@ Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 ## Phase 3g : Gong retravaillé, intro cinématique, menu et choix des héros
 
 ### Gong
-- **Combo gauche, droite, crochet** : direct du gauche (44), direct du droit (44), puis un crochet à 70 dégâts (×1,6) qui repousse la cible. Chaque coup fait un petit bond vers l'avant. Le combo repart de zéro après 0,9 s sans frapper. Le crochet est un peu plus lent à sortir, les directs un peu plus rapides.
+- **Combo gauche, droite, crochet** : direct du gauche (44), direct du droit (44), puis un crochet à 70 dégâts (×1,6 ; ramené à 60 en phase 3i) qui repousse la cible. Chaque coup fait un petit bond vers l'avant. Le combo repart de zéro après 0,9 s sans frapper. Le crochet est un peu plus lent à sortir, les directs un peu plus rapides.
 - **Uppercut** : 70 dégâts (au lieu de 55 ; ramené à 60 en phase 3i). Il est plus facile à placer : zone de touche plus large (2,1 m) et léger guidage (35°) vers l'ennemi le plus proche du réticule, s'il est visible. Il projette la cible en l'air et l'étourdit 0,6 s.
 - Tests : `tests/gong_combo_test.gd`.
 
@@ -438,7 +438,7 @@ On choisit son héros avant chaque partie ou entraînement. Chaque équipe compt
 | Mira | DPS | 250 | Carabine de foire (hitscan, 60 ; 90 à la lunette) | Ressort de foire (bond vertical de 4 m) | Fléchette pisteuse (repère 6 s) | Tir du champion (6 s : tous les ennemis repérés, +25 % de dégâts, munitions illimitées) | Lunette (LT maintenu) : zoom, +50 % de dégâts à la carabine ; R3 : Charge étincelle (tir chargé explosif, 70 en zone, ralentit) |
 | Zip | DPS | 250 | Pistolet à clous | Accélération | Colis piégé | Livraison express (5 s : +50 % de vitesse, +40 % de dégâts, munitions illimitées) | Double saut |
 | Doc Fizz | Soutien | 250 | Pistolet à soda (soigne les alliés, blesse les ennemis) | Canette pétillante (soin de zone) | Gaz collant (ralentit de 40 %) | Fontaine géante (+100 PV supplémentaires pour Doc, puis 60 PV/s pendant 6 s) | Soin en trop transformé en bouclier |
-| Gong | DPS (corps à corps) | 300 | Gants à ressort (combo 44, 44 puis crochet à 70, allonge 3,3 m) | Saut du champion (bond + impact 3,2 m) | Uppercut (60 dégâts, guidé, étourdit 0,6 s) | K.-O. technique (6 s : +30 % de vitesse, +50 % de dégâts, 40 % de vol de vie) | +60 PV à chaque élimination ; LT maintenu : Parade (2 s max, 75 % des dégâts parés, transformés en bouclier) |
+| Gong | DPS (corps à corps) | 300 | Gants à ressort (combo 44, 44 puis crochet à 60, allonge 3,3 m) | Saut du champion (bond + impact 3,2 m) | Uppercut (60 dégâts, guidé, étourdit 0,6 s) | K.-O. technique (6 s : +30 % de vitesse, +50 % de dégâts, 40 % de vol de vie) | +60 PV à chaque élimination ; LT maintenu : Parade (2 s max, 75 % des dégâts parés, transformés en bouclier) |
 | Bulle | Soutien (défensif) | 250 | Souffleur à bulles (projectiles, dégâts de zone, ralentit de 20 %) | Bulle protectrice (bouclier de 120 sur l'allié visé, sinon sur soi) | Bulle-rebond (repousse et blesse) | Dôme de savon (6 s, 7 m : bouclier +50/s jusqu'à 150 pour les alliés, ennemis ralentis de 30 %) | Bulles collantes |
 
 Nouvelles briques d'aptitudes : `barrier`, `charge`, `leap_slam` et `zone`. Les héros gèrent désormais le soin, le bouclier, le ralentissement, l'étourdissement et la projection. Les bots soignent leurs alliés, compensent la chute des projectiles lents et utilisent toutes les aptitudes (`tests/abilities_usage_test.gd`).

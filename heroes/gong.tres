@@ -9,11 +9,11 @@
 [sub_resource type="Resource" id="weapon_gloves"]
 script = ExtResource("2_weapon")
 display_name = "Gants à ressort"
-description = "Gauche, droite, puis un crochet à 70 dégâts qui repousse. Un petit bond à chaque coup."
+description = "Gauche, droite, puis un crochet à 60 dégâts qui repousse. Un petit bond à chaque coup."
 kind = 2
 damage = 44
 fire_interval = 0.42
-combo_finisher = 1.6
+combo_finisher = 1.364
 lunge = 2.5
 magazine = 0
 reload_time = 0.0

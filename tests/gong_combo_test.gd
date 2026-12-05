@@ -1,5 +1,5 @@
 extends SceneTree
-# Gong : enchaînement gauche (44), droite (44), crochet (70, repousse) ; Uppercut à 60, guidé vers
+# Gong : enchaînement gauche (44), droite (44), crochet (60, repousse) ; Uppercut à 60, guidé vers
 # un ennemi un peu décalé du réticule.
 var main; var frame := 0; var ok := true; var m; var h; var f; var hp0 := 0
 func check(label: String, cond: bool) -> void:
@@ -34,7 +34,7 @@ func _physics_process(_d):
 			check("1er coup (gauche) : 44 (%d)" % dd, dd == 44 and h.weapon.combo_step == 0)
 		20: check("2e coup (droite) : 44 (%d)" % punch(), hp0 - f.hp == 44 and h.weapon.combo_step == 1)
 		35:
-			check("3e coup (crochet) : 70 (%d)" % punch(), hp0 - f.hp == 70 and h.weapon.combo_step == 2)
+			check("3e coup (crochet) : 60 (%d)" % punch(), hp0 - f.hp == 60 and h.weapon.combo_step == 2)
 		37: check("le crochet repousse", f.velocity.length() > 3.0)
 		200: check("enchaînement remis à zéro après une pause : 44 (%d)" % punch(), hp0 - f.hp == 44 and h.weapon.combo_step == 0)
 		210:
