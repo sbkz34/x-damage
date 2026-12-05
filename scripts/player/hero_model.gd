@@ -69,6 +69,7 @@ var _air := 0.0
 var _upper_bones: Array[NodePath] = []
 var _outline: ShaderMaterial
 var _dead := false
+var _outlined: Array[BaseMaterial3D] = [] ## matériaux qui portent la passe de contour (retirée à la mort)
 var _guard_on := false
 var _guard := 0.0
 var _cross := false ## coups de poing alternés
@@ -192,6 +193,7 @@ func _merge_props() -> void:
 				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 			else:
 				mat.next_pass = _outline # les accessoires ont aussi le contour d'équipe
+				_outlined.append(mat)
 			var merged := MeshInstance3D.new()
 			merged.mesh = mesh
 			merged.material_override = mat
@@ -276,8 +278,11 @@ func _apply_rim() -> void:
 	_outline.next_pass = _rim if _enemy_rim else null
 
 
+## Mort : animation de chute, et plus de contour (ni liseré ennemi, ni lueur d'ultime) sur le corps au sol.
 func set_dead(dead: bool) -> void:
 	_dead = dead
+	for mat in _outlined:
+		mat.next_pass = null if dead else _outline
 	if dead:
 		_tree.set("parameters/death_seek/seek_request", 0.0)
 	_tree.set("parameters/dead/blend_amount", 1.0 if dead else 0.0)
@@ -486,6 +491,7 @@ func _toon(mesh_instance: MeshInstance3D, with_outline: bool) -> void:
 		mat.rim_tint = 0.6
 		if with_outline:
 			mat.next_pass = _outline
+			_outlined.append(mat)
 		mesh_instance.set_surface_override_material(s, mat)
 	mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 

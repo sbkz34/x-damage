@@ -4,6 +4,11 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3m : corps sans contour
+
+- Un héros mort au sol perd son contour d'équipe, ainsi que le liseré rouge des ennemis et la lueur d'ultime. On distingue d'un coup d'œil un corps d'un ennemi vivant. Le contour revient au respawn (`HeroModel.set_dead`).
+- Tests : `tests/dead_outline_test.gd`. Capture : `tests/shots_dead_outline.gd`.
+
 ## Phase 3l : tirs à la tête
 
 - **Dégâts** : un tir qui passe par la tête multiplie les dégâts de l'arme (`headshot_mult` dans `WeaponData`).
