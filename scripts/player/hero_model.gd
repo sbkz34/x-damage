@@ -70,6 +70,8 @@ var _air := 0.0
 var _upper_bones: Array[NodePath] = []
 var _outline: ShaderMaterial
 var _dead := false
+var _prop_meshes: Array = [] ## accessoires fusionnés éclairés : [maillage, tableaux d'origine] (recolorés par la tenue)
+var _skinnable: Array[BaseMaterial3D] = [] ## matériaux teintés par la tenue (corps et accessoires non lumineux)
 var _outlined: Array[BaseMaterial3D] = [] ## matériaux qui portent la passe de contour (retirée à la mort)
 var _guard_on := false
 var _guard := 0.0
@@ -198,6 +200,8 @@ func _merge_props() -> void:
 			else:
 				mat.next_pass = _outline # les accessoires ont aussi le contour d'équipe
 				_outlined.append(mat)
+				_skinnable.append(mat)
+				_prop_meshes.append([mesh, arrays])
 			var merged := MeshInstance3D.new()
 			merged.mesh = mesh
 			merged.material_override = mat
@@ -287,6 +291,70 @@ func _apply_rim() -> void:
 	_rim.set_shader_parameter("strength", 1.1)
 	# Le liseré n'existe que sur les ennemis : pas de passe de rendu en plus pour les autres.
 	_outline.next_pass = _rim if _enemy_rim else null
+
+
+## Tenue : recolore le corps (texture) et les accessoires (couleurs par sommet) : saturation,
+## luminosité et contraste, puis teinte. Les parties lumineuses gardent leur couleur. Les textures
+## recolorées sont mises en cache (une par texture et par tenue).
+static var _skin_tex_cache := {}
+
+func apply_skin(skin: Dictionary) -> void:
+	var classic: bool = is_equal_approx(skin.get("sat", 1.0), 1.0) and is_equal_approx(skin.get("bright", 1.0), 1.0)
+	var tint: Color = skin.get("tint", Color.WHITE)
+	var rim: float = skin.get("rim", 0.0)
+	for mat in _skinnable:
+		if not mat.has_meta("base_tex"):
+			mat.set_meta("base_tex", mat.albedo_texture)
+			mat.set_meta("base_color", mat.albedo_color)
+		var tex: Texture2D = mat.get_meta("base_tex")
+		if classic:
+			mat.albedo_texture = tex
+			mat.albedo_color = mat.get_meta("base_color")
+		else:
+			if tex:
+				mat.albedo_texture = _skin_texture(tex, skin)
+			mat.albedo_color = tint
+		mat.rim_enabled = true
+		mat.rim = 0.25 + rim
+		mat.rim_tint = 0.6 - rim * 0.8
+	for entry in _prop_meshes:
+		var mesh: ArrayMesh = entry[0]
+		var arrays: Array = entry[1].duplicate()
+		var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR].duplicate()
+		if not classic:
+			for i in colors.size():
+				colors[i] = _skin_color(colors[i], skin)
+		arrays[Mesh.ARRAY_COLOR] = colors
+		var mat := mesh.surface_get_material(0) if mesh.get_surface_count() > 0 else null
+		mesh.clear_surfaces()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		if mat:
+			mesh.surface_set_material(0, mat)
+
+
+static func _skin_texture(tex: Texture2D, skin: Dictionary) -> Texture2D:
+	var key := "%s|%s" % [tex.resource_path if tex.resource_path != "" else str(tex.get_rid()), skin.name]
+	if _skin_tex_cache.has(key):
+		return _skin_tex_cache[key]
+	var img := tex.get_image().duplicate() as Image
+	if img.is_compressed():
+		img.decompress()
+	img.adjust_bcs(skin.bright, skin.contrast, skin.sat)
+	if img.has_mipmaps():
+		img.generate_mipmaps()
+	var out := ImageTexture.create_from_image(img)
+	_skin_tex_cache[key] = out
+	return out
+
+
+static func _skin_color(c: Color, skin: Dictionary) -> Color:
+	var lum := c.r * 0.299 + c.g * 0.587 + c.b * 0.114
+	var gray := Color(lum, lum, lum, c.a)
+	var out := gray.lerp(c, skin.sat)
+	out.r = clampf((out.r - 0.5) * skin.contrast + 0.5, 0.0, 1.0) * skin.bright
+	out.g = clampf((out.g - 0.5) * skin.contrast + 0.5, 0.0, 1.0) * skin.bright
+	out.b = clampf((out.b - 0.5) * skin.contrast + 0.5, 0.0, 1.0) * skin.bright
+	return out
 
 
 ## Mort : animation de chute, et plus de contour (ni liseré ennemi, ni lueur d'ultime) sur le corps au sol.
@@ -500,6 +568,7 @@ func _toon(mesh_instance: MeshInstance3D, with_outline: bool) -> void:
 		mat.rim_enabled = true
 		mat.rim = 0.25
 		mat.rim_tint = 0.6
+		_skinnable.append(mat)
 		if with_outline:
 			mat.next_pass = _outline
 			_outlined.append(mat)

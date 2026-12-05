@@ -110,7 +110,7 @@ class WaveNode extends MeshInstance3D:
 			if along < -1.6 or along > 0.8 or absf(rel.dot(side)) > data.width * 0.5 or rel.y < -1.0 or rel.y > data.height:
 				continue
 			_hit.append(node)
-			hero.deal_damage(node, data.damage, node.aim_point())
+			hero.deal_damage(node, data.damage, node.aim_point(), false, data.display_name)
 			if node.has_method("knockback"):
 				node.knockback(dir * data.knockback + Vector3.UP * 5.0)
 			if node.has_method("apply_slow"):

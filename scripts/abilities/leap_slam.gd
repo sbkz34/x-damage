@@ -60,7 +60,7 @@ func _slam() -> void:
 		if dist > data.radius or absf(p.y) > 3.0:
 			continue
 		var ratio := lerpf(1.0, data.min_damage_ratio, dist / data.radius)
-		hero.deal_damage(node, roundi(data.damage * ratio), node.aim_point())
+		hero.deal_damage(node, roundi(data.damage * ratio), node.aim_point(), false, data.display_name)
 		if node.has_method("knockback"):
 			var out: Vector3 = Vector3(p.x, 0.0, p.z).normalized() if dist > 0.1 else hero.forward_flat()
 			node.knockback(out * data.knockback * ratio + Vector3.UP * 6.0)

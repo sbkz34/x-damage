@@ -174,7 +174,7 @@ func _explode() -> void:
 			continue # protégé par un mur
 		var ratio := lerpf(1.0, data.min_damage_ratio, dist / data.radius)
 		if is_instance_valid(thrower):
-			thrower.deal_damage(node, roundi(data.damage * ratio), point)
+			thrower.deal_damage(node, roundi(data.damage * ratio), point, false, data.display_name)
 		if data.knockback > 0.0 and node.has_method("knockback"):
 			# Projection hors du souffle (Bulle-rebond)
 			var away := point - center

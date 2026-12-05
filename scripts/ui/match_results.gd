@@ -101,9 +101,49 @@ func _draw_view() -> void:
 		_view.draw_string(font, Vector2(tx + 14, ty + 24), tiles[i][0], HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1, 1, 1, 0.7))
 		_view.draw_string(font, Vector2(tx + 14, ty + 56), tiles[i][1], HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Color.WHITE)
 
+	_draw_progress(font, Rect2(x, 512, 376, 96))
+
 	# Colonne de droite : tableau complet
 	var table_x := x + 420.0
 	ScoreTable.draw(_view, font, Rect2(table_x, 120, s.x - table_x - 40, s.y - 220), stats, viewer)
+
+
+## Progression gagnée pendant la partie : XP (qui défile), niveau du compte (montée de niveau mise
+## en avant), défis réussis et tenues débloquées.
+func _draw_progress(font: Font, r: Rect2) -> void:
+	var sum: Dictionary = Profile.last_summary
+	if sum.is_empty():
+		return
+	_panel(r, Color(0.12, 0.1, 0.2, 0.9))
+	_view.draw_rect(Rect2(r.position, Vector2(6, r.size.y)), YELLOW)
+	var k := clampf((_t - 0.6) / 1.4, 0.0, 1.0) # l'XP défile pendant 1,4 s
+	var shown := roundi(sum.gained * k)
+	_view.draw_string(font, r.position + Vector2(20, 34), "+%d XP" % shown, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, YELLOW)
+	var before: int = Profile.account_xp - int(sum.gained)
+	var info: Array = Profile.level_info(before + shown)
+	var up: bool = info[0] > int(sum.level_before)
+	_view.draw_string(font, r.position + Vector2(20, 34), ("NIVEAU %d  ▲" if up else "NIVEAU %d") % info[0],
+		HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 40, 18, Color(0.4, 1.0, 0.55) if up else Color.WHITE)
+	var bar := Rect2(r.position.x + 20, r.position.y + 46, r.size.x - 40, 10)
+	_view.draw_rect(bar, Color(1, 1, 1, 0.1))
+	_view.draw_rect(Rect2(bar.position, Vector2(bar.size.x * float(info[1]) / maxf(info[2], 1), bar.size.y)), YELLOW)
+	# Une ligne : tenue débloquée, sinon défis réussis, sinon détail de l'XP
+	var line := ""
+	var col := Color(1, 1, 1, 0.75)
+	if not sum.unlocked.is_empty():
+		var u: Array = sum.unlocked[0]
+		var d: Resource = load("res://heroes/%s.tres" % u[0])
+		line = "Tenue débloquée : %s %s !" % [d.display_name, Profile.SKINS[u[1]].name]
+		col = Color(0.4, 1.0, 0.55)
+	elif not sum.completed.is_empty():
+		line = "Défi réussi : " + ", ".join(sum.completed)
+		col = Color(0.4, 1.0, 0.55)
+	else:
+		var parts := []
+		for p in sum.parts.slice(0, 4):
+			parts.append("%s %d" % [p[0], p[1]])
+		line = "  ·  ".join(parts)
+	_view.draw_string(font, r.position + Vector2(20, 82), line, HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 40, 14, col)
 
 
 func _panel(r: Rect2, color: Color) -> void:

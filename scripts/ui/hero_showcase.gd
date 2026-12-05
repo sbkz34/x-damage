@@ -118,6 +118,7 @@ func show_hero(id: String, flourish := true) -> void:
 	var c := Idle.new()
 	h.controller = c
 	h.add_child(c)
+	h.profile_skin = true # le héros porte la tenue choisie par le joueur
 	_world.add_child(h)
 	for g in ["heroes", "damageable", "aim_targets"]:
 		h.remove_from_group(g)
@@ -130,6 +131,12 @@ func show_hero(id: String, flourish := true) -> void:
 	if flourish:
 		h.model.play_power()
 		h.ult_fx.start(1.4, false)
+
+
+## Essayer une tenue sur le héros présenté (écran de progression).
+func preview_skin(skin: String) -> void:
+	if _hero and _hero.model:
+		_hero.model.apply_skin(Profile.SKINS[skin])
 
 
 func dance(on := true) -> void:

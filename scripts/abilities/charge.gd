@@ -62,7 +62,7 @@ func physics_update(delta: float) -> void:
 			continue
 		if center.distance_to(node.aim_point()) <= data.radius:
 			_hit.append(node)
-			hero.deal_damage(node, data.damage, node.aim_point())
+			hero.deal_damage(node, data.damage, node.aim_point(), false, data.display_name)
 			if node.has_method("knockback"):
 				node.knockback(_dir * data.knockback + Vector3.UP * data.knock_up)
 				node.apply_stun(data.stun)

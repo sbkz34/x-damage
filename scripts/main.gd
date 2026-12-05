@@ -15,6 +15,7 @@ const Hero := preload("res://scripts/player/hero.gd")
 const CameraRig := preload("res://scripts/player/camera_rig.gd")
 const TargetDummy := preload("res://scripts/world/target_dummy.gd")
 const HealthPack := preload("res://scripts/world/health_pack.gd")
+const MatchTracker := preload("res://scripts/core/match_tracker.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const PerfOverlay := preload("res://scripts/ui/perf_overlay.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
@@ -58,6 +59,7 @@ func _ready() -> void:
 
 	Game.player_team = 0
 	hero = _make_hero(0, "Toi", Game.player_hero)
+	hero.profile_skin = true
 	hero.name = "Hero"
 	hero.position = Vector3(0, 0, 20)
 	add_child(hero)
@@ -173,6 +175,11 @@ func _setup_match() -> void:
 	stats = MatchStats.new()
 	stats.setup(mode)
 	mode.add_child(stats)
+	# Progression : suivi du joueur (les packs de santé sont posés juste après, d'où le différé)
+	var tracker := MatchTracker.new()
+	tracker.name = "MatchTracker"
+	add_child(tracker)
+	tracker.setup.call_deferred(hero, mode, stats)
 	scoreboard = Scoreboard.new()
 	scoreboard.stats = stats
 	scoreboard.mode = mode

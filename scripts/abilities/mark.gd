@@ -26,5 +26,5 @@ func _on_activate() -> void:
 	if victim.has_method("take_hit") and Teams.are_enemies(hero, victim):
 		if victim.has_method("mark"):
 			victim.mark(data.duration)
-		hero.deal_damage(victim, data.damage, end)
+		hero.deal_damage(victim, data.damage, end, false, data.display_name)
 		Sfx.play_3d(hero, "dart_hit", end, -2.0)

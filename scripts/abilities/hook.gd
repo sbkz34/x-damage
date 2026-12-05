@@ -115,7 +115,7 @@ func _sweep(a: Vector3, b: Vector3) -> Node3D:
 
 func _catch(victim: Node3D) -> void:
 	_pos = victim.aim_point()
-	hero.deal_damage(victim, data.damage, _pos)
+	hero.deal_damage(victim, data.damage, _pos, false, data.display_name)
 	Sfx.play_3d(hero, "punch_hit", _pos, -2.0)
 	_state = State.BACK
 	if victim.has_method("pull_to") and not victim.data.steady:

@@ -496,19 +496,81 @@ func _draw_center(c: Control, font: Font) -> void:
 			if _hero_hint() != "":
 				parts.append(_hero_hint())
 			_text_centered(c, font, center + Vector2(0, -36), "  ·  ".join(parts), 16, Color(1, 1, 1, 0.8))
-		if rig.view == CameraRig.View.KILLCAM:
-			var killer: Node = mode.killer_of(player)
-			var by: String = (" PAR " + killer.display_name.to_upper()) if killer and killer != player else ""
-			_panel_text(c, font, Vector2(center.x, c.size.y - 190), "ÉLIMINÉ" + by, 30, Teams.RED.lightened(0.2))
-			if killer and killer.get("hp") != null and killer.alive:
-				_text_centered(c, font, Vector2(center.x, c.size.y - 152), "%s  ·  %d PV restants" % [killer.data.display_name, killer.hp], 18, Color(1, 1, 1, 0.85))
-		else:
+		# Récap de mort pendant toute l'attente ; en vue spectateur, le nom de l'allié suivi passe au-dessus
+		var top := _draw_death_recap(c, font)
+		if rig.view != CameraRig.View.KILLCAM:
 			var who: String = rig.spectated.display_name if rig.spectated else "aucun allié en vie"
-			_panel_text(c, font, Vector2(center.x, c.size.y - 190), "SPECTATEUR  ·  " + who.to_upper(), 24, Teams.BLUE.lightened(0.3))
-			_text_centered(c, font, Vector2(center.x, c.size.y - 152), Controls.hint("LB / RB : changer d'allié", "◀  ▶ : changer d'allié"), 16, Color(1, 1, 1, 0.75))
+			_panel_text(c, font, Vector2(center.x, top - 46), "SPECTATEUR  ·  " + who.to_upper(), 22, Teams.BLUE.lightened(0.3))
+			_text_centered(c, font, Vector2(center.x, top - 14), Controls.hint("LB / RB : changer d'allié", "◀  ▶ : changer d'allié"), 15, Color(1, 1, 1, 0.75))
 
 
 ## Très grand chiffre de compte à rebours, qui « tape » au début de chaque seconde.
+## Récap de mort (pendant la caméra de mort) : qui t'a éliminé et avec quoi, PV restants du tueur,
+## puis les dégâts reçus de chaque ennemi pendant les 10 dernières secondes, détaillés par arme ou capacité.
+func _draw_death_recap(c: Control, font: Font) -> float:
+	var recap: Dictionary = player.death_recap
+	var killer: Node = recap.get("killer")
+	if not is_instance_valid(killer):
+		killer = null
+	var lines: Array = recap.get("lines", [])
+	var shown := mini(lines.size(), 4)
+	var w := 640.0
+	var row_h := 44.0
+	var h := 112.0 + shown * row_h
+	var x := (c.size.x - w) * 0.5
+	var y := c.size.y - 118.0 - h # au-dessus de la barre de vie du HUD
+	_parallelogram(c, Rect2(x, y, w, h), Color(0.05, 0.03, 0.08, 0.82), 16)
+	_parallelogram(c, Rect2(x, y, w, 5), Teams.RED, 16)
+	# Titre : par qui, et le coup fatal
+	var title := "ÉLIMINÉ"
+	if killer and killer != player:
+		title += " PAR " + killer.display_name.to_upper()
+	c.draw_string(font, Vector2(x + 30, y + 40), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 28, Teams.RED.lightened(0.25))
+	if killer and killer != player and killer.get("hp") != null:
+		var state := "%d PV restants" % killer.hp if killer.alive else "éliminé depuis"
+		c.draw_string(font, Vector2(x + 30, y + 40), "%s  ·  %s" % [killer.data.display_name, state], HORIZONTAL_ALIGNMENT_RIGHT,
+			w - 60, 16, Color(1, 1, 1, 0.75))
+	var final_src: String = recap.get("final_source", "")
+	if final_src != "":
+		var fatal := "Coup fatal : " + final_src
+		var col := Color(1, 1, 1, 0.9)
+		if recap.get("final_headshot", false):
+			fatal += "   ◎ tir à la tête"
+			col = Color(1.0, 0.55, 0.15)
+		c.draw_string(font, Vector2(x + 30, y + 68), fatal, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, col)
+	c.draw_string(font, Vector2(x + 30, y + 98), "DÉGÂTS REÇUS  ·  10 DERNIÈRES SECONDES", HORIZONTAL_ALIGNMENT_LEFT, -1, 13,
+		Color(1, 1, 1, 0.5))
+	c.draw_string(font, Vector2(x + 30, y + 98), "TOTAL %d" % int(recap.get("total", 0)), HORIZONTAL_ALIGNMENT_RIGHT, w - 60, 13,
+		Color(1, 1, 1, 0.5))
+	var max_total := 1.0
+	for l in lines:
+		max_total = maxf(max_total, l.total)
+	for i in shown:
+		var l: Dictionary = lines[i]
+		var ry := y + 112.0 + i * row_h
+		var who: Node = l.attacker if is_instance_valid(l.attacker) else null
+		var name: String = who.display_name if who else "Zone ennemie"
+		var col := Teams.RED.lightened(0.3) if who == killer else Color(1, 1, 1, 0.9)
+		c.draw_string(font, Vector2(x + 30, ry + 18), name, HORIZONTAL_ALIGNMENT_LEFT, 150, 18, col)
+		var bar_x := x + 190
+		var bar_w: float = 300.0 * l.total / max_total
+		c.draw_rect(Rect2(bar_x, ry + 6, 300, 14), Color(1, 1, 1, 0.08))
+		c.draw_rect(Rect2(bar_x, ry + 6, bar_w, 14), Teams.RED if who == killer else Teams.RED.darkened(0.35))
+		c.draw_string(font, Vector2(bar_x + 312, ry + 19), str(l.total), HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
+		if l.heads > 0:
+			c.draw_string(font, Vector2(bar_x + 376, ry + 19), "◎×%d" % l.heads, HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
+				Color(1.0, 0.55, 0.15))
+		# Détail par source, sous la barre
+		var parts := []
+		var srcs: Dictionary = l.sources
+		var keys := srcs.keys()
+		keys.sort_custom(func(a: String, b: String) -> bool: return srcs[a] > srcs[b])
+		for k in keys:
+			parts.append("%s %d" % [k, srcs[k]])
+		c.draw_string(font, Vector2(bar_x, ry + 38), "  ·  ".join(parts), HORIZONTAL_ALIGNMENT_LEFT, 410, 13, Color(1, 1, 1, 0.6))
+	return y
+
+
 func _big_number(c: Control, font: Font, p: Vector2, seconds: float) -> void:
 	var n := maxi(1, ceili(seconds))
 	var frac := seconds - floorf(seconds) if seconds > 0.0 else 0.0

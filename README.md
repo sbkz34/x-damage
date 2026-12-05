@@ -4,6 +4,24 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3o : récap de mort, progression, défis du jour et tenues
+
+- **Récap de mort**, affiché pendant toute l'attente de la réapparition, au-dessus de la barre de vie :
+  - qui t'a éliminé, ses PV restants, et le coup fatal (arme ou capacité, tir à la tête) ;
+  - les dégâts reçus de chaque ennemi pendant les 10 dernières secondes, avec une barre, le détail par arme ou capacité et les tirs à la tête.
+  - Chaque dégât porte maintenant sa source (`deal_damage(..., source)`). Les héros gardent un journal des coups reçus (`death_recap`).
+- **Progression** (autoload `Profile`, `user://profile.cfg`). Seules les parties 4v4 comptent.
+  - **Niveau du compte** : XP de participation (200), victoire (150), éliminations (×25), assistances (×10), dégâts (÷40), soins (÷30), secondes sur l'objectif (×2), et 400 par défi réussi.
+  - **Maîtrise des héros** (niveaux 1 à 10) : l'XP de la partie est répartie selon le temps joué avec chaque héros.
+  - **Défis du jour** : trois défis tirés d'une liste de 15, les mêmes toute la journée, renouvelés à minuit. Certains sont limités à un rôle ou à un héros.
+  - Suivi en partie : `scripts/core/match_tracker.gd` (les packs de santé émettent `picked`).
+- **Tenues** : Crépuscule (maîtrise 2), Bronze (5) et Or (10). Le corps est recoloré à partir de sa texture (saturation, luminosité et contraste en natif, en cache), les accessoires à partir de leurs couleurs par sommet, et le liseré de lumière est renforcé pour les tenues métalliques. Le héros du joueur, la vitrine du menu et le choix des héros portent la tenue équipée.
+- **Écrans** :
+  - menu principal : bouton « PROGRESSION · NIVEAU N · DÉFIS x/3 » ;
+  - écran Progression : niveau, défis du jour avec leur avancement, et maîtrise des 7 héros. On peut essayer une tenue verrouillée sur la vitrine, mais elle ne s'équipe qu'une fois débloquée ;
+  - écran de fin : XP qui défile, montée de niveau, défi réussi ou tenue débloquée.
+- Tests : `tests/death_recap_test.gd` et `tests/progression_test.gd`, qui restaurent le profil réel. Captures : `tests/shots_progression.gd` et `tests/shots_results_xp.gd`.
+
 ## Phase 3n : nouveau menu des options
 
 - **Six onglets** (LB / RB, ou toucher l'onglet) : Visée, Tactile, Caméra, Graphismes, Son, Jeu.

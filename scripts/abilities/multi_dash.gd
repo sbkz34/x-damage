@@ -66,4 +66,4 @@ func _damage_contacts() -> void:
 			continue
 		if center.distance_to(node.aim_point()) <= data.radius:
 			_hit.append(node)
-			hero.deal_damage(node, data.damage, node.aim_point())
+			hero.deal_damage(node, data.damage, node.aim_point(), false, data.display_name)

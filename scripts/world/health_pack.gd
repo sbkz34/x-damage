@@ -7,6 +7,8 @@ extends Node3D
 const Palette := preload("res://scripts/core/palette.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
 
+signal picked(hero: Node)
+
 const SMALL_HEAL := 75
 const BIG_HEAL := 150
 const SMALL_RESPAWN := 10.0
@@ -140,6 +142,7 @@ func _physics_process(delta: float) -> void:
 
 func _take(h: Node) -> void:
 	h.heal(heal_amount())
+	picked.emit(h)
 	_respawn_left = BIG_RESPAWN if big else SMALL_RESPAWN
 	_ring_mat.albedo_color = Color(0.35, 0.38, 0.45)
 	_beam_mat.albedo_color.a = 0.0

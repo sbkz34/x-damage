@@ -243,7 +243,7 @@ func _melee() -> void:
 			continue
 		if finisher:
 			# Crochet : plus de dégâts, repousse
-			hero.deal_damage(node, roundi(data.damage * data.combo_finisher * hero.weapon_damage_mult()), node.aim_point())
+			hero.deal_damage(node, roundi(data.damage * data.combo_finisher * hero.weapon_damage_mult()), node.aim_point(), false, data.display_name)
 			if node.has_method("knockback"):
 				node.knockback(Vector3(to.x, 0.0, to.z).normalized() * 7.0 + Vector3.UP * 3.0)
 			show_impact(node.aim_point() - to.normalized() * 0.3)
@@ -263,7 +263,7 @@ func apply_hit(collider: Object, at: Vector3, dir := Vector3.ZERO) -> void:
 	elif collider.has_method("take_hit"):
 		var head: bool = data.headshot_mult > 1.0 and dir != Vector3.ZERO and collider.has_method("is_head_hit") \
 			and Teams.are_enemies(hero, collider) and collider.is_head_hit(at, dir)
-		hero.deal_damage(collider, roundi(data.damage * hero.weapon_damage_mult() * (data.headshot_mult if head else 1.0)), at, head)
+		hero.deal_damage(collider, roundi(data.damage * hero.weapon_damage_mult() * (data.headshot_mult if head else 1.0)), at, head, data.display_name)
 		if data.hit_slow > 0.0 and collider.has_method("apply_slow") and Teams.are_enemies(hero, collider):
 			collider.apply_slow(data.hit_slow, data.hit_slow_time)
 	if data.splash_radius > 0.0:
@@ -273,7 +273,7 @@ func apply_hit(collider: Object, at: Vector3, dir := Vector3.ZERO) -> void:
 			var dist := at.distance_to(node.aim_point())
 			if dist <= data.splash_radius:
 				var ratio := data.splash_ratio * (1.0 - 0.5 * dist / data.splash_radius)
-				hero.deal_damage(node, roundi(data.damage * ratio), node.aim_point())
+				hero.deal_damage(node, roundi(data.damage * ratio), node.aim_point(), false, data.display_name)
 	show_impact(at)
 	if data.impact_sound != "":
 		Sfx.play_3d(hero.get_parent(), data.impact_sound, at, data.impact_volume_db)

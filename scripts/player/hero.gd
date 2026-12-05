@@ -48,6 +48,14 @@ const LAYER_SPAWN_RED := 32
 
 var data: HeroData
 var team := 0
+var profile_skin := false ## héros du joueur : porte la tenue choisie dans la progression
+var dealing_source := "" ## arme ou capacité du coup en cours (lu par la victime)
+var dealing_headshot := false
+## Coups reçus récemment : [temps ms, attaquant, dégâts, source, tête ?] (pour le récap de mort)
+var _damage_log: Array = []
+## Récap de la dernière mort (voir _build_death_recap)
+var death_recap := {}
+const RECAP_WINDOW_MS := 10000
 var last_hit_headshot := false ## le dernier coup infligé était un tir à la tête
 var _head_bone := -2
 var display_name := "" ## nom affiché (fil des éliminations, au-dessus de la tête)
@@ -416,12 +424,17 @@ func ult_ratio() -> float:
 
 ## Point d'entrée unique des dégâts infligés par ce héros : pas de tir ami, charge l'ultime,
 ## confirme la touche.
-func deal_damage(target: Object, amount: int, at: Vector3, headshot := false) -> void:
+## `source` : nom de l'arme ou de la capacité (pour le récap de mort de la victime).
+func deal_damage(target: Object, amount: int, at: Vector3, headshot := false, source := "") -> void:
 	if not Teams.are_enemies(self, target) or target.get("safe") == true:
 		return
 	if _buff_t > 0.0:
 		amount = roundi(amount * _buff_damage)
+	dealing_source = source
+	dealing_headshot = headshot
 	var killed: bool = target.take_hit(amount, at, self)
+	dealing_source = ""
+	dealing_headshot = false
 	last_hit_headshot = headshot
 	if headshot:
 		headshot_hit.emit(target, killed)
@@ -494,6 +507,7 @@ func take_hit(amount: int, _at: Vector3, attacker: Node = null) -> bool:
 	shield -= absorbed
 	amount -= absorbed
 	hp = maxi(0, hp - amount)
+	_log_damage(amount + absorbed, attacker)
 	damaged.emit(amount + absorbed, attacker)
 	if blocked > 0:
 		_on_parry(blocked, attacker)
@@ -503,8 +517,51 @@ func take_hit(amount: int, _at: Vector3, attacker: Node = null) -> bool:
 	return false
 
 
+func _log_damage(amount: int, attacker: Node) -> void:
+	if amount <= 0:
+		return
+	var now := Time.get_ticks_msec()
+	var src: String = attacker.get("dealing_source") if attacker and attacker.get("dealing_source") != null else ""
+	var head: bool = attacker.get("dealing_headshot") == true if attacker else false
+	_damage_log.append([now, attacker, amount, src, head])
+	while _damage_log.size() > 0 and now - int(_damage_log[0][0]) > RECAP_WINDOW_MS:
+		_damage_log.pop_front()
+
+
+## Récap de mort : le coup fatal (attaquant, arme ou capacité, tête ?) et, par ennemi, les dégâts
+## reçus pendant les 10 dernières secondes (détaillés par source), du plus au moins dangereux.
+func _build_death_recap(killer: Node) -> Dictionary:
+	var now := Time.get_ticks_msec()
+	var per := {}
+	for e in _damage_log:
+		if now - int(e[0]) > RECAP_WINDOW_MS:
+			continue
+		var who: Node = e[1] if is_instance_valid(e[1]) else null
+		var key: Variant = who if who else "zone"
+		if not per.has(key):
+			per[key] = {attacker = who, total = 0, sources = {}, heads = 0}
+		var line: Dictionary = per[key]
+		line.total += int(e[2])
+		var src: String = e[3] if e[3] != "" else ("Zone ennemie" if who == null else "Capacité")
+		line.sources[src] = int(line.sources.get(src, 0)) + int(e[2])
+		if e[4]:
+			line.heads += 1
+	var lines := per.values()
+	lines.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.total > b.total)
+	var last: Array = _damage_log.back() if _damage_log.size() > 0 else []
+	return {
+		killer = killer,
+		final_source = (last[3] if last.size() > 0 and last[3] != "" else ""),
+		final_headshot = last.size() > 0 and last[4] == true,
+		lines = lines,
+		total = lines.reduce(func(acc: int, l: Dictionary) -> int: return acc + l.total, 0),
+	}
+
+
 func _die(killer: Node) -> void:
 	Game.mark("mort de " + display_name)
+	death_recap = _build_death_recap(killer)
+	_damage_log.clear()
 	alive = false
 	_mark_t = 0.0
 	if ult_fx:
@@ -846,6 +903,8 @@ func _build_body() -> void:
 		model.hero = self
 		add_child(model)
 		model.setup(data.model_scene, data.outfit_script)
+		if profile_skin:
+			model.apply_skin(Profile.SKINS[Profile.skin_for(data.resource_path.get_file().get_basename())])
 		model.position.y = data.model_lift
 		model.scale = Vector3.ONE * data.model_scale
 		return

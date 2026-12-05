@@ -4,6 +4,7 @@ extends Control
 ## Navigable à la manette (croix ou stick, A pour valider) et au doigt.
 
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
+const ProgressionScreen := preload("res://scripts/ui/progression_screen.gd")
 const HeroSelect := preload("res://scripts/ui/hero_select.gd")
 const Showcase := preload("res://scripts/ui/hero_showcase.gd")
 const MUSIC := "res://assets/music/menu_loop.ogg"
@@ -18,6 +19,7 @@ var _options: CanvasLayer
 var _select: Control
 var _pending_mode := ""
 var _first_button: Button
+var _progress_button: Button
 var _showcase: Control
 var _shown := 0
 var _cycle_t := 0.0
@@ -30,8 +32,8 @@ func _ready() -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 	var box := VBoxContainer.new()
-	box.position = Vector2(110, 214)
-	box.add_theme_constant_override("separation", 10)
+	box.position = Vector2(110, 196)
+	box.add_theme_constant_override("separation", 6)
 	add_child(box)
 	var play := _button("PARTIE 4v4  ·  POINT DE CONTRÔLE", func() -> void: _choose_hero("match", "point"))
 	box.add_child(play)
@@ -40,11 +42,14 @@ func _ready() -> void:
 	box.add_child(_button("ENTRAÎNEMENT", func() -> void: _choose_hero("training")))
 	_difficulty_button = _button("", _cycle_difficulty)
 	box.add_child(_difficulty_button)
+	_progress_button = _button("", _open_progression)
+	box.add_child(_progress_button)
 	box.add_child(_button("OPTIONS", func() -> void: _options.call("_toggle")))
 	box.add_child(_button("REVOIR L'INTRO", func() -> void:
 		Game.force_intro = true
 		get_tree().change_scene_to_file("res://scenes/intro.tscn")))
 	_refresh_difficulty()
+	_refresh_progress()
 
 	var hint := Label.new()
 	hint.text = "Croix : choisir  ·  A : valider  ·  Start : options"
@@ -165,11 +170,11 @@ func _button(text: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(520, 58)
-	b.add_theme_font_size_override("font_size", 26)
+	b.custom_minimum_size = Vector2(520, 54)
+	b.add_theme_font_size_override("font_size", 24)
 	var normal := StyleBoxFlat.new()
 	normal.bg_color = Color(1, 1, 1, 0.05)
-	normal.set_content_margin_all(14)
+	normal.set_content_margin_all(12)
 	normal.skew = Vector2(0.18, 0)
 	var focus := normal.duplicate()
 	focus.bg_color = Color(YELLOW, 0.92)
@@ -183,3 +188,23 @@ func _button(text: String, action: Callable) -> Button:
 	b.pressed.connect(func() -> void: Sfx.play_2d(self, "ui_ok", -6.0))
 	b.pressed.connect(action)
 	return b
+
+
+func _refresh_progress() -> void:
+	var done: int = Profile.daily.get("list", []).filter(func(c: Dictionary) -> bool: return c.done).size()
+	_progress_button.text = "PROGRESSION  ·  NIVEAU %d  ·  DÉFIS %d/3" % [Profile.account_level(), done]
+
+
+## Écran de progression (niveau, défis du jour, maîtrise et tenues des héros).
+func _open_progression() -> void:
+	var screen := ProgressionScreen.new()
+	_showcase.visible = false
+	_hero_name.visible = false
+	_hero_role.visible = false
+	screen.closed.connect(func() -> void:
+		_showcase.visible = true
+		_hero_name.visible = true
+		_hero_role.visible = true
+		_refresh_progress()
+		_progress_button.grab_focus())
+	add_child(screen)
