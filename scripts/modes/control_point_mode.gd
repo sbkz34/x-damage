@@ -49,6 +49,9 @@ var _respawn_left := {} ## héros -> secondes avant réapparition
 var _killers := {} ## héros -> auteur de la dernière élimination
 var _hold_spots := {} ## héros -> [position visée, temps restant] (bots)
 var _rng := RandomNumberGenerator.new()
+## Postes hors du point fournis par la carte, par équipe : nom → positions (voir FeteForaine.bot_posts).
+var bot_posts: Array = [{}, {}]
+var _posts := {} ## bot → [position, temps restant] quand il tient un poste hors du point
 
 
 func setup(all_heroes: Array[Node]) -> void:
@@ -138,15 +141,61 @@ func killer_of(h: Node) -> Node:
 
 
 ## Où un bot doit aller : sur le point, à une place qui lui est propre pour ne pas s'empiler.
+## Où va un bot. La plupart du temps sur le point (un emplacement au hasard, renouvelé toutes les 2 à 4 s),
+## mais pas tous : la tireuse d'élite prend souvent le toit du chamboule-tout, les autres tiennent parfois
+## la piste ou la sortie de l'allée. Un bot à son poste revient sur le point si l'adversaire le prend
+## sans que personne de son équipe ne le conteste.
 func bot_goal(h: Node) -> Vector3:
+	var post: Array = _posts.get(h, [])
+	if not post.is_empty():
+		post[1] -= 0.1
+		if post[1] > 0.0 and not _point_needs_help(h):
+			return post[0]
+		_posts.erase(h)
 	var spot: Array = _hold_spots.get(h, [Vector3.ZERO, 0.0])
 	spot[1] -= 0.1
 	if spot[1] <= 0.0:
 		var a := _rng.randf() * TAU
 		var r := _rng.randf_range(0.5, RADIUS - 1.0)
 		spot = [POINT + Vector3(cos(a) * r, 0.0, sin(a) * r), _rng.randf_range(2.0, 4.0)]
+		_hold_spots[h] = spot
+		var chosen := _pick_post(h)
+		if not chosen.is_empty():
+			_posts[h] = chosen
+			return chosen[0]
 	_hold_spots[h] = spot
 	return spot[0]
+
+
+## Tire au sort un poste hors du point (ou rien) : [position, durée].
+func _pick_post(h: Node) -> Array:
+	var posts: Dictionary = bot_posts[h.team] if h.team < bot_posts.size() else {}
+	if posts.is_empty() or phase != Phase.PLAYING or _point_needs_help(h):
+		return []
+	var sniper: bool = h.data.scope_fov > 0.0
+	var ranged_dps: bool = h.data.role == HeroData.Role.DPS and h.weapon.data.kind != WeaponData.Kind.MELEE
+	var chance := 0.55 if sniper else (0.14 if ranged_dps else 0.05)
+	if _rng.randf() > chance:
+		return []
+	var kind: String
+	if sniper:
+		kind = "perch" if _rng.randf() < 0.7 else "rink"
+	else:
+		kind = ["flank", "rink", "perch"][_rng.randi_range(0, 2)] if ranged_dps else ["flank", "rink"][_rng.randi_range(0, 1)]
+	var list: Array = posts.get(kind, [])
+	if list.is_empty():
+		return []
+	var p: Vector3 = list[_rng.randi_range(0, list.size() - 1)]
+	return [p + Vector3(_rng.randf_range(-0.6, 0.6), 0.0, _rng.randf_range(-0.6, 0.6)),
+		_rng.randf_range(18.0, 32.0) if sniper else _rng.randf_range(8.0, 15.0)]
+
+
+## Le point est (ou va être) pris par l'adversaire et personne de l'équipe n'y est.
+func _point_needs_help(h: Node) -> bool:
+	if phase != Phase.PLAYING:
+		return false
+	var enemy := 1 - int(h.team)
+	return on_point[h.team] == 0 and (on_point[enemy] > 0 or owner_team == enemy)
 
 
 func _reset_round(first: bool) -> void:

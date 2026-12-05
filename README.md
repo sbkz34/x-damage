@@ -4,6 +4,21 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3j : packs de santé et nouveaux endroits
+
+- **Packs de santé** (`scripts/world/health_pack.gd`) : on les prend en passant dessus, seulement s'il manque des PV. Petit pack : +75 PV, de retour au bout de 10 s. Grand pack : +150 PV, de retour au bout de 15 s. Une colonne de lumière (verte, ou dorée pour le grand) les signale de loin. Pendant l'attente, une croix fantôme grandit jusqu'au retour du pack.
+  - **Fête foraine** (8 packs, rien sur le point) : un grand pack dans le train fantôme, et des petits dans l'allée des stands, sur la piste d'autos tamponneuses et entre le chamboule-tout et la piste.
+  - **Port des Mouettes** (8 packs) : un grand pack au fond du parc à conteneurs, et des petits sur le quai de chargement, derrière la capitainerie et à l'entrée du parc.
+  - À l'entraînement : un petit et un grand pack près du départ.
+- **Nouveaux endroits de la Fête foraine** :
+  - **Le train fantôme se traverse** : la porte côté chemin central mène à un couloir sombre (cercueil au centre, pierre tombale, fantômes), avec une sortie vers l'allée des stands côté base. C'est une route de contournement en combat rapproché, avec le grand pack à l'intérieur.
+  - **Le toit du chamboule-tout** est accessible par un escalier le long du stand. C'est un poste en hauteur (3,4 m) face au point, avec des caisses comme abri.
+- **Bots** : tous ne vont plus sur le point.
+  - La tireuse d'élite prend souvent le toit du chamboule-tout. Les autres tiennent parfois la piste ou la sortie de l'allée, et reviennent sur le point si l'adversaire le prend sans être contesté.
+  - Un bot mal en point (moins de 45 % de ses PV, ou 60 % sans ennemi en vue) va chercher le pack le plus proche à moins de 30 m.
+  - Mesure sur des parties de 2 min (`tests/bot_spread_test.gd`) : 8 à 27 % du temps sur ces postes, 7 à 13 packs ramassés.
+- Tests : `tests/health_pack_test.gd` et `tests/map_places_test.gd`. Ce dernier vérifie que les packs et les postes sont accessibles depuis chaque base, qu'un bot monte sur le toit, et qu'un bot blessé traverse le train fantôme pour se soigner (ajouter `-- convoy` pour le Port des Mouettes). Captures : `tests/shots_places.gd`.
+
 ## Phase 3i : Charge étincelle de Mira, troisième aptitude, rééquilibrage de Gong
 
 - **Troisième emplacement d'aptitude** (facultatif, `ability_3` dans `HeroData`) : clic du stick droit (**R3**), touche **F** au clavier, ou icône du HUD sur écran tactile. L'icône et la ligne de la fiche n'apparaissent que si le héros en a une. Les bots s'en servent aussi.

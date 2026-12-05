@@ -14,6 +14,7 @@ const PointMarker := preload("res://scripts/world/point_marker.gd")
 const Hero := preload("res://scripts/player/hero.gd")
 const CameraRig := preload("res://scripts/player/camera_rig.gd")
 const TargetDummy := preload("res://scripts/world/target_dummy.gd")
+const HealthPack := preload("res://scripts/world/health_pack.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
 const PerfOverlay := preload("res://scripts/ui/perf_overlay.gd")
 const OptionsMenu := preload("res://scripts/ui/options_menu.gd")
@@ -69,12 +70,14 @@ func _ready() -> void:
 	if Game.mode == "match":
 		_bake_navigation(arena)
 		_setup_match()
+		_add_health_packs(map.health_packs())
 	else:
 		_add_dummy(Vector3(-3, 0, 0), 0.0)
 		_add_dummy(Vector3(3, 0, 0), 0.0)
 		_add_dummy(Vector3(0, 0, -6), 3.5) # mannequin mobile, pour le suivi de cible
 		_add_dummy(Vector3(-18, 2.5, -15), 0.0) # sur la plateforme
 		_add_dummy(Vector3(12, 0, 16), 2.0)
+		_add_health_packs([[Vector3(-5, 0, 15), false], [Vector3(5, 0, 15), true]])
 
 	var hud := Hud.new()
 	hud.hero = hero
@@ -120,6 +123,7 @@ func _setup_match() -> void:
 		mode.set_path(PortMouettes.convoy_path(), PortMouettes.CHECKPOINTS)
 	else:
 		mode = ControlPointMode.new()
+		mode.bot_posts = [FeteForaine.bot_posts(0), FeteForaine.bot_posts(1)]
 	mode.name = "Mode"
 	heroes.append(hero)
 	# Composition de chaque équipe : 1 tank (Brikk ou Bosco), 2 DPS (parmi Zip, Gong et Mira), 1 soutien
@@ -228,6 +232,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _on_settings_changed() -> void:
 	_sun.shadow_enabled = Settings.shadows
+
+
+## Packs de santé de la carte : liste de [position, grand ?].
+func _add_health_packs(list: Array) -> void:
+	for entry in list:
+		var pack := HealthPack.new()
+		pack.big = entry[1]
+		pack.position = entry[0]
+		add_child(pack)
 
 
 func _add_dummy(pos: Vector3, strafe: float) -> void:

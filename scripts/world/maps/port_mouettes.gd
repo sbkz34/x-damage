@@ -10,6 +10,8 @@ extends RefCounted
 ## - à gauche du parcours : le parc à conteneurs (couloirs de contournement, piles de conteneurs) ;
 ## - à droite : l'entrepôt (grand bloc) et son quai de chargement surélevé (rampes, vue sur le rail) ;
 ## - au centre : la capitainerie (petit bâtiment) de chaque côté du rail.
+## Packs de santé (par moitié) : un grand au fond du parc à conteneurs (récompense du contournement),
+## des petits sur le quai de chargement, derrière la capitainerie et à l'entrée du parc.
 ## Décor de fond (sans collision) : la mer de chaque côté, des grues portiques, un cargo, un phare.
 
 const Builder := preload("res://scripts/world/map_builder.gd")
@@ -25,6 +27,21 @@ const SPAWN_OPENINGS := [[-9.0, -5.0, 4.0], [-2.5, 2.5, 5.0], [5.0, 9.0, 4.0]]
 ## Points de passage (fractions du parcours) ; l'arrivée est au bout.
 const CHECKPOINTS := [0.36, 0.68]
 const RAIL_Y := 0.0
+## Packs de santé : [position, grand ?] pour la moitié bleue (+z) ; l'autre moitié est son demi-tour.
+const HEALTH_PACKS_HALF := [
+	[Vector3(-24.0, 0.0, 9.5), true], # parc à conteneurs, entre les piles
+	[Vector3(9.0, 1.5, 24.5), false], # quai de chargement surélevé
+	[Vector3(13.2, 0.0, 3.0), false], # derrière la capitainerie
+	[Vector3(-19.0, 0.0, 25.0), false], # entrée du parc à conteneurs, côté base
+]
+
+
+static func health_packs() -> Array:
+	var out := []
+	for p in HEALTH_PACKS_HALF:
+		out.append(p)
+		out.append([Vector3(-p[0].x, p[0].y, -p[0].z), p[1]])
+	return out
 
 const CONCRETE := Color(0.78, 0.76, 0.72)
 const ASPHALT := Color(0.34, 0.35, 0.4)

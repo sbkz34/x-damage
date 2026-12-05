@@ -3,7 +3,11 @@ extends RefCounted
 ## - centre : le manège, sur une estrade en pente douce ; c'est le point (rayon 4 m) ;
 ## - gauche : l'allée des stands, couloir abrité entre deux rangées de stands ;
 ## - droite : la piste d'autos tamponneuses, surélevée de 1,6 m (rampes côté bases, Zip y monte au double saut) ;
-## - entre chaque base et le point : train fantôme, fontaine, stand de chamboule-tout, caisses ;
+## - entre chaque base et le point : train fantôme (on le traverse : couloir sombre de la porte côté
+##   chemin central jusqu'à une sortie sur l'allée des stands), fontaine, stand de chamboule-tout
+##   (escalier jusqu'à son toit, poste en hauteur face au point), caisses ;
+## - packs de santé : un grand dans le train fantôme, des petits dans l'allée, sur la piste et près
+##   du chamboule-tout (aucun sur le point, pour qu'il faille s'en éloigner pour se soigner).
 ## - bases : une cour fermée avec trois sorties, sous une arche d'entrée.
 ## La carte est symétrique par rapport au plan z = 0 : chaque équipe a la même moitié.
 ## Décor de fond (sans collision) : grande roue, montagnes russes, chapiteau, tour de chute libre, arbres.
@@ -21,6 +25,39 @@ const DECK_Y := 0.4 ## hauteur du plancher du manège
 const SPAWN_FRONT_Z := 36.0 ## façade des bases (sorties)
 ## Sorties de chaque base : [x début, x fin, hauteur] (gauche, arche, droite)
 const SPAWN_OPENINGS := [[-10.0, -7.0, 4.0], [-3.85, 3.85, 5.7], [7.0, 10.0, 4.0]]
+## Packs de santé : [position, grand ?] pour la moitié bleue (+z) ; la moitié rouge est le miroir.
+const HEALTH_PACKS_HALF := [
+	[Vector3(-11.9, 0.0, 19.7), true], # train fantôme, coin intérieur côté point
+	[Vector3(-24.0, 0.0, 15.0), false], # allée des stands
+	[Vector3(28.2, 1.6, 6.0), false], # piste d'autos tamponneuses
+	[Vector3(14.6, 0.0, 15.5), false], # entre le chamboule-tout et la rampe de la piste
+]
+## Postes tenus par les bots en dehors du point (moitié bleue ; miroir pour la rouge) :
+## « perch » = toit du chamboule-tout, « flank » = sortie de l'allée vers le point, « rink » = piste.
+const BOT_POSTS_HALF := {
+	"perch": [Vector3(9.0, 3.4, 21.0), Vector3(11.5, 3.4, 21.4)],
+	"flank": [Vector3(-20.5, 0.0, 9.0), Vector3(-14.0, 0.0, 2.0)],
+	"rink": [Vector3(19.5, 1.6, 3.0), Vector3(21.0, 1.6, 8.0)],
+}
+## Hauteur du toit du chamboule-tout (poste en hauteur)
+const ROOF_Y := 3.4
+
+
+static func health_packs() -> Array:
+	var out := []
+	for p in HEALTH_PACKS_HALF:
+		out.append(p)
+		out.append([Vector3(p[0].x, p[0].y, -p[0].z), p[1]])
+	return out
+
+
+## Postes de la moitié d'une équipe (bleue = 0 en +z).
+static func bot_posts(team: int) -> Dictionary:
+	var s := 1.0 if team == 0 else -1.0
+	var out := {}
+	for k in BOT_POSTS_HALF:
+		out[k] = BOT_POSTS_HALF[k].map(func(v: Vector3) -> Vector3: return Vector3(v.x, v.y, v.z * s))
+	return out
 
 
 ## Zone protégée de la base d'une équipe (bleue en +z, rouge en -z).
@@ -335,13 +372,12 @@ static func _caravan(b: Builder, p: Vector3, color: Color) -> void:
 static func _mid(b: Builder, s: float) -> void:
 	# Train fantôme : grand bâtiment qui bloque la vue entre la base et le point
 	var tp := Vector3(-9, 0, 23 * s)
-	b.box(tp + Vector3(0, 3, 0), Vector3(10, 6, 10), DEEP_PURPLE)
+	_ghost_train_shell(b, tp, s)
 	b.box(tp + Vector3(0, 6.3, 0), Vector3(10.6, 0.6, 10.6), PURPLE, {mat = S, stripes = 9, col = false})
 	b.box(tp + Vector3(-3, 8.2, 3 * s), Vector3(3, 3.4, 3), DEEP_PURPLE, {col = false})
 	b.cyl(tp + Vector3(-3, 10.9, 3 * s), 2.3, 0.1, 2.0, DARK, {col = false, seg = 4, rot = Vector3(0, 45, 0)})
 	b.ball(tp + Vector3(-3, 8.6, 3 * s - 1.55 * s), 0.35, BULB, {mat = G})
-	# Entrée (côté allée centrale) : porte sombre, yeux lumineux, rails
-	b.box(tp + Vector3(5.02, 1.6, 0), Vector3(0.1, 3.2, 3.2), DARK, {col = false})
+	# Entrée (côté chemin central) : yeux lumineux au-dessus de la porte, rails qui entrent
 	for z in [-0.6, 0.6]:
 		b.ball(tp + Vector3(5.08, 4.4, z), 0.22, Color(0.6, 1.0, 0.4), {mat = G, seg = 6})
 	b.box(tp + Vector3(5.1, 3.9, 0), Vector3(0.12, 0.2, 2.6), Color(0.6, 1.0, 0.4), {mat = G, col = false})
@@ -364,8 +400,9 @@ static func _mid(b: Builder, s: float) -> void:
 	b.cyl(fp + Vector3(0, 3.16, 0), 1.2, 1.2, 0.04, WATER, {seg = 16, col = false})
 	b.ball(fp + Vector3(0, 3.55, 0), 0.4, GOLD, {col = false})
 
-	# Chamboule-tout : stand ouvert vers l'allée centrale
+	# Chamboule-tout : stand ouvert vers l'allée centrale ; escalier jusqu'au toit (poste en hauteur)
 	var cp := Vector3(10, 0, 23 * s)
+	_roof_stairs(b, cp, s)
 	b.box(cp + Vector3(2.9, 1.6, 0), Vector3(0.3, 3.2, 6), YELLOW)
 	for z in [-2.9, 2.9]:
 		b.box(cp + Vector3(0, 1.6, z), Vector3(6, 3.2, 0.3), YELLOW, {mat = S, stripes = 3})
@@ -394,6 +431,81 @@ static func _mid(b: Builder, s: float) -> void:
 	_lamp(b, Vector3(-3.4, 0, 18 * s))
 	_lamp(b, Vector3(6.4, 0, 18 * s))
 	_garland(b, Vector3(-3.4, 4.4, 18 * s), Vector3(6.4, 4.4, 18 * s), 0.7)
+
+
+## Train fantôme creux (10 × 10 m, 6 m de haut) : porte à l'est (côté chemin central), sortie à l'ouest
+## vers l'allée des stands, côté base. Dedans : un décor central qui casse les lignes de tir, un
+## plafond bas, des lumières vertes et le grand pack de santé.
+static func _ghost_train_shell(b: Builder, tp: Vector3, s: float) -> void:
+	var t := 0.5
+	var wall := DEEP_PURPLE
+	# Murs côté point et côté base (pleins)
+	for side in [-1.0, 1.0]:
+		b.box(tp + Vector3(0, 3, side * (5.0 - t * 0.5)), Vector3(10, 6, t), wall)
+	# Mur est : porte de 2,6 m au centre (z = tp.z), 3,2 m de haut
+	for zz in [[-4.5, -1.3], [1.3, 4.5]]:
+		var cz: float = (zz[0] + zz[1]) * 0.5
+		b.box(tp + Vector3(5.0 - t * 0.5, 3, cz), Vector3(t, 6, zz[1] - zz[0]), wall)
+	b.box(tp + Vector3(5.0 - t * 0.5, 4.6, 0), Vector3(t, 2.8, 2.6), wall)
+	# Mur ouest : sortie de 2,6 m côté base (z de 1,5 à 4,1 vers la base)
+	var exit_c := 2.8 * s
+	b.box(tp + Vector3(-5.0 + t * 0.5, 3, (1.5 * s + -4.5 * s) * 0.5), Vector3(t, 6, 6.0), wall)
+	b.box(tp + Vector3(-5.0 + t * 0.5, 3, 4.5 * s), Vector3(t, 6, 0.8), wall)
+	b.box(tp + Vector3(-5.0 + t * 0.5, 4.6, exit_c), Vector3(t, 2.8, 2.6), wall)
+	# Plafond intérieur bas et toit plat (le haut du bâtiment)
+	b.box(tp + Vector3(0, 3.6, 0), Vector3(9.2, 0.4, 9.2), DARK.lightened(0.05))
+	b.box(tp + Vector3(0, 5.9, 0), Vector3(10, 0.2, 10), wall, {col = false})
+	# Sol sombre et rails qui serpentent
+	b.box(tp + Vector3(0, 0.01, 0), Vector3(9.0, 0.02, 9.0), Color(0.2, 0.16, 0.26), {col = false})
+	for z in [-0.7, 0.7]:
+		b.box(tp + Vector3(3.2, 0.04, z), Vector3(2.6, 0.08, 0.1), STEEL, {col = false})
+	# Décor central : cercueil dressé et pierre tombale (casse la ligne de vue porte → sortie)
+	var mid := tp + Vector3(-0.6, 0, 0.3 * s)
+	b.box(mid + Vector3(0, 1.3, 0), Vector3(2.6, 2.6, 2.2), DARK_WOOD)
+	b.box(mid + Vector3(1.32, 1.5, 0), Vector3(0.05, 1.8, 0.9), PURPLE, {col = false})
+	b.ball(mid + Vector3(1.36, 2.1, -0.2), 0.12, Color(0.6, 1.0, 0.4), {mat = G, seg = 6, col = false})
+	b.ball(mid + Vector3(1.36, 2.1, 0.2), 0.12, Color(0.6, 1.0, 0.4), {mat = G, seg = 6, col = false})
+	b.box(tp + Vector3(1.6, 0.6, -3.9 * s), Vector3(1.6, 1.2, 0.4), STEEL.darkened(0.2)) # pierre tombale (couvert bas)
+	# Fantômes suspendus et lumières vertes au plafond
+	for p in [Vector3(2.5, 2.95, -2.8), Vector3(-2.8, 2.95, 1.4), Vector3(1.8, 2.95, 3.0)]:
+		var gp := tp + Vector3(p.x, p.y, p.z * s)
+		b.ball(gp, 0.42, CREAM, {col = false, seg = 8})
+		b.box(gp + Vector3(0, -0.45, 0), Vector3(0.75, 0.6, 0.7), CREAM, {col = false})
+		for e in [-0.14, 0.14]:
+			b.ball(gp + Vector3(e, 0.05, 0.38 * s * -1.0), 0.08, DARK, {col = false, seg = 6})
+	for p in [Vector2(3.0, 0), Vector2(-3.0, 0), Vector2(0, 3.2), Vector2(0, -3.2)]:
+		b.ball(tp + Vector3(p.x, 3.35, p.y), 0.18, Color(0.55, 1.0, 0.45), {mat = G, seg = 6, col = false})
+	# Cadres lumineux des deux ouvertures
+	b.box(tp + Vector3(5.05, 3.3, 0), Vector3(0.12, 0.15, 2.8), Color(0.6, 1.0, 0.4), {mat = G, col = false})
+	b.box(tp + Vector3(-5.05, 3.3, exit_c), Vector3(0.12, 0.15, 2.8), Color(0.6, 1.0, 0.4), {mat = G, col = false})
+	b.box(tp + Vector3(-5.1, 4.3, exit_c), Vector3(0.1, 0.7, 2.4), RED, {col = false})
+
+
+## Escalier de bois le long du mur du chamboule-tout côté base, jusqu'à son toit (3,4 m), avec un
+## parapet de caisses face au point. La collision est une rampe lisse sous les marches.
+static func _roof_stairs(b: Builder, cp: Vector3, s: float) -> void:
+	var z := cp.z + 4.0 * s # le long du mur côté base, à l'extérieur
+	var x0 := cp.x - 4.6 # bas de l'escalier
+	var run := 7.2
+	var steps := 12
+	for i in steps:
+		var h := ROOF_Y * (i + 1) / steps
+		var x := x0 + run * (i + 0.5) / steps
+		b.box(Vector3(x, h - 0.12, z), Vector3(run / steps + 0.02, 0.24, 1.7), WOOD if i % 2 == 0 else WOOD.lightened(0.08),
+			{col = false})
+		b.box(Vector3(x, (h - 0.24) * 0.5, z + 0.8 * s), Vector3(run / steps, maxf(h - 0.24, 0.02), 0.1), DARK_WOOD, {col = false})
+	# Rampe de collision (pente d'environ 25°) puis palier contre le bord du toit
+	var angle := rad_to_deg(atan2(ROOF_Y, run))
+	var slope := sqrt(run * run + ROOF_Y * ROOF_Y)
+	b.solid_box(Vector3(x0 + run * 0.5, ROOF_Y * 0.5 - 0.1, z), Vector3(slope, 0.2, 1.7), Vector3(0, 0, angle))
+	b.box(Vector3(cp.x + 3.1, ROOF_Y - 0.1, z), Vector3(1.6, 0.2, 1.7), WOOD.darkened(0.1))
+	# Rampe à main côté vide
+	b.box(Vector3(x0 + run * 0.5, ROOF_Y * 0.5 + 0.85, z + 0.82 * s), Vector3(slope, 0.08, 0.08), RED,
+		{rot = Vector3(0, 0, angle), col = false})
+	# Parapet de caisses au bord du toit côté point (couvert accroupi), avec un passage au milieu
+	for px in [cp.x - 2.2, cp.x + 2.0]:
+		b.box(Vector3(px, ROOF_Y + 0.45, cp.z - 2.85 * s), Vector3(1.7, 0.9, 0.7), WOOD)
+	b.box(Vector3(cp.x + 2.4, ROOF_Y + 0.35, cp.z + 1.2 * s), Vector3(0.9, 0.7, 0.9), DARK_WOOD, {rot = Vector3(0, 25, 0)})
 
 
 # --- allée des stands (flanc gauche) ----------------------------------------------------------

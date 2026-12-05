@@ -40,6 +40,7 @@ var _guard := false ## garde maintenue (Gong)
 var _guard_hold := 0.0
 var _guard_until_reach := false ## garde d'approche : relâchée dès que la cible est à portée
 var _hurt := 0.0 ## dégâts reçus récemment (s'estompe)
+var _pack: Node3D = null ## pack de santé visé quand on est mal en point
 var _rng := RandomNumberGenerator.new()
 
 
@@ -145,6 +146,9 @@ func _think() -> void:
 		_goal = _support_goal(_goal)
 	elif _melee() and target and hero.global_position.distance_to(target.global_position) < 18.0:
 		_goal = target.global_position # corps à corps : on fonce sur la cible
+	var pack := _health_pack()
+	if pack:
+		_goal = pack.global_position
 	agent.target_position = _goal
 
 	_strafe_t -= THINK_INTERVAL
@@ -206,6 +210,27 @@ func _support_goal(default_goal: Vector3) -> Vector3:
 	if back.length() < 0.5:
 		back = Vector3.BACK
 	return follow.global_position + back.normalized() * 4.5
+
+
+## Pack de santé à aller chercher : quand on est mal en point (moins de 45 % des PV, ou 60 % sans
+## ennemi en vue), le pack disponible le plus proche à moins de 30 m. On y va jusqu'à l'avoir pris,
+## ou jusqu'à ce qu'il disparaisse (ramassé par un autre) ou qu'on ait été soigné autrement.
+func _health_pack() -> Node3D:
+	var ratio: float = float(hero.hp) / hero.data.max_hp
+	if is_instance_valid(_pack) and _pack.available() and ratio < 0.9:
+		return _pack
+	_pack = null
+	if ratio >= (0.6 if target == null else 0.45):
+		return null
+	var best := 30.0
+	for p in get_tree().get_nodes_in_group("health_packs"):
+		if not p.available():
+			continue
+		var d: float = hero.global_position.distance_to(p.global_position)
+		if d < best:
+			best = d
+			_pack = p
+	return _pack
 
 
 func _melee() -> bool:
