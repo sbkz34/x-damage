@@ -24,6 +24,8 @@ var _round := 1
 
 func _ready() -> void:
 	_player = AudioStreamPlayer.new()
+	_player.set_meta("clear", true) # reste net quand le son du jeu est étouffé
+	_player.bus = &"Clair"
 	_player.volume_db = 0.0
 	add_child(_player)
 	_last_phase = mode.phase

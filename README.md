@@ -4,6 +4,19 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3k : alerte PV bas
+
+- **À l'écran** (`scripts/ui/low_health_fx.gd`, une couche du HUD sous le reste de l'interface) :
+  - sous 35 % des PV, les bords de l'écran rougissent, de plus en plus fort jusqu'à 8 % ;
+  - sous 25 %, ils pulsent au rythme d'un battement de cœur qui accélère ;
+  - chaque coup reçu fait un court flash rouge sur les bords, quels que soient les PV ;
+  - le centre de l'écran reste dégagé, et tout s'efface en douceur après un soin.
+- **Au son** :
+  - nouvel autoload `AudioMix` (`scripts/core/audio_mix.gd`) avec deux bus. **Monde** (tous les sons du jeu) porte un filtre passe-bas, et sa coupure descend de 20 kHz jusqu'à environ 1,4 kHz quand les PV baissent, avec un volume un peu plus bas. **Clair** (musique, annonces, battement de cœur) n'est pas filtré ;
+  - battement de cœur synthétisé par `tools/make_heartbeat.py` (`assets/sfx/heartbeat_0.ogg`).
+- **Option** : *Options > Alerte PV bas (écran et son)*, activée par défaut.
+- Tests : `tests/low_health_test.gd`. Captures : `tests/shots_low_health.gd`.
+
 ## Phase 3j : packs de santé et nouveaux endroits
 
 - **Packs de santé** (`scripts/world/health_pack.gd`) : on les prend en passant dessus, seulement s'il manque des PV. Petit pack : +75 PV, de retour au bout de 10 s. Grand pack : +150 PV, de retour au bout de 15 s. Une colonne de lumière (verte, ou dorée pour le grand) les signale de loin. Pendant l'attente, une croix fantôme grandit jusqu'au retour du pack.
@@ -531,7 +544,7 @@ En local : Godot 4.7.2, les modèles d'export et le SDK Android, puis
 
 ## Assets
 
-- **Musique** : composée et synthétisée pour le projet par `tools/compose_music.py`. Elle est originale et fait partie du projet, sans aucun échantillon ni soundfont tiers.
+- **Musique et battement de cœur** : composés et synthétisés pour le projet par `tools/compose_music.py` et `tools/make_heartbeat.py`. Elle est originale et fait partie du projet, sans aucun échantillon ni soundfont tiers.
 - **Personnages et animations** : Quaternius, *Universal Base Characters* et *Universal Animation Library* (licence CC0, voir `assets/LICENSE-Quaternius-CC0.txt`). Les personnages et les animations partagent le même squelette, donc pas de retargeting. Seules les 21 animations utilisées sont gardées.
 - **Tenue de Zip** : la texture est générée par `tools/bake_zip_texture.py`, qui repeint les zones du corps dans l'espace UV. `tools/prep_assets.py` prépare le modèle et la bibliothèque d'animations.
 - **Accessoires** (pistolet, casque, rollers) : formes simples fixées aux os, dans `scripts/heroes/visuals/zip_outfit.gd`.

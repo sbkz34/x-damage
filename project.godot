@@ -17,6 +17,7 @@ run/max_fps=120
 Settings="*res://scripts/core/settings.gd"
 Controls="*res://scripts/core/controls.gd"
 Game="*res://scripts/core/game.gd"
+AudioMix="*res://scripts/core/audio_mix.gd"
 Music="*res://scripts/core/music.gd"
 
 [display]

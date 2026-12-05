@@ -43,6 +43,7 @@ func _ready() -> void:
 		_choice("latency_flash", "Flash test de latence", [false, true], ["Non", "Oui"]),
 		_percent("music_volume", "Volume de la musique", 0.0, 1.0, 0.1),
 		_choice("intro_on_launch", "Intro au lancement", [false, true], ["Non", "Oui"]),
+		_choice("low_health_fx", "Alerte PV bas (écran et son)", [false, true], ["Non", "Oui"]),
 		{key = "", label = "Reprendre la partie", action = _toggle},
 		{key = "", label = "Quitter vers le menu principal", action = Game.back_to_menu},
 	]

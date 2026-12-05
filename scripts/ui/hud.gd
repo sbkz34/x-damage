@@ -9,6 +9,7 @@ const YELLOW := Color(1.0, 0.8, 0.0)
 const PINK := Color(1.0, 0.24, 0.43)
 const FloatText := preload("res://scripts/world/float_text.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
+const LowHealthFx := preload("res://scripts/ui/low_health_fx.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 const SKEW := 10.0 ## inclinaison des formes (style « parallélogramme »)
 
@@ -16,6 +17,7 @@ var hero: Node
 
 var _root: Control
 var _crosshair: Crosshair
+var _low_health: Control
 var _health: HealthBar
 var _ammo: AmmoCounter
 var _icons := {} ## slot -> AbilityIcon
@@ -562,6 +564,11 @@ func _ready() -> void:
 	_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_root)
+
+	# Alerte PV bas (bords rouges, battement de cœur, son étouffé) : sous tout le reste du HUD
+	_low_health = LowHealthFx.new()
+	_low_health.hero = hero
+	_root.add_child(_low_health)
 
 	_crosshair = Crosshair.new()
 	_crosshair.set_anchors_preset(Control.PRESET_FULL_RECT)
