@@ -4,6 +4,16 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 3n : nouveau menu des options
+
+- **Six onglets** (LB / RB, ou toucher l'onglet) : Visée, Tactile, Caméra, Graphismes, Son, Jeu.
+- **Lignes visuelles** : un curseur pour les valeurs numériques (on peut le faire glisser au doigt), et « ◀ choix ▶ » avec un point par valeur possible pour les listes.
+- **Panneau de détail** à droite : le nom du réglage, sa valeur, une explication et la valeur par défaut. Certains réglages ont un aperçu : la courbe de visée avec la zone morte et la sensibilité, le cône du champ de vision, une silhouette avec la couleur du contour ennemi.
+- **Boutons** : Reprendre (ou Retour au menu principal), Réinitialiser l'onglet (aussi avec X) et Quitter la partie (en partie seulement). La réinitialisation et la sortie demandent une confirmation (deuxième appui).
+- **Nouveaux réglages** : volume général, volume des effets (bus Monde), et couleur des ennemis (rouge, magenta ou jaune) pour le daltonisme. Cette couleur s'applique en direct au contour et au liseré des ennemis.
+- Le menu passe au-dessus de l'overlay de mesure.
+- Tests : `tests/options_test.gd` (restaure le fichier de réglages à la fin). Captures : `tests/shots_options.gd`.
+
 ## Phase 3m : corps sans contour
 
 - Un héros mort au sol perd son contour d'équipe, ainsi que le liseré rouge des ennemis et la lueur d'ultime. On distingue d'un coup d'œil un corps d'un ennemi vivant. Le contour revient au respawn (`HeroModel.set_dead`).

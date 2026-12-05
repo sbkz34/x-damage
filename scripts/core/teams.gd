@@ -23,5 +23,13 @@ static func are_enemies(a: Object, b: Object) -> bool:
 
 
 ## Couleur d'une équipe vue par le joueur : ses alliés en bleu, ses ennemis en rouge.
+## Couleurs possibles du contour des ennemis (réglage « Couleur des ennemis », pour le daltonisme).
+const ENEMY_OUTLINES := [Color(1.0, 0.22, 0.27), Color(1.0, 0.25, 0.95), Color(1.0, 0.85, 0.1)]
+
+
+static func enemy_outline() -> Color:
+	return ENEMY_OUTLINES[clampi(Settings.enemy_outline, 0, ENEMY_OUTLINES.size() - 1)]
+
+
 static func color_for(team: int, viewer_team: int) -> Color:
 	return BLUE if team == viewer_team else RED

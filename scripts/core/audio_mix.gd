@@ -25,6 +25,8 @@ func _ready() -> void:
 	AudioServer.add_bus_effect(_world_idx, _filter)
 	AudioServer.set_bus_effect_enabled(_world_idx, 0, false)
 	get_tree().node_added.connect(_on_node_added)
+	Settings.changed.connect(_apply_volume)
+	_apply_volume()
 
 
 func _add_bus(bus_name: StringName) -> int:
@@ -60,7 +62,12 @@ func set_muffle(amount: float) -> void:
 	AudioServer.set_bus_effect_enabled(_world_idx, 0, on)
 	# Courbe exponentielle : la coupure descend vite au début, comme une oreille qui se ferme
 	_filter.cutoff_hz = OPEN_HZ * pow(MUFFLED_HZ / OPEN_HZ, amount)
-	AudioServer.set_bus_volume_db(_world_idx, -4.0 * amount)
+	_apply_volume()
+
+
+## Volume du bus Monde : réglage « Volume des effets », un peu plus bas quand le son est étouffé.
+func _apply_volume() -> void:
+	AudioServer.set_bus_volume_db(_world_idx, linear_to_db(maxf(Settings.sfx_volume, 0.0001)) - 4.0 * _muffle)
 
 
 func muffle() -> float:

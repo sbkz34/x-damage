@@ -99,7 +99,9 @@ func _ready() -> void:
 		if hero.model:
 			hero.model.set_outline_color(Teams.SELF_OUTLINE))
 	add_child(PerfOverlay.new())
-	add_child(OptionsMenu.new())
+	var options := OptionsMenu.new()
+	options.in_game = true
+	add_child(options)
 
 	Settings.changed.connect(_on_settings_changed)
 	_on_settings_changed()

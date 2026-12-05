@@ -42,15 +42,18 @@ var hud_scale := 1.0
 var show_perf := true
 var latency_flash := false
 # Son
+var master_volume := 1.0 ## volume général
+var sfx_volume := 1.0 ## volume des effets du jeu (armes, impacts, voix des héros)
 var music_volume := 0.7
 var intro_on_launch := true ## intro cinématique au lancement du jeu
 var low_health_fx := true ## alerte PV bas : bords rouges, battement de cœur, son étouffé
+var enemy_outline := 0 ## couleur du contour des ennemis : 0 rouge, 1 magenta, 2 jaune (daltonisme)
 
 const KEYS := [
 	"sens_x_deg", "sens_y_deg", "deadzone_look", "deadzone_move", "curve", "invert_y",
 	"cam_distance", "cam_shoulder", "fov", "aim_assist", "mouse_sens", "bot_difficulty", "fps_cap", "vsync", "render_scale", "shadows", "hud_scale",
 	"show_perf", "latency_flash", "touch_controls", "touch_sens", "touch_scale", "touch_left_fire",
-	"music_volume", "intro_on_launch", "low_health_fx",
+	"music_volume", "intro_on_launch", "low_health_fx", "master_volume", "sfx_volume", "enemy_outline",
 ]
 
 
@@ -63,7 +66,16 @@ func curve_exponent() -> float:
 	return CURVE_EXPONENTS[clampi(curve, 0, CURVE_EXPONENTS.size() - 1)]
 
 
+## Valeur par défaut d'un réglage (celle du script, avant chargement du fichier).
+static func default_value(key: String) -> Variant:
+	var fresh: Node = load("res://scripts/core/settings.gd").new()
+	var v: Variant = fresh.get(key)
+	fresh.free()
+	return v
+
+
 func apply() -> void:
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.0001)))
 	Engine.max_fps = fps_cap
 	DisplayServer.window_set_vsync_mode(VSYNC_MODES[clampi(vsync, 0, VSYNC_MODES.size() - 1)])
 	get_tree().root.scaling_3d_scale = render_scale

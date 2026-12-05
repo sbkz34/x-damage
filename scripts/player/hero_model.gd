@@ -54,6 +54,7 @@ static var _outline_shader: Shader
 static var _rim_shader: Shader
 var _rim: ShaderMaterial
 var _enemy_rim := false
+var _base_outline := Color.BLACK
 var _glow := 0.0
 var _glow_color := Color.WHITE
 
@@ -92,6 +93,9 @@ var _squash := 0.0 ## tassement à la réception
 
 
 func setup(scene: PackedScene, outfit: Script) -> void:
+	Settings.changed.connect(func() -> void:
+		if _enemy_rim and _outline:
+			_apply_outline())
 	_instance = scene.instantiate()
 	_instance.rotation.y = PI # les modèles regardent vers +Z ; le jeu vers -Z
 	add_child(_instance)
@@ -248,14 +252,21 @@ func _reference_bone_global(bone: String, reference_animation: String) -> Transf
 ## Couleur du contour : noir et fin pour le joueur, bleu pour ses alliés,
 ## rouge vif et épais pour ses ennemis (pour bien les détacher du décor).
 func set_outline_color(color: Color) -> void:
+	_enemy_rim = color == Teams.RED
+	_base_outline = color
+	_apply_outline()
+
+
+## Applique la couleur du contour ; pour un ennemi, celle choisie dans les options (rouge par défaut).
+func _apply_outline() -> void:
+	var color := Teams.enemy_outline() if _enemy_rim else _base_outline
 	_outline.set_shader_parameter("color", color)
 	var width := OUTLINE_SELF_PX
-	if color == Teams.RED:
+	if _enemy_rim:
 		width = OUTLINE_ENEMY_PX
-	elif color == Teams.BLUE:
+	elif _base_outline == Teams.BLUE:
 		width = OUTLINE_ALLY_PX
 	_outline.set_shader_parameter("width_px", width)
-	_enemy_rim = color == Teams.RED
 	_apply_rim()
 
 
@@ -272,7 +283,7 @@ func _apply_rim() -> void:
 		_rim.set_shader_parameter("strength", _glow)
 		_outline.next_pass = _rim
 		return
-	_rim.set_shader_parameter("color", Teams.RED)
+	_rim.set_shader_parameter("color", Teams.enemy_outline())
 	_rim.set_shader_parameter("strength", 1.1)
 	# Le liseré n'existe que sur les ennemis : pas de passe de rendu en plus pour les autres.
 	_outline.next_pass = _rim if _enemy_rim else null
