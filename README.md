@@ -544,7 +544,7 @@ En local : Godot 4.7.2, les modèles d'export et le SDK Android, puis
 
 ## Assets
 
-- **Musique et battement de cœur** : composés et synthétisés pour le projet par `tools/compose_music.py` et `tools/make_heartbeat.py`. Elle est originale et fait partie du projet, sans aucun échantillon ni soundfont tiers.
+- **Musique et battement de cœur** : composés et synthétisés pour le projet par `tools/compose_music.py` et `tools/make_heartbeat.py`. Ils sont originaux et font partie du projet, sans aucun échantillon ni soundfont tiers.
 - **Personnages et animations** : Quaternius, *Universal Base Characters* et *Universal Animation Library* (licence CC0, voir `assets/LICENSE-Quaternius-CC0.txt`). Les personnages et les animations partagent le même squelette, donc pas de retargeting. Seules les 21 animations utilisées sont gardées.
 - **Tenue de Zip** : la texture est générée par `tools/bake_zip_texture.py`, qui repeint les zones du corps dans l'espace UV. `tools/prep_assets.py` prépare le modèle et la bibliothèque d'animations.
 - **Accessoires** (pistolet, casque, rollers) : formes simples fixées aux os, dans `scripts/heroes/visuals/zip_outfit.gd`.
