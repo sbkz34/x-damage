@@ -62,7 +62,7 @@ func _process(_delta: float) -> void:
 	var guard := ""
 	if hero.data.guard or hero.data.scope_fov > 0.0:
 		guard = "%s|%s|%d|%d" % [hero.is_guarding(), hero.is_scoped(), int(hero.guard_ratio_used() * 40.0), ceili(hero.guard_cooldown_left() * 10.0)]
-	var sig := "%s|%s|%s|%s|%s|%s|%s|%s" % [_touches, _pressed, _move_origin, _move_pos, hero.alive, _hero_button_visible(),
+	var sig := "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [_icons_left(), _touches, _pressed, _move_origin, _move_pos, hero.alive, _hero_button_visible(),
 		hero.input_locked, guard]
 	if sig != _sig:
 		_sig = sig
@@ -85,7 +85,7 @@ func _buttons() -> Dictionary:
 	var b := {}
 	if hero.alive:
 		b["fire"] = [Vector2(v.x - 170 * s, v.y - 330 * s), 66 * s]
-		b["jump"] = [Vector2(v.x - 430 * s, v.y - 92 * s), 50 * s]
+		b["jump"] = [Vector2(minf(v.x - 430 * s, _icons_left() - 66 * s), v.y - 92 * s), 50 * s]
 		b["reload"] = [Vector2(v.x - 300 * s, v.y - 262 * s), 34 * s]
 		if hero.data.guard or hero.data.scope_fov > 0.0:
 			b["guard"] = [Vector2(v.x - 300 * s, v.y - 420 * s), 44 * s] # garde ou lunette : à maintenir
@@ -98,6 +98,16 @@ func _buttons() -> Dictionary:
 	if scoreboard:
 		b["scores"] = [Vector2(v.x * 0.5 + 300 * s, 40 * s), 28 * s] # à droite : tableau des scores
 	return b
+
+
+## Bord gauche des icônes d'aptitudes : le saut se place à côté, même quand un combo en ajoute une.
+func _icons_left() -> float:
+	var x := _size().x
+	for slot in [&"ability_1", &"ability_2", &"ability_3", &"ultimate"]:
+		var rect: Rect2 = hud.icon_rect(slot)
+		if rect.has_area():
+			x = minf(x, rect.position.x)
+	return x
 
 
 func _hero_button_rect() -> Rect2:

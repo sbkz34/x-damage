@@ -1,5 +1,6 @@
 extends "res://scripts/abilities/ability.gd"
 
+const Fx := preload("res://scripts/world/fx.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 ## Série de dashes vers l'endroit visé ; chaque dash blesse une fois chaque ennemi traversé.
 ## Entre deux dashes, le héros reste suspendu un court instant et peut changer de direction en visant.
@@ -34,6 +35,7 @@ func physics_update(delta: float) -> void:
 			_start_dash()
 		return
 	hero.velocity = _dir * data.speed
+	Fx.streak(hero.global_position + Vector3.UP * 0.9, hero.velocity, hero.data.color)
 	_damage_contacts()
 	if _phase_left <= 0.0:
 		_index += 1
@@ -66,4 +68,5 @@ func _damage_contacts() -> void:
 			continue
 		if center.distance_to(node.aim_point()) <= data.radius:
 			_hit.append(node)
+			Fx.body_hit(node.aim_point(), _dir, Color(1.0, 0.85, 0.2), true)
 			hero.deal_damage(node, data.damage, node.aim_point(), false, data.display_name)

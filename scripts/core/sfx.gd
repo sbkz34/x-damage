@@ -48,8 +48,11 @@ static func preload_all() -> void:
 static func play_2d(parent: Node, sound: String, volume_db := 0.0, pitch_variation := 1.06) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
+	var flow: AudioStreamRandomizer = stream(sound, pitch_variation)
+	if flow.streams_count == 0:
+		return # son manquant : silence plutôt qu'un lecteur vide
 	var p := AudioStreamPlayer.new()
-	p.stream = stream(sound, pitch_variation)
+	p.stream = flow
 	p.volume_db = volume_db
 	p.process_mode = Node.PROCESS_MODE_ALWAYS
 	parent.add_child(p)
@@ -61,8 +64,11 @@ static func play_2d(parent: Node, sound: String, volume_db := 0.0, pitch_variati
 static func play_3d(parent: Node, sound: String, at: Vector3, volume_db := 0.0, max_distance := 50.0) -> void:
 	if parent == null or not parent.is_inside_tree():
 		return
+	var flow: AudioStreamRandomizer = stream(sound)
+	if flow.streams_count == 0:
+		return # son manquant : silence plutôt qu'un lecteur vide
 	var p := AudioStreamPlayer3D.new()
-	p.stream = stream(sound)
+	p.stream = flow
 	p.volume_db = volume_db
 	p.unit_size = 10.0
 	p.max_distance = max_distance

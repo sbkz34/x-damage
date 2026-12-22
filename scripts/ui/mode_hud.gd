@@ -26,6 +26,7 @@ var _los_t := 0.0
 var _round_banner := ""
 var _ult_banners: Array = [] ## [texte, ennemi ?, temps restant] : ultimes lancés par les autres héros
 var _round_banner_t := 0.0
+var _combos: Array = [] ## [combo, temps restant]
 var _last_count := -1 ## dernier chiffre affiché par un compte à rebours (pour le « bip »)
 var _go_t := 0.0 ## « C'EST PARTI ! » affiché après le compte à rebours
 var _was_setup := false
@@ -74,16 +75,34 @@ func _process(delta: float) -> void:
 	# Fin de partie : après la bannière de victoire / défaite (3 s), l'écran de résultats
 	if mode.phase == ControlPointMode.Phase.MATCH_END and mode.phase_left <= 3.0 and not _results_shown:
 		_results_shown = true
-		var results := MatchResults.new()
-		results.stats = get_parent().stats
-		results.mode = mode
-		results.viewer = player
-		get_parent().add_child(results)
+		var replay: Node = get_parent().get("replay")
+		if Settings.play_of_game and replay and replay.has_play():
+			replay.finished.connect(_show_results)
+			replay.play()
+		else:
+			_show_results()
 	_tick_countdown_sounds(delta)
 	for b in _ult_banners:
 		b[2] -= delta
 	_ult_banners = _ult_banners.filter(func(b: Array) -> bool: return b[2] > 0.0)
+	for c in _combos:
+		c[1] -= delta
+	_combos = _combos.filter(func(c: Array) -> bool: return c[1] > 0.0)
 	_overlay.queue_redraw()
+
+
+## Combo d'équipe disponible pour l'équipe du joueur : bandeau sous le compte à rebours.
+func show_combo(team: int, combo: Dictionary) -> void:
+	if team == player.team:
+		_combos.append([combo, 7.0])
+
+
+func _show_results() -> void:
+	var results := MatchResults.new()
+	results.stats = get_parent().stats
+	results.mode = mode
+	results.viewer = player
+	get_parent().add_child(results)
 
 
 ## « Bip » à chaque seconde des derniers instants d'un compte à rebours, et son de départ.
@@ -431,6 +450,40 @@ func _draw_damage(c: Control) -> void:
 
 ## Bandeaux d'ultimes (à droite, au-dessus du bouton de tir tactile) : rouge et clignotant pour un ennemi,
 ## bleu pour un allié.
+## Combos d'équipe disponibles, à droite : carte complète pour celui du joueur, une ligne pour les autres.
+func _draw_combos(c: Control, font: Font) -> void:
+	var y := 110.0
+	var sorted := _combos.duplicate()
+	sorted.sort_custom(func(a: Array, b: Array) -> bool: return _is_mine(a[0]) and not _is_mine(b[0]))
+	for e in sorted:
+		var combo: Dictionary = e[0]
+		var star: HeroData = load("res://heroes/%s.tres" % combo.star)
+		var anchor: HeroData = load("res://heroes/%s.tres" % combo.anchor)
+		var slide := 1.0 - pow(1.0 - clampf((7.0 - e[1]) / 0.35, 0.0, 1.0), 3.0)
+		var alpha := clampf(e[1] / 0.4, 0.0, 1.0)
+		var mine := _is_mine(combo)
+		var w := 350.0
+		var h := 118.0 if mine else 50.0
+		var x := c.size.x - (w + 24.0) * slide
+		_parallelogram(c, Rect2(x, y, w, h), Color(0.05, 0.03, 0.1, 0.8 * alpha), 10)
+		_parallelogram(c, Rect2(x, y, w * 0.5, 4), Color(star.color, alpha), 2)
+		_parallelogram(c, Rect2(x + w * 0.5, y, w * 0.5, 4), Color(anchor.color, alpha), 2)
+		c.draw_string(font, Vector2(x + 22, y + 21), "COMBO  ·  %s + %s" % [star.display_name, anchor.display_name],
+			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.7 * alpha))
+		c.draw_string(font, Vector2(x + 22, y + (46 if mine else 41)), combo.name.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1,
+			22 if mine else 16, Color(1.0, 0.82, 0.2, alpha))
+		if mine:
+			if player.combo.get("id", "") == combo.id:
+				c.draw_string(font, Vector2(x + 22, y + 46), Controls.hint("R3", "3e icône"), HORIZONTAL_ALIGNMENT_RIGHT, w - 44, 20, Color(0.5, 0.95, 1.0, alpha))
+			c.draw_multiline_string(font, Vector2(x + 18, y + 66), combo.desc, HORIZONTAL_ALIGNMENT_LEFT, w - 36, 13, 3, Color(1, 1, 1, 0.88 * alpha))
+		y += h + 8.0
+
+
+func _is_mine(combo: Dictionary) -> bool:
+	var id: String = player.data.resource_path.get_file().get_basename()
+	return combo.star == id or combo.anchor == id
+
+
 func _draw_ult_banners(c: Control, font: Font) -> void:
 	var y := 196.0
 	for b in _ult_banners:
@@ -454,6 +507,7 @@ func _draw_ult_banners(c: Control, font: Font) -> void:
 
 func _draw_center(c: Control, font: Font) -> void:
 	_draw_ult_banners(c, font)
+	_draw_combos(c, font)
 	var center := c.size * 0.5
 	if mode.phase == ControlPointMode.Phase.MATCH_END:
 		var win: bool = mode.winner == player.team

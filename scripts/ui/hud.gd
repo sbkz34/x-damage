@@ -28,6 +28,7 @@ var _head_kills := {} ## cibles éliminées d'un tir à la tête
 var _parried_targets := {} ## cibles qui ont paré (affiche « PARÉ » au lieu des dégâts)
 var _heal_t := 0.0
 var _badges: Badges
+var _streak: Streak
 var _sounds := {} ## nom -> AudioStreamPlayer
 var _sound_last := {} ## nom -> instant (ms) du dernier déclenchement, pour ne pas saturer
 
@@ -576,6 +577,55 @@ class Badges extends Control:
 			HUDShapes.text(self, font, c + Vector2(-nw * 0.5, r + 40), e.name, 14, Color(1, 1, 1, 0.85 * alpha))
 
 
+## Série d'éliminations : DOUBLÉ, TRIPLÉ… si chacune suit la précédente de moins de 5 s. Le texte claque
+## au-dessus du réticule et un son monte d'un ton à chaque étape.
+class Streak extends Control:
+	const NAMES := ["", "", "DOUBLÉ", "TRIPLÉ", "QUADRUPLÉ", "MASSACRE"]
+	const COLORS := [Color.WHITE, Color.WHITE, Color(1.0, 0.8, 0.1), Color(1.0, 0.5, 0.1), Color(1.0, 0.25, 0.3), Color(0.85, 0.35, 1.0)]
+	var count := 0
+	var _last := -100000
+	var _t := 0.0
+	var _sound: AudioStreamPlayer
+
+	func _ready() -> void:
+		_sound = AudioStreamPlayer.new()
+		_sound.stream = Sfx.stream("point_won", 1.0)
+		_sound.volume_db = -5.0
+		add_child(_sound)
+
+	func add() -> void:
+		var now := Time.get_ticks_msec()
+		count = count + 1 if now - _last < 5000 else 1
+		_last = now
+		if count >= 2:
+			_t = 1.8
+			_sound.pitch_scale = 1.0 + 0.12 * mini(count - 2, 4)
+			_sound.play()
+
+	func _process(delta: float) -> void:
+		if _t > 0.0:
+			_t -= delta
+			queue_redraw()
+
+	func _draw() -> void:
+		if _t <= 0.0 or count < 2:
+			return
+		var i := mini(count, 5)
+		var age := 1.8 - _t
+		var pop := 1.0 + 0.9 * pow(maxf(0.0, 1.0 - age / 0.16), 2.0)
+		var alpha := clampf(_t / 0.35, 0.0, 1.0)
+		var font := ThemeDB.fallback_font
+		var text: String = NAMES[i] + " !"
+		var c := Vector2(size.x * 0.5, size.y * 0.5 - 120.0)
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x
+		draw_set_transform(c, -0.035, Vector2.ONE * pop)
+		var col: Color = COLORS[i]
+		draw_colored_polygon(PackedVector2Array([Vector2(-w * 0.5 - 46, 8), Vector2(w * 0.5 + 58, 8), Vector2(w * 0.5 + 44, 15), Vector2(-w * 0.5 - 60, 15)]), Color(col, alpha))
+		draw_string_outline(font, Vector2(-w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, 12, Color(0.05, 0.03, 0.08, alpha))
+		draw_string(font, Vector2(-w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color(col.lightened(0.25), alpha))
+		draw_set_transform(Vector2.ZERO)
+
+
 # ---------------------------------------------------------------- Construction
 func _ready() -> void:
 	layer = 10
@@ -635,7 +685,7 @@ func _ready() -> void:
 	_icons[&"guard"] = guard_icon
 	for d in [[&"ability_1", "dash", "LB", false], [&"ability_2", "parcel", "RB", false], [&"ability_3", "spark", "R3", false],
 			[&"ultimate", "ult", "Y", true]]:
-		var ability_data: AbilityData = hero.data.get(String(d[0])) if hero else null
+		var ability_data: AbilityData = hero.slot_data(d[0]) if hero else null
 		var glyph: String = ability_data.icon if ability_data and ability_data.icon != "" else d[1]
 		var icon := AbilityIcon.new(glyph, d[2], ability_data.display_name if ability_data else "", d[3])
 		icon.size_flags_vertical = Control.SIZE_SHRINK_END
@@ -647,6 +697,10 @@ func _ready() -> void:
 	_badges.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_badges)
+	_streak = Streak.new()
+	_streak.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_streak.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(_streak)
 	# Sons de retour (banque Kenney) : nom interne, son, volume
 	for sound in [["hit", "hit", -5.0], ["heal", "heal_hit", -5.0], ["kill_bell", "kill_bell", -1.0],
 			["kill_glass", "kill_glass", -7.0], ["assist", "assist", -2.0], ["hurt", "hurt", -9.0],
@@ -677,6 +731,7 @@ func _ready() -> void:
 		hero.eliminated.connect(func(target: Node) -> void:
 			_play("kill_bell", 0)
 			_play("kill_glass", 0)
+			_streak.add()
 			_badges.add("headshot" if _head_kills.has(target) else "kill", _name_of(target))
 			_head_kills.erase(target))
 		# Assistances : un ennemi éliminé par un autre, qu'on a blessé (ou dont on a soigné le tueur)
@@ -689,6 +744,7 @@ func _ready() -> void:
 		hero.damaged.connect(func(_amount: int, _attacker: Node) -> void: _play("hurt", 140))
 		hero.healed.connect(_health.show_healed)
 		hero.hero_changed.connect(refresh_hero)
+		hero.combo_changed.connect(refresh_hero)
 		hero.heal_confirmed.connect(func(target: Node, amount: int) -> void:
 			_crosshair.show_heal()
 			_play("heal", 60)
@@ -726,6 +782,15 @@ func _process(delta: float) -> void:
 		_head_numbers.clear()
 		_parried_targets.clear()
 	_health.set_values(hero.hp, hero.data.max_hp, hero.data.display_name, floori(hero.shield))
+	# Écrans peu larges : la barre de vie se décale pour ne jamais passer sous les icônes d'aptitudes
+	var row: Control = _icons[&"ultimate"].get_parent()
+	var icons_left: float = row.get_parent().position.x + row.position.x + row.size.x
+	for i in _icons.values():
+		if i.visible:
+			icons_left = minf(icons_left, row.get_parent().position.x + row.position.x + i.position.x)
+	if Controls.touch_active():
+		icons_left -= 122.0 * Settings.touch_scale # bouton de saut
+	_health.position.x = minf((_root.size.x - _health.size.x) * 0.5, icons_left - _health.size.x - 8.0)
 	if hero.rig and hero.rig.has_method("zoom_ratio"):
 		_crosshair.set_zoom(hero.rig.zoom_ratio())
 	var w = hero.weapon
@@ -781,7 +846,7 @@ func refresh_hero() -> void:
 			icon.glyph = "guard" if hero.data.guard else "scope"
 			icon.visible = hero.data.guard or hero.data.scope_fov > 0.0
 			continue
-		var ability_data: AbilityData = hero.data.get(String(slot))
+		var ability_data: AbilityData = hero.slot_data(slot)
 		icon.glyph = ability_data.icon if ability_data and ability_data.icon != "" else defaults[slot]
 		icon.ability_name = ability_data.display_name if ability_data else ""
 		icon.visible = ability_data != null

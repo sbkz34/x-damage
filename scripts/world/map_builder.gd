@@ -6,20 +6,11 @@ extends RefCounted
 ##   rot (Vector3, degrés), col (bool : collision), mat (Mat), stripes (nombre de rayures),
 ##   group (nom d'un pivot : la forme suit ce nœud, ex. la roue qui tourne), seg (segments d'un cylindre).
 
-enum Mat { SOLID, STRIPE, GLOW }
+enum Mat { SOLID, STRIPE, GLOW, HALO }
 
 const CHUNK := 26.0 ## taille (m) des zones de fusion, pour que la caméra ignore ce qui est hors champ
 
-const STRIPE_SHADER := """
-shader_type spatial;
-render_mode diffuse_toon, specular_disabled;
-uniform vec3 cream : source_color = vec3(1.0, 0.95, 0.86);
-void fragment() {
-	float s = step(0.5, fract(UV.x * UV2.x));
-	ALBEDO = mix(COLOR.rgb, cream, s);
-	ROUGHNESS = 1.0;
-}
-"""
+const WorldLight := preload("res://scripts/world/world_light.gd")
 
 static var _unit := {} ## formes unitaires déjà calculées
 static var _materials := {}
@@ -68,7 +59,13 @@ func template(template_name: String) -> void:
 
 func box(pos: Vector3, size: Vector3, color: Color, o := {}) -> void:
 	var rot := _rot(o)
-	_add(_unit_box(), Transform3D(rot * Basis.from_scale(size), pos), color, o)
+	var thin := minf(size.x, minf(size.y, size.z))
+	if o.get("mat", Mat.SOLID) == Mat.SOLID and thin > 0.09 and maxf(absf(pos.x), absf(pos.z) * 0.72) < 42.0:
+		_add(_bevel_box(size), Transform3D(rot, pos), color, o) # arêtes adoucies, qui accrochent la lumière
+	else:
+		_add(_unit_box(), Transform3D(rot * Basis.from_scale(size), pos), color, o)
+	if o.get("mat", Mat.SOLID) == Mat.GLOW and size.length() < 1.2:
+		_halo(pos, 0.9, color, o)
 	if o.get("col", true):
 		var shape := BoxShape3D.new()
 		shape.size = size
@@ -77,7 +74,7 @@ func box(pos: Vector3, size: Vector3, color: Color, o := {}) -> void:
 
 ## Cylindre (ou cône tronqué si les rayons diffèrent), centré sur pos.
 func cyl(pos: Vector3, r_bottom: float, r_top: float, height: float, color: Color, o := {}) -> void:
-	var seg: int = o.get("seg", 12)
+	var seg: int = maxi(8, roundi(o.get("seg", 12) * 1.34))
 	var ratio := r_top / maxf(r_bottom, 0.001)
 	var rot := _rot(o)
 	var scale := Vector3(r_bottom, height, r_bottom)
@@ -94,8 +91,17 @@ func cyl(pos: Vector3, r_bottom: float, r_top: float, height: float, color: Colo
 
 
 func ball(pos: Vector3, radius: float, color: Color, o := {}) -> void:
-	var seg: int = o.get("seg", 8)
+	var seg: int = maxi(10, o.get("seg", 8))
 	_add(_unit_ball(seg), Transform3D(_rot(o) * Basis.from_scale(Vector3.ONE * radius), pos), color, o)
+	if o.get("mat", Mat.SOLID) == Mat.GLOW and radius < 0.5:
+		_halo(pos, radius * 4.5, color, o)
+	elif radius > 1.2 and color.g > color.r and color.g > color.b:
+		# Feuillage : plusieurs boules, pour une silhouette d'arbre plus riche
+		for k in 6:
+			var a := k * 2.4 + pos.x
+			var off := Vector3(cos(a) * 0.72, -0.35 + 0.22 * (k % 4), sin(a) * 0.72) * radius
+			_add(_unit_ball(8), Transform3D(Basis.from_scale(Vector3.ONE * radius * (0.5 + 0.07 * (k % 3))), pos + off),
+				color.lightened(0.05 * (k % 3)), o)
 	if o.get("col", false):
 		var s := SphereShape3D.new()
 		s.radius = radius
@@ -151,23 +157,28 @@ static func material(mat: Mat) -> Material:
 		return _materials[mat]
 	var m: Material
 	match mat:
-		Mat.STRIPE:
+		Mat.GLOW, Mat.HALO:
 			var sm := ShaderMaterial.new()
-			var sh := Shader.new()
-			sh.code = STRIPE_SHADER
-			sm.shader = sh
+			sm.shader = WorldLight.shader("glow" if mat == Mat.GLOW else "halo")
 			m = sm
 		_:
-			var std := StandardMaterial3D.new()
-			std.vertex_color_use_as_albedo = true
-			std.roughness = 1.0
-			std.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-			std.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-			if mat == Mat.GLOW:
-				std.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			m = std
+			m = WorldLight.world_material("world")
 	_materials[mat] = m
 	return m
+
+
+## Matière devinée d'après la couleur (voir world.gdshader) ; o.tex force une matière.
+static func _texture_of(c: Color) -> float:
+	var h := c.h * 360.0
+	if c.s < 0.2 and c.v > 0.5 and c.v < 0.72:
+		return 0.5 # acier
+	if h > 14.0 and h < 36.0 and c.s > 0.5 and c.s < 0.7 and c.v < 0.7:
+		return 0.25 # bois
+	if h > 75.0 and h < 135.0 and c.v < 0.75:
+		return 0.75 # feuillage
+	if c.s < 0.1 and c.v < 0.9 or (h < 14.0 and c.s > 0.55 and c.v < 0.78 and c.v > 0.5):
+		return 1.0 # béton, brique
+	return 0.0
 
 
 # --- interne ---------------------------------------------------------------------------------
@@ -179,6 +190,8 @@ func _rot(o: Dictionary) -> Basis:
 
 func _add(unit: Array, xf: Transform3D, color: Color, o: Dictionary) -> void:
 	var mat: int = o.get("mat", Mat.SOLID)
+	if mat == Mat.STRIPE:
+		mat = Mat.SOLID # même matériau : les rayures sont portées par UV2
 	var group: String = o.get("group", "")
 	var key: String
 	if group != "":
@@ -197,7 +210,12 @@ func _add(unit: Array, xf: Transform3D, color: Color, o: Dictionary) -> void:
 	var uvs: PackedVector2Array = unit[Mesh.ARRAY_TEX_UV]
 	var indices: PackedInt32Array = unit[Mesh.ARRAY_INDEX]
 	var nb := xf.basis.inverse().transposed()
-	var lin := color.srgb_to_linear()
+	# Palette adoucie : ni noirs bouchés ni couleurs pures, la lumière fait le reste
+	var gray := color.get_luminance()
+	var soft := color.lerp(Color(gray, gray, gray), 0.10)
+	soft = Color(maxf(soft.r, 0.10), maxf(soft.g, 0.095), maxf(soft.b, 0.13)) if mat == Mat.SOLID else color
+	var lin := soft.srgb_to_linear()
+	lin.a = o.get("tex", _texture_of(color))
 	var stripes := Vector2(o.get("stripes", 0.0), 0.0)
 	var base := s.v.size()
 	# Ajout direct dans les tableaux membres (une copie locale ferait recopier tout le tableau à chaque forme).
@@ -248,6 +266,101 @@ func _convex(unit: Array, scale: Vector3, xf: Transform3D) -> void:
 	_collider(shape, xf)
 
 
+## Halo autour d'une ampoule : panneau toujours face à la caméra (voir halo.gdshader).
+func _halo(pos: Vector3, radius: float, color: Color, o: Dictionary) -> void:
+	var group: String = o.get("group", "")
+	var key := "%s:%d" % [group, Mat.HALO] if group != "" else "%d:%d:%d" % [Mat.HALO, floori(pos.x / CHUNK), floori(pos.z / CHUNK)]
+	if group != "":
+		pos = _pivots[group].affine_inverse() * pos
+	if not _surfaces.has(key):
+		var ns := Surface.new()
+		ns.mat = Mat.HALO
+		ns.group = group
+		_surfaces[key] = ns
+	var s: Surface = _surfaces[key]
+	var base := s.v.size()
+	var lin := color.srgb_to_linear()
+	for corner in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		s.v.append(pos)
+		s.n.append(Vector3.UP)
+		s.uv.append(corner)
+		s.uv2.append(Vector2(radius, fposmod(pos.x * 0.37 + pos.z * 0.73, 3.0)))
+		s.c.append(lin)
+	for k in [0, 1, 2, 0, 2, 3]:
+		s.i.append(base + k)
+
+
+## Boîte aux arêtes chanfreinées : les 24 sommets d'une boîte ordinaire, rentrés d'un cran, reliés par
+## des bandes dont la normale tourne d'une face à l'autre (aucun sommet en plus).
+static func _bevel_box(size: Vector3) -> Array:
+	var key := "bevel:%.3f:%.3f:%.3f" % [size.x, size.y, size.z]
+	if _unit.has(key):
+		return _unit[key]
+	var h := size * 0.5
+	var c := clampf(minf(size.x, minf(size.y, size.z)) * 0.16, 0.015, 0.07)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var uv := PackedVector2Array()
+	var idx := PackedInt32Array()
+	var id := {} # [axe, signes x y z] -> sommet
+	for axis in 3:
+		var u := (axis + 1) % 3
+		var w := (axis + 2) % 3
+		for s in [-1, 1]:
+			for su in [-1, 1]:
+				for sw in [-1, 1]:
+					var p := Vector3.ZERO
+					p[axis] = s * h[axis]
+					p[u] = su * (h[u] - c)
+					p[w] = sw * (h[w] - c)
+					var nn := Vector3.ZERO
+					nn[axis] = s
+					var sg := Vector3i.ZERO
+					sg[axis] = s
+					sg[u] = su
+					sg[w] = sw
+					id[[axis, sg]] = v.size()
+					v.append(p)
+					n.append(nn)
+					uv.append(Vector2(su, sw) * 0.5 + Vector2(0.5, 0.5))
+	var tri := func(a: int, b: int, d: int) -> void:
+		var out: Vector3 = v[a] + v[b] + v[d]
+		if (v[b] - v[a]).cross(v[d] - v[a]).dot(out) > 0.0:
+			idx.append_array([a, d, b]) # Godot : face avant dans le sens horaire
+		else:
+			idx.append_array([a, b, d])
+	for axis in 3:
+		var u := (axis + 1) % 3
+		var w := (axis + 2) % 3
+		var at := func(ax: int, s: int, su: int, sw: int) -> int:
+			var sg := Vector3i.ZERO
+			sg[axis] = s
+			sg[u] = su
+			sg[w] = sw
+			return id[[ax, sg]]
+		for s in [-1, 1]:
+			var q := [at.call(axis, s, -1, -1), at.call(axis, s, 1, -1), at.call(axis, s, 1, 1), at.call(axis, s, -1, 1)]
+			tri.call(q[0], q[1], q[2])
+			tri.call(q[0], q[2], q[3])
+			for su in [-1, 1]: # arête entre la face (axis, s) et la face (u, su), le long de w
+				var e := [at.call(axis, s, su, -1), at.call(axis, s, su, 1), at.call(u, s, su, 1), at.call(u, s, su, -1)]
+				tri.call(e[0], e[1], e[2])
+				tri.call(e[0], e[2], e[3])
+	for sx in [-1, 1]:
+		for sy in [-1, 1]:
+			for sz in [-1, 1]:
+				var sg := Vector3i(sx, sy, sz)
+				tri.call(id[[0, sg]], id[[1, sg]], id[[2, sg]])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = v
+	arrays[Mesh.ARRAY_NORMAL] = n
+	arrays[Mesh.ARRAY_TEX_UV] = uv
+	arrays[Mesh.ARRAY_INDEX] = idx
+	_unit[key] = arrays
+	return arrays
+
+
 static func _unit_box() -> Array:
 	if not _unit.has("box"):
 		var m := BoxMesh.new()
@@ -288,3 +401,15 @@ static func _unit_prism(apex: float) -> Array:
 		m.size = Vector3.ONE
 		_unit[key] = m.get_mesh_arrays()
 	return _unit[key]
+
+
+## Sol de la carte : un seul plan, avec le shader « ground ».
+static func ground(parent: Node3D, size: Vector2) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = "Ground"
+	var plane := PlaneMesh.new()
+	plane.size = size
+	mi.mesh = plane
+	mi.material_override = WorldLight.ground_material()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)

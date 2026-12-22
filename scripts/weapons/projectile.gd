@@ -6,6 +6,7 @@ extends Node3D
 
 const Palette := preload("res://scripts/core/palette.gd")
 const Teams := preload("res://scripts/core/teams.gd")
+const Fx := preload("res://scripts/world/fx.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
 
 static var _cache := {} ## couleur + taille -> [mesh, matériau], partagés entre projectiles
@@ -14,6 +15,7 @@ var velocity := Vector3.ZERO
 var weapon: WeaponData
 var shooter: Node ## héros qui a tiré : crédité des dégâts et des soins
 var _lifetime := 1.5
+var _trail := 0.0
 var _exclude: Array[RID] = []
 
 
@@ -77,10 +79,16 @@ func _physics_process(delta: float) -> void:
 	query.collision_mask = 1 | 2 | 4
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	if not hit.is_empty():
+		if is_instance_valid(shooter):
+			shooter.weapon._normal = hit.normal
 		_impact(hit.collider, hit.position)
 		queue_free()
 		return
 	global_position = to
+	_trail += delta
+	if _trail > 0.012:
+		_trail = 0.0
+		Fx.trail_dot(to, weapon.projectile_color, 0.10 + weapon.projectile_size * 0.35, 0.16)
 	velocity.y -= weapon.projectile_gravity * delta
 	_orient()
 

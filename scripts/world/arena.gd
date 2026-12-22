@@ -7,84 +7,51 @@ const Palette := preload("res://scripts/core/palette.gd")
 const SIZE := 64.0
 const WALL_HEIGHT := 4.0
 
-const GRID_SHADER := """
-shader_type spatial;
-render_mode diffuse_toon, specular_disabled;
-uniform vec3 base_color : source_color = vec3(0.45, 0.47, 0.52);
-uniform vec3 line_color : source_color = vec3(0.3, 0.31, 0.36);
-varying vec3 world_pos;
-void vertex() {
-	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
-}
-void fragment() {
-	vec2 g1 = abs(fract(world_pos.xz) - 0.5);
-	vec2 g4 = abs(fract(world_pos.xz * 0.25) - 0.5);
-	float thin = step(0.47, max(g1.x, g1.y)) * 0.5;
-	float thick = step(0.488, max(g4.x, g4.y));
-	ALBEDO = mix(base_color, line_color, max(thin, thick));
-	ROUGHNESS = 1.0;
-}
-"""
+const Builder := preload("res://scripts/world/map_builder.gd")
+const WorldLight := preload("res://scripts/world/world_light.gd")
+const NEON := Color(0.25, 0.85, 1.0)
 
 
 static func build(parent: Node3D) -> void:
+	WorldLight.use("arena")
+	var b := Builder.new(parent)
+	Builder.ground(parent, Vector2(SIZE + 2, SIZE + 2))
 	var half := SIZE * 0.5
-	var floor_mat := ShaderMaterial.new()
-	var shader := Shader.new()
-	shader.code = GRID_SHADER
-	floor_mat.shader = shader
-	_box(parent, Vector3(0, -0.5, 0), Vector3(SIZE, 1, SIZE), floor_mat)
-
-	var wall := Palette.toon(Palette.WALL)
-	_box(parent, Vector3(0, WALL_HEIGHT * 0.5, -half), Vector3(SIZE, WALL_HEIGHT, 1), wall)
-	_box(parent, Vector3(0, WALL_HEIGHT * 0.5, half), Vector3(SIZE, WALL_HEIGHT, 1), wall)
-	_box(parent, Vector3(-half, WALL_HEIGHT * 0.5, 0), Vector3(1, WALL_HEIGHT, SIZE), wall)
-	_box(parent, Vector3(half, WALL_HEIGHT * 0.5, 0), Vector3(1, WALL_HEIGHT, SIZE), wall)
+	var glow := {mat = Builder.Mat.GLOW, col = false}
+	b.solid_box(Vector3(0, -0.5, 0), Vector3(SIZE, 1, SIZE))
+	# Murs en panneaux, avec un néon qui court à mi-hauteur
+	var wall := Color(0.34, 0.37, 0.52)
+	for s in [-1.0, 1.0]:
+		b.solid_box(Vector3(0, WALL_HEIGHT * 0.5, s * half), Vector3(SIZE, WALL_HEIGHT, 1))
+		b.solid_box(Vector3(s * half, WALL_HEIGHT * 0.5, 0), Vector3(1, WALL_HEIGHT, SIZE))
+		for k in 16:
+			var x := -half + 2.0 + k * 4.0
+			var c := wall if k % 2 == 0 else wall.darkened(0.18)
+			b.box(Vector3(x, WALL_HEIGHT * 0.5, s * half), Vector3(3.9, WALL_HEIGHT, 1), c, {col = false})
+			b.box(Vector3(s * half, WALL_HEIGHT * 0.5, x), Vector3(1, WALL_HEIGHT, 3.9), c, {col = false})
+		b.box(Vector3(0, 2.6, s * (half - 0.53)), Vector3(SIZE - 1.2, 0.1, 0.08), NEON, glow)
+		b.box(Vector3(s * (half - 0.53), 2.6, 0), Vector3(0.08, 0.1, SIZE - 1.2), Color(1.0, 0.3, 0.75), glow)
 
 	# Couverts bas (1 m) et hauts (2,2 m)
-	var cover := Palette.toon(Palette.COVER)
 	for p in [Vector3(-6, 0, 8), Vector3(6, 0, 8), Vector3(-10, 0, -4), Vector3(10, 0, -4), Vector3(0, 0, -12)]:
-		_box(parent, p + Vector3(0, 0.5, 0), Vector3(3, 1, 1), cover)
+		b.box(p + Vector3(0, 0.5, 0), Vector3(3, 1, 1), Palette.COVER)
+		b.box(p + Vector3(0, 0.95, 0), Vector3(3.08, 0.14, 1.08), Color(0.2, 0.2, 0.3), {col = false})
 	for p in [Vector3(-14, 0, 12), Vector3(14, 0, 12), Vector3(-4, 0, -20), Vector3(4, 0, -20)]:
-		_box(parent, p + Vector3(0, 1.1, 0), Vector3(1.5, 2.2, 1.5), cover)
+		b.box(p + Vector3(0, 1.1, 0), Vector3(1.5, 2.2, 1.5), Palette.COVER)
+		b.box(p + Vector3(0, 2.0, 0), Vector3(1.56, 0.12, 1.56), Color(1.0, 0.75, 0.3), glow)
 
 	# Plateforme haute (2,5 m) avec rampe, pour tester les hauteurs
-	var platform := Palette.toon(Palette.PLATFORM)
-	_box(parent, Vector3(-18, 1.25, -14), Vector3(10, 2.5, 8), platform)
-	var ramp := _box(parent, Vector3(-18, 1.1, -6.0), Vector3(4, 0.4, 8.6), platform)
-	ramp.rotation.x = deg_to_rad(17.4) # extrémité -Z en haut, contre la plateforme
-	_box(parent, Vector3(18, 1.5, -14), Vector3(6, 3, 6), platform)
+	b.box(Vector3(-18, 1.25, -14), Vector3(10, 2.5, 8), Palette.PLATFORM)
+	b.box(Vector3(-18, 1.1, -6.0), Vector3(4, 0.4, 8.6), Palette.PLATFORM.lightened(0.15), {rot = Vector3(17.4, 0, 0)})
+	b.box(Vector3(-18, 2.3, -9.96), Vector3(9.8, 0.1, 0.06), NEON, glow)
+	b.box(Vector3(18, 1.5, -14), Vector3(6, 3, 6), Palette.PLATFORM)
+	b.box(Vector3(18, 2.8, -10.96), Vector3(5.8, 0.1, 0.06), NEON, glow)
 
 	# Piliers
 	for p in [Vector3(-22, 0, 20), Vector3(22, 0, 20), Vector3(22, 0, 2), Vector3(-22, 0, 2)]:
-		_box(parent, p + Vector3(0, 2, 0), Vector3(1.2, 4, 1.2), wall)
+		b.box(p + Vector3(0, 2, 0), Vector3(1.2, 4, 1.2), wall.lightened(0.1))
+		b.box(p + Vector3(0, 3.2, 0), Vector3(1.26, 0.12, 1.26), NEON, glow)
 
-	# Zone centrale (futur Point de contrôle)
-	var zone := MeshInstance3D.new()
-	var disc := CylinderMesh.new()
-	disc.top_radius = 4.0
-	disc.bottom_radius = 4.0
-	disc.height = 0.04
-	disc.radial_segments = 48
-	zone.mesh = disc
-	zone.position = Vector3(0, 0.02, 0)
-	zone.material_override = Palette.toon(Palette.POINT)
-	parent.add_child(zone)
-
-
-static func _box(parent: Node3D, pos: Vector3, size: Vector3, material: Material) -> StaticBody3D:
-	var body := StaticBody3D.new()
-	body.position = pos
-	var shape := CollisionShape3D.new()
-	var box_shape := BoxShape3D.new()
-	box_shape.size = size
-	shape.shape = box_shape
-	body.add_child(shape)
-	var mesh := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size
-	mesh.mesh = box
-	mesh.material_override = material
-	body.add_child(mesh)
-	parent.add_child(body)
-	return body
+	# Zone centrale
+	b.cyl(Vector3(0, 0.02, 0), 4.0, 4.0, 0.04, Color(0.2, 0.6, 0.5), {seg = 36, col = false})
+	b.finish()

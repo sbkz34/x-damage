@@ -23,6 +23,7 @@ var invert_y := false
 var cam_distance := 0.8 ## distance de la caméra, relative à celle prévue pour le héros
 var cam_shoulder := 0.6 ## décalage de la caméra sur la droite (m) ; 0 = centrée derrière le héros
 var fov := 80.0
+var cam_shake := 0.7 ## secousses et mouvements de caméra (0 = aucun)
 var aim_assist := 2 ## 0 désactivée, 1 faible, 2 moyenne, 3 forte (manette uniquement)
 var mouse_sens := 0.12 ## degrés par pixel (tests sur PC uniquement)
 var bot_difficulty := 1 ## 0 facile, 1 normal, 2 difficile
@@ -35,25 +36,27 @@ var touch_left_fire := true ## second bouton de tir à gauche
 var fps_cap := 120 ## 0 = illimité
 var vsync := 0
 var render_scale := 1.0
-var shadows := false
+var graphics := 1 ## qualité graphique : 0 Performance, 1 Équilibrée, 2 Ultra
+var dynamic_res := true ## baisse la résolution 3D quand le téléphone ne tient pas la cadence
 
 # Affichage
 var hud_scale := 1.0
-var show_perf := true
+var perf_display := 1 ## mesure des performances : 0 masquée, 1 compacte, 2 détaillée
 var latency_flash := false
 # Son
 var master_volume := 1.0 ## volume général
 var sfx_volume := 1.0 ## volume des effets du jeu (armes, impacts, voix des héros)
 var music_volume := 0.7
+var play_of_game := true ## rejoue la plus belle action en fin de partie
 var intro_on_launch := true ## intro cinématique au lancement du jeu
 var low_health_fx := true ## alerte PV bas : bords rouges, battement de cœur, son étouffé
 var enemy_outline := 0 ## couleur du contour des ennemis : 0 rouge, 1 magenta, 2 jaune (daltonisme)
 
 const KEYS := [
 	"sens_x_deg", "sens_y_deg", "deadzone_look", "deadzone_move", "curve", "invert_y",
-	"cam_distance", "cam_shoulder", "fov", "aim_assist", "mouse_sens", "bot_difficulty", "fps_cap", "vsync", "render_scale", "shadows", "hud_scale",
-	"show_perf", "latency_flash", "touch_controls", "touch_sens", "touch_scale", "touch_left_fire",
-	"music_volume", "intro_on_launch", "low_health_fx", "master_volume", "sfx_volume", "enemy_outline",
+	"cam_distance", "cam_shoulder", "fov", "cam_shake", "aim_assist", "mouse_sens", "bot_difficulty", "fps_cap", "vsync", "render_scale", "graphics", "dynamic_res", "hud_scale",
+	"perf_display", "latency_flash", "touch_controls", "touch_sens", "touch_scale", "touch_left_fire",
+	"music_volume", "intro_on_launch", "play_of_game", "low_health_fx", "master_volume", "sfx_volume", "enemy_outline",
 ]
 
 
@@ -78,7 +81,8 @@ func apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(master_volume, 0.0001)))
 	Engine.max_fps = fps_cap
 	DisplayServer.window_set_vsync_mode(VSYNC_MODES[clampi(vsync, 0, VSYNC_MODES.size() - 1)])
-	get_tree().root.scaling_3d_scale = render_scale
+	if not dynamic_res:
+		get_tree().root.scaling_3d_scale = render_scale
 	changed.emit()
 
 

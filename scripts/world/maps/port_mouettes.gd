@@ -15,6 +15,7 @@ extends RefCounted
 ## Décor de fond (sans collision) : la mer de chaque côté, des grues portiques, un cargo, un phare.
 
 const Builder := preload("res://scripts/world/map_builder.gd")
+const WorldLight := preload("res://scripts/world/world_light.gd")
 
 const NAME := "Port des Mouettes"
 const HALF_X := 30.0
@@ -66,46 +67,6 @@ const CONTAINER_COLORS := [ORANGE, BLUE, GREEN, RED, TEAL, YELLOW, PURPLE]
 
 const S := Builder.Mat.STRIPE
 const G := Builder.Mat.GLOW
-
-const SKY_SHADER := """
-shader_type sky;
-uniform vec3 top : source_color = vec3(0.22, 0.5, 0.92);
-uniform vec3 horizon : source_color = vec3(0.78, 0.9, 1.0);
-uniform vec3 ground : source_color = vec3(0.2, 0.45, 0.6);
-void sky() {
-	float y = EYEDIR.y;
-	COLOR = y > 0.0 ? mix(horizon, top, sqrt(min(y * 1.4, 1.0))) : mix(horizon, ground, min(-y * 5.0, 1.0));
-}
-"""
-
-const GROUND_SHADER := """
-shader_type spatial;
-render_mode diffuse_toon, specular_disabled;
-uniform vec3 slab : source_color = vec3(0.78, 0.76, 0.72);
-uniform vec3 joint : source_color = vec3(0.6, 0.58, 0.55);
-uniform vec3 paint : source_color = vec3(1.0, 0.78, 0.12);
-uniform vec2 half_size = vec2(30.0, 48.0);
-varying vec3 wp;
-float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	vec2 p = wp.xz;
-	// Dalles de béton de 3 m, nuancées, joints fins
-	vec2 cell = floor(p / 3.0);
-	vec2 g = abs(fract(p / 3.0) - 0.5);
-	vec3 col = slab * (0.93 + 0.09 * hash(cell));
-	col = mix(col, joint, step(0.47, max(g.x, g.y)));
-	// Bandes jaunes de sécurité le long des quais
-	float edge = abs(abs(p.x) - (half_size.x - 1.2));
-	col = mix(col, paint, step(edge, 0.18));
-	// Hachures devant les bases
-	float base_band = abs(abs(p.y) - 36.4);
-	float hatch = step(0.5, fract((p.x + p.y) * 0.5));
-	col = mix(col, mix(paint, vec3(0.15), hatch), step(base_band, 0.8) * step(abs(p.x), 11.5));
-	ALBEDO = col;
-	ROUGHNESS = 1.0;
-}
-"""
 
 const WATER_SHADER := """
 shader_type spatial;
@@ -160,6 +121,7 @@ static func convoy_path() -> PackedVector3Array:
 
 
 static func build(parent: Node3D) -> void:
+	WorldLight.use("port")
 	var b := Builder.new(parent)
 	_ground(b, parent)
 	_perimeter(b)
@@ -176,24 +138,7 @@ static func build(parent: Node3D) -> void:
 
 ## Ambiance : matin clair au bord de la mer.
 static func setup_environment(env: Environment, sun: DirectionalLight3D) -> void:
-	var sky_mat := ShaderMaterial.new()
-	var sky_shader := Shader.new()
-	sky_shader.code = SKY_SHADER
-	sky_mat.shader = sky_shader
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	sky.process_mode = Sky.PROCESS_MODE_QUALITY
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.82, 0.88, 0.98)
-	env.ambient_light_energy = 0.62
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	sun.light_color = Color(1.0, 0.96, 0.88)
-	sun.light_energy = 1.15
-	sun.rotation_degrees = Vector3(-50, 30, 0)
-	sun.directional_shadow_max_distance = 45.0
+	WorldLight.setup_environment(env, sun)
 
 
 ## Position dans la moitié s (s = 1 : moitié bleue ; s = -1 : la même, tournée d'un demi-tour).
@@ -209,17 +154,7 @@ static func _yaw(s: float, deg: float) -> Vector3:
 # --- sol, eau et quais ----------------------------------------------------------------------
 
 static func _ground(b: Builder, parent: Node3D) -> void:
-	var mi := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(HALF_X * 2 + 6, HALF_Z * 2 + 8)
-	mi.mesh = plane
-	var mat := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = GROUND_SHADER
-	mat.shader = sh
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
+	Builder.ground(parent, Vector2(HALF_X * 2 + 6, HALF_Z * 2 + 8))
 	b.solid_box(Vector3(0, -0.5, 0), Vector3(HALF_X * 2 + 2, 1, HALF_Z * 2 + 2))
 	# La mer, de chaque côté (et au loin)
 	var water := MeshInstance3D.new()
@@ -346,6 +281,12 @@ static func _base(b: Builder, s: float) -> void:
 		b.box(Vector3(x, 1.1, (HALF_Z - 0.8) * s), Vector3(3.0, 2.2, 1.0), STEEL, {col = false})
 	b.box(Vector3(-10.0, 0.6, (SPAWN_FRONT_Z + 3.0) * s), Vector3(1.2, 1.2, 1.2), WOOD)
 	b.box(Vector3(10.0, 0.6, (SPAWN_FRONT_Z + 3.0) * s), Vector3(1.2, 1.2, 1.2), WOOD)
+	# Éclairage du hangar : tubes au plafond et lampes au-dessus des sorties
+	for x in [-7.5, 0.0, 7.5]:
+		for k in 2:
+			b.box(Vector3(x, 5.7, (SPAWN_FRONT_Z + 3.5 + k * 5.0) * s), Vector3(0.35, 0.14, 3.2), Color(1.0, 0.93, 0.8), {mat = G, col = false})
+	for o in SPAWN_OPENINGS:
+		b.box(Vector3((o[0] + o[1]) * 0.5, o[2] + 0.35, zf + 0.5 * s), Vector3(o[1] - o[0] - 0.4, 0.12, 0.12), Color(0.45, 0.8, 1.0), {mat = G, col = false})
 	# Bouées de sauvetage sur la façade
 	for x in [-10.5, 10.5]:
 		b.cyl(Vector3(x, 2.6, zf - 0.45 * s), 0.5, 0.5, 0.15, RED, {rot = Vector3(90, 0, 0), seg = 12, mat = S, stripes = 4, col = false})

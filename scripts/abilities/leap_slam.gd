@@ -2,6 +2,7 @@ extends "res://scripts/abilities/ability.gd"
 ## Bond vers l'endroit visé (14 m au plus), puis impact au sol : dégâts dégressifs, projection et
 ## étourdissement des ennemis dans la zone.
 
+const Fx := preload("res://scripts/world/fx.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 const Palette := preload("res://scripts/core/palette.gd")
@@ -28,6 +29,7 @@ func _on_activate() -> void:
 	hero.velocity = Vector3(flat.x / FLIGHT_TIME, (dy + 0.5 * GRAVITY * FLIGHT_TIME * FLIGHT_TIME) / FLIGHT_TIME, flat.z / FLIGHT_TIME)
 	_active = true
 	_t = 0.0
+	_pass_through(true)
 
 
 func is_active() -> bool:
@@ -35,7 +37,14 @@ func is_active() -> bool:
 
 
 func cancel() -> void:
-	_active = false
+	if _active:
+		_active = false
+		_pass_through(false)
+
+
+## En vol, on traverse les personnages : effleurer un allié ne dévie plus le bond.
+func _pass_through(on: bool) -> void:
+	hero.collision_mask = hero.base_mask() & ~2 if on else hero.base_mask()
 
 
 func physics_update(delta: float) -> void:
@@ -45,6 +54,7 @@ func physics_update(delta: float) -> void:
 	hero.velocity.y -= GRAVITY * delta
 	if (_t > 0.15 and hero.is_on_floor()) or _t > 2.0:
 		_active = false
+		_pass_through(false)
 		hero.velocity = Vector3.ZERO
 		_slam()
 
@@ -71,24 +81,6 @@ func _slam() -> void:
 
 
 func _shockwave(at: Vector3) -> void:
-	var ring := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = 1.0
-	cyl.bottom_radius = 1.0
-	cyl.height = 0.3
-	cyl.radial_segments = 32
-	ring.mesh = cyl
-	var mat := Palette.toon(Color(1.0, 0.6, 0.15), true)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color.a = 0.6
-	ring.material_override = mat
-	ring.top_level = true
-	ring.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	hero.get_parent().add_child(ring)
-	ring.global_position = at + Vector3.UP * 0.15
-	ring.scale = Vector3(0.5, 1.0, 0.5)
-	var tween := ring.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(ring, "scale", Vector3(data.radius, 1.0, data.radius), 0.3)
-	tween.tween_property(mat, "albedo_color:a", 0.0, 0.35)
-	tween.chain().tween_callback(ring.queue_free)
+	Fx.explosion(at + Vector3.UP * 0.3, data.radius * 0.6, Color(1.0, 0.6, 0.2))
+	Fx.shockwave(at, data.radius, Color(1.0, 0.7, 0.3))
+	hero.get_tree().call_group("camera_rig", "shake_from", at, 1.0, data.radius * 4.0)

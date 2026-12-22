@@ -10,6 +10,7 @@ extends Control
 signal chosen(hero_id: String)
 signal cancelled
 
+const TeamUps := preload("res://scripts/core/team_ups.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
 const HudScript := preload("res://scripts/ui/hud.gd")
 const Showcase := preload("res://scripts/ui/hero_showcase.gd")
@@ -39,6 +40,7 @@ var in_game := false ## ouvert pendant une partie (changement de héros)
 var _selected := 0
 var _rows: Array[Button] = []
 var _showcase: Control
+var _combo_label: Label
 var _details: VBoxContainer
 var _play: Button
 
@@ -50,6 +52,10 @@ func _ready() -> void:
 	bg.color = Color(BG, 0.97 if in_game else 1.0)
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
+	if not in_game:
+		var sky: Control = preload("res://scripts/ui/sky_backdrop.gd").new()
+		sky.show_behind_parent = false
+		add_child(sky)
 	# Halo derrière le podium
 	var glow := _Glow.new()
 	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -78,6 +84,16 @@ func _ready() -> void:
 	_showcase.position = Vector2(290, 70)
 	_showcase.size = Vector2(380, 560)
 	add_child(_showcase)
+
+	# Combos d'équipe du héros
+	_combo_label = Label.new()
+	_combo_label.add_theme_font_size_override("font_size", 14)
+	_combo_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_combo_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_combo_label.position = Vector2(275, 560)
+	_combo_label.size = Vector2(395, 90)
+	_combo_label.modulate = Color(1.0, 0.86, 0.45)
+	add_child(_combo_label)
 
 	# Fiche
 	var panel := PanelContainer.new()
@@ -155,6 +171,12 @@ func _notification(what: int) -> void:
 
 
 func _refresh(flourish := true) -> void:
+	var mine := []
+	for c in TeamUps.LIST:
+		if c.star == HEROES[_selected] or c.anchor == HEROES[_selected]:
+			var mate: HeroData = load("res://heroes/%s.tres" % (c.anchor if c.star == HEROES[_selected] else c.star))
+			mine.append("avec %s : %s%s" % [mate.display_name, c.name, " (R3)" if c.star == HEROES[_selected] else ""])
+	_combo_label.text = "COMBOS D'ÉQUIPE\n" + "\n".join(mine)
 	for i in _rows.size():
 		var on := i == _selected
 		var st: StyleBoxFlat = _rows[i].get_theme_stylebox("normal")

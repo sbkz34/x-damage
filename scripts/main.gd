@@ -14,6 +14,12 @@ const PointMarker := preload("res://scripts/world/point_marker.gd")
 const Hero := preload("res://scripts/player/hero.gd")
 const CameraRig := preload("res://scripts/player/camera_rig.gd")
 const TargetDummy := preload("res://scripts/world/target_dummy.gd")
+const Fx := preload("res://scripts/world/fx.gd")
+const TeamUps := preload("res://scripts/core/team_ups.gd")
+const Replay := preload("res://scripts/core/replay.gd")
+const ResolutionGovernor := preload("res://scripts/core/resolution_governor.gd")
+const Quality := preload("res://scripts/core/quality.gd")
+const WorldLight := preload("res://scripts/world/world_light.gd")
 const HealthPack := preload("res://scripts/world/health_pack.gd")
 const MatchTracker := preload("res://scripts/core/match_tracker.gd")
 const Hud := preload("res://scripts/ui/hud.gd")
@@ -39,6 +45,8 @@ var heroes: Array[Node] = []
 var _sun: DirectionalLight3D
 var _env: Environment
 var hero_changer: HeroChanger
+var team_ups: Node ## combos d'équipe
+var replay: Node ## action de la partie
 var stats: Node ## statistiques de la partie (null à l'entraînement)
 var scoreboard: CanvasLayer
 var payload: Node3D ## convoi (mode Convoi uniquement)
@@ -47,6 +55,8 @@ var map ## script de la carte jouée (FeteForaine ou PortMouettes)
 
 func _ready() -> void:
 	_setup_environment()
+	add_child(Fx.new())
+	add_child(ResolutionGovernor.new())
 	var arena := Node3D.new()
 	arena.name = "Arena"
 	add_child(arena)
@@ -56,11 +66,13 @@ func _ready() -> void:
 		map.setup_environment(_env, _sun)
 	else:
 		Arena.build(arena)
+		WorldLight.setup_environment(_env, _sun)
 
 	Game.player_team = 0
 	hero = _make_hero(0, "Toi", Game.player_hero)
 	hero.profile_skin = true
 	hero.name = "Hero"
+	hero.add_to_group("local_hero")
 	hero.position = Vector3(0, 0, 20)
 	add_child(hero)
 	rig = CameraRig.new()
@@ -139,7 +151,16 @@ func _setup_match() -> void:
 	supports.shuffle()
 	for team in 2:
 		var dps := ["zip", "gong", "mira"]
-		dps.shuffle()
+		# Parmi trois tirages, on garde celui qui forme le plus de combos d'équipe
+		var mates: Array = [tanks[team], supports[team]] + ([Game.player_hero] if team == hero.team else [])
+		var most := -1
+		for attempt in 3:
+			var draw := ["zip", "gong", "mira"]
+			draw.shuffle()
+			var n_combos := TeamUps.in_team(mates + draw.slice(0, 2)).size()
+			if n_combos > most:
+				most = n_combos
+				dps = draw
 		var picks: Array = [tanks[team], dps[0], dps[1], supports[team]]
 		if team == hero.team:
 			if picks.has(Game.player_hero):
@@ -164,6 +185,12 @@ func _setup_match() -> void:
 		if h.model:
 			h.model.set_outline_color(Teams.SELF_OUTLINE if h == hero else Teams.color_for(h.team, hero.team))
 	mode.setup(heroes)
+	team_ups = TeamUps.new()
+	team_ups.name = "TeamUps"
+	add_child(team_ups)
+	replay = Replay.new()
+	replay.name = "Replay"
+	add_child(replay)
 	mode.spawn_z = map.SPAWN_Z
 	mode.safe_zones = [map.safe_zone(0), map.safe_zone(1)]
 	add_child(mode)
@@ -212,6 +239,9 @@ func _setup_match() -> void:
 	mode_hud.mode = mode
 	mode_hud.player = hero
 	add_child(mode_hud)
+	team_ups.activated.connect(mode_hud.show_combo)
+	team_ups.setup(heroes)
+	replay.setup(heroes, mode, hero)
 
 
 ## Maillage de navigation des bots, calculé au lancement à partir des collisions du décor.
@@ -240,7 +270,9 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _on_settings_changed() -> void:
-	_sun.shadow_enabled = Settings.shadows
+	Quality.setup_environment(_env)
+	get_viewport().msaa_3d = Quality.msaa()
+	WorldLight.refresh_quality()
 
 
 ## Packs de santé de la carte : liste de [position, grand ?].

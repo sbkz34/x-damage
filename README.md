@@ -4,6 +4,44 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 4 : nouveau rendu, effets, combos d'équipe et action de la partie
+
+### Rendu
+- **Lumière précalculée** : soleil, ombres, lumière du ciel et reflets colorés sont calculés à l'avance (`tools/bake/`), puis lus par les shaders de `shaders/`. Aucune ombre dynamique du moteur en jeu. **Relancer `tools/bake/bake.sh` après toute modification du décor.**
+- **Cartes** : arêtes biseautées, sol détaillé, ciels peints, ampoules et néons qui éclairent, arène d'entraînement refaite.
+- **Héros** : éclairés par le décor qui les entoure, avec une ombre au sol à leur silhouette.
+- **Qualité graphique** (Options) : Performance, Équilibrée (par défaut), Ultra. La **résolution dynamique** baisse la définition 3D si le téléphone ne tient pas la cadence (`scripts/core/resolution_governor.gd`).
+
+### Effets et sensations
+- `scripts/world/fx.gd` : tous les effets de particules en un seul appel de dessin (tirs, impacts, explosions, soins, éliminations, atterrissages).
+- `scripts/player/camera_rig.gd` : secousses et recul de caméra, sans jamais déplacer la visée. Réglable dans les options.
+- Séries d'éliminations : DOUBLÉ, TRIPLÉ, QUADRUPLÉ, MASSACRE (moins de 5 s entre deux).
+
+### Combos d'équipe (`scripts/core/team_ups.gd`)
+Quand les deux héros sont dans la même équipe, le premier gagne une aptitude sur R3 et le second charge son ultime 1,5 fois plus vite avec le temps. Les bots s'en servent aussi.
+
+| Combo | Reçoit l'aptitude | Avec | Effet |
+|---|---|---|---|
+| Boulet de canon | Gong | Bosco | bond, 45 dégâts à l'impact, 14 s |
+| Soda turbo | Zip | Doc Fizz | +30 % de vitesse, munitions illimitées 4 s, 16 s |
+| Armure de savon | Brikk | Bulle | +150 de bouclier, +20 % de vitesse 4 s, 15 s |
+| Vigie | Bosco | Mira | ennemis visibles à travers les murs et +15 % de dégâts reçus 4 s, 22 s |
+| Bain moussant | Doc Fizz | Bulle | zone : 30 PV/s et ennemis ralentis de 30 %, 4 s, 18 s |
+| Livraison surprise | Bulle | Zip | colis qui rend 60 PV aux alliés, 12 s |
+
+La dernière durée est la recharge.
+
+### Correctifs
+- Bonds de Gong : il traverse les personnages en vol, au lieu de ricocher sur le premier effleuré et de rater sa cible.
+- Tactile : le bouton de saut ne recouvre plus la première aptitude quand il y a quatre icônes (déjà le cas avec Mira).
+- Écrans peu larges : la barre de vie ne passe plus sous les icônes.
+
+### Action de la partie (`scripts/core/replay.gd`)
+Les 13 dernières secondes sont enregistrées en continu (30 fois par seconde). Chaque série est notée : éliminations, tirs à la tête, objectif, dégâts, soins. La meilleure est rejouée avant les résultats, avec ralenti sur la dernière élimination. N'importe quel bouton passe le rejeu, et une option le désactive.
+
+### Tests
+`combo_effects_test.gd` (effet réel de chaque combo), `combo_replay_test.gd` (combos et rejeu ; `-- images` pour des captures), `shots_tour.gd`, `shots_fx.gd`, `shots_arena.gd`.
+
 ## Phase 3o : récap de mort, progression, défis du jour et tenues
 
 - **Récap de mort**, affiché pendant toute l'attente de la réapparition, au-dessus de la barre de vie :

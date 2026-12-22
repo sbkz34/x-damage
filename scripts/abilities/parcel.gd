@@ -7,6 +7,7 @@ extends Node3D
 const Palette := preload("res://scripts/core/palette.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 const ZoneArea := preload("res://scripts/world/zone_area.gd")
+const Fx := preload("res://scripts/world/fx.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
 
 var data: AbilityData
@@ -188,65 +189,12 @@ func _explode() -> void:
 
 
 func _spawn_blast(at: Vector3) -> void:
-	var blast := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.0
-	sphere.height = 2.0
-	sphere.radial_segments = 24
-	sphere.rings = 12
-	blast.mesh = sphere
-	var mat := Palette.toon(Color(1.0, 0.6, 0.15) if data.damage > 0 and not _spark else data.object_color, true)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color.a = 0.7
-	blast.material_override = mat
-	blast.top_level = true
-	blast.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	get_parent().add_child(blast)
-	blast.global_position = at
-	blast.scale = Vector3.ONE * 0.3
-	var tween := blast.create_tween()
-	tween.set_parallel(true)
-	tween.tween_property(blast, "scale", Vector3.ONE * data.radius, 0.22)
-	tween.tween_property(mat, "albedo_color:a", 0.0, 0.25)
-	tween.chain().tween_callback(blast.queue_free)
 	if _spark:
-		_spark_flash(at)
-
-
-## Charge étincelle : flash blanc au centre et anneau électrique qui s'élargit au ras du sol.
-func _spark_flash(at: Vector3) -> void:
-	var flash := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 1.0
-	sphere.height = 2.0
-	sphere.radial_segments = 16
-	sphere.rings = 8
-	flash.mesh = sphere
-	var fm := Palette.toon(Color(1, 1, 1), true)
-	fm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	flash.material_override = fm
-	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = 0.86
-	torus.outer_radius = 1.0
-	torus.rings = 32
-	torus.ring_segments = 6
-	ring.mesh = torus
-	var rm := Palette.toon(data.object_color.lightened(0.3), true)
-	rm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring.material_override = rm
-	for n in [flash, ring]:
-		n.top_level = true
-		n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-		get_parent().add_child(n)
-		n.global_position = at
-	flash.scale = Vector3.ONE * data.radius * 0.45
-	ring.scale = Vector3.ONE * 0.5
-	var tw := flash.create_tween().set_parallel(true)
-	tw.tween_property(fm, "albedo_color:a", 0.0, 0.14)
-	tw.tween_property(flash, "scale", Vector3.ONE * data.radius * 0.6, 0.14)
-	tw.chain().tween_callback(flash.queue_free)
-	var tr := ring.create_tween().set_parallel(true)
-	tr.tween_property(ring, "scale", Vector3(data.radius, 1.0, data.radius), 0.3).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tr.tween_property(rm, "albedo_color:a", 0.0, 0.35)
-	tr.chain().tween_callback(ring.queue_free)
+		Fx.explosion(at, data.radius, data.object_color, false)
+		for k in 10: # arcs électriques
+			Fx.emit(Fx.Kind.SPARK, at, Fx._dir() * 16.0, Color(0.8, 0.95, 1.0), 0.22, 0.07, 0.0, 0.0, 3.0, 0.09)
+	elif data.damage > 0:
+		Fx.explosion(at, data.radius, Color(1.0, 0.55, 0.15))
+	else:
+		Fx.splash(at, data.radius * 0.9, data.object_color)
+	get_tree().call_group("camera_rig", "shake_from", at, 0.75 if data.damage > 0 else 0.25, data.radius * 4.0)

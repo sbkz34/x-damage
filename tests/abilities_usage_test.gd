@@ -10,7 +10,7 @@ func _process(_d):
 	if frame == 2:
 		for h in main.mode.heroes:
 			var hh = h
-			h.ability_used.connect(func(slot): var k = "%s/%s" % [hh.data.display_name, hh.data.get(String(slot)).display_name]; uses[k] = uses.get(k, 0) + 1)
+			h.ability_used.connect(func(slot): var k = "%s/%s" % [hh.data.display_name, hh.slot_data(slot).display_name]; uses[k] = uses.get(k, 0) + 1)
 	if frame % 30 == 0:
 		for h in main.mode.heroes:
 			if h.data.display_name == "Doc Fizz":

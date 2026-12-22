@@ -68,6 +68,8 @@ func _process(_d):
 			root.get_node("Controls").input_mode_changed.emit()
 			hero.global_position = Vector3(0, 0.05, 20)
 			hero.weapon.refill()
+			var mate = mode.heroes.filter(func(h): return h.team == hero.team and h.data.role == 2)[0]
+			mate.change_hero(load("res://heroes/bulle.tres")) # combo : une 4e icône à l'écran
 		1402:
 			var touch = main.get_children().filter(func(c): return c.has_signal("hero_change_requested"))[0]
 			check("commandes tactiles affichées", touch.visible)

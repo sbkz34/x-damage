@@ -118,6 +118,7 @@ func show_hero(id: String, flourish := true) -> void:
 	var c := Idle.new()
 	h.controller = c
 	h.add_child(c)
+	h.studio = true
 	h.profile_skin = true # le héros porte la tenue choisie par le joueur
 	_world.add_child(h)
 	for g in ["heroes", "damageable", "aim_targets"]:

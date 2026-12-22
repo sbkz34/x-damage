@@ -10,6 +10,7 @@ const Showcase := preload("res://scripts/ui/hero_showcase.gd")
 const MUSIC := "res://assets/music/menu_loop.ogg"
 const CYCLE := 6.0 ## secondes par héros en vitrine
 const Sfx := preload("res://scripts/core/sfx.gd")
+const SkyBackdrop := preload("res://scripts/ui/sky_backdrop.gd")
 const YELLOW := Color(1.0, 0.8, 0.0)
 const PINK := Color(1.0, 0.24, 0.43)
 const DIFFICULTIES := ["Facile", "Normale", "Difficile"]
@@ -28,6 +29,7 @@ var _hero_role: Label
 
 
 func _ready() -> void:
+	add_child(SkyBackdrop.new())
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
@@ -103,8 +105,7 @@ func _ready() -> void:
 
 func _draw() -> void:
 	var s := size
-	# Fond : dégradé violet sombre et bandes inclinées
-	draw_rect(Rect2(Vector2.ZERO, s), Color(0.07, 0.05, 0.12))
+	# Bandes inclinées par-dessus le ciel (voir SkyBackdrop)
 	for i in 6:
 		var x := s.x * 0.55 + i * 120.0
 		draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 70, 0),

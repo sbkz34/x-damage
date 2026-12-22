@@ -1,6 +1,8 @@
 extends "res://scripts/abilities/ability.gd"
 ## Dash dans la direction du stick gauche (vers l'avant si le stick est au repos).
 
+const Fx := preload("res://scripts/world/fx.gd")
+
 var _dir := Vector3.ZERO
 var _left := 0.0
 
@@ -16,6 +18,7 @@ func physics_update(delta: float) -> void:
 		return
 	_left -= delta
 	hero.velocity = _dir * data.speed
+	Fx.streak(hero.global_position + Vector3.UP * 0.9, hero.velocity, hero.data.color)
 
 
 func is_active() -> bool:

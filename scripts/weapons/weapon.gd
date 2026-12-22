@@ -3,6 +3,7 @@ extends Node3D
 ## Le premier tir part dans l'événement d'entrée ; flash et son dans la même image.
 
 const Palette := preload("res://scripts/core/palette.gd")
+const Fx := preload("res://scripts/world/fx.gd")
 const Projectile := preload("res://scripts/weapons/projectile.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
 const Teams := preload("res://scripts/core/teams.gd")
@@ -15,16 +16,14 @@ const MUZZLE := Vector3(0.42, 1.2, -0.7) ## position du canon par rapport au hé
 var combo_step := 0 ## corps à corps : 0 = gauche, 1 = droite, 2 = crochet
 var _last_melee_ms := -100000
 var last_interval := 0.4 ## délai avant le coup suivant, fixé au dernier coup (sert à caler l'animation)
+var last_aim := Vector3.ZERO ## point visé par le dernier tir
+var _normal := Vector3.UP ## normale de la dernière surface touchée
 var data: WeaponData
 var hero: Node
 var ammo := 0
 var reload_left := 0.0
 
 var _fire_cd := 0.0
-var _muzzle: MeshInstance3D
-var _muzzle_t := 0.0
-var _impact: MeshInstance3D
-var _impact_t := 0.0
 var _tracers: Array[MeshInstance3D] = []
 var _tracer_i := 0
 var _sound: Node ## AudioStreamPlayer (joueur) ou AudioStreamPlayer3D (autres héros), créé au premier tir
@@ -33,28 +32,6 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	ammo = data.magazine
-	_muzzle = MeshInstance3D.new()
-	var flash := SphereMesh.new()
-	flash.radius = 0.12
-	flash.height = 0.24
-	_muzzle.mesh = flash
-	_muzzle.material_override = Palette.toon(Palette.FLASH, true)
-	_muzzle.top_level = true
-	_muzzle.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_muzzle.visible = false
-	add_child(_muzzle)
-
-	_impact = MeshInstance3D.new()
-	var spark := SphereMesh.new()
-	spark.radius = 0.08
-	spark.height = 0.16
-	_impact.mesh = spark
-	_impact.material_override = Palette.toon(Palette.FLASH, true)
-	_impact.top_level = true
-	_impact.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	_impact.visible = false
-	add_child(_impact)
-
 	var beam := BoxMesh.new()
 	beam.size = Vector3.ONE
 	var beam_mat := Palette.toon(data.projectile_color.lerp(Color.WHITE, 0.35), true)
@@ -92,10 +69,12 @@ func refill() -> void:
 	reload_left = 0.0
 
 
-func show_impact(at: Vector3) -> void:
-	_impact.global_position = at
-	_impact.visible = true
-	_impact_t = 0.06
+## Éclat à l'endroit touché. normal = Vector3.ZERO : on a touché un personnage.
+func show_impact(at: Vector3, normal := Vector3.ZERO, away := Vector3.UP, strong := false) -> void:
+	if normal != Vector3.ZERO:
+		Fx.wall_hit(at, normal, data.projectile_color, clampf(data.damage / 40.0, 0.7, 1.6))
+	else:
+		Fx.body_hit(at, away, data.projectile_color, strong)
 
 
 func _process(delta: float) -> void:
@@ -111,12 +90,6 @@ func _process(delta: float) -> void:
 		guard += 1
 		if not _try_fire(true):
 			break
-	if _muzzle_t > 0.0:
-		_muzzle_t -= delta
-		_muzzle.visible = _muzzle_t > 0.0
-	if _impact_t > 0.0:
-		_impact_t -= delta
-		_impact.visible = _impact_t > 0.0
 	for t in _tracers:
 		if t.visible:
 			var left: float = t.get_meta("left") - delta
@@ -169,6 +142,7 @@ func _shoot() -> void:
 	query.collision_mask = 1 | 2 | 4 # décor, personnages, murs (pas les portes ni les rideaux des bases)
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
 	var aim_point: Vector3 = hit.position if not hit.is_empty() else cam_origin + cam_dir * data.max_range
+	last_aim = aim_point
 
 	if data.kind == WeaponData.Kind.HITSCAN:
 		# Touche instantanée : le rayon part de la caméra (ce que vise le réticule), avec la dispersion de l'arme.
@@ -179,6 +153,7 @@ func _shoot() -> void:
 				hit = get_world_3d().direct_space_state.intersect_ray(query)
 			var end: Vector3 = hit.position if not hit.is_empty() else query.to
 			if not hit.is_empty():
+				_normal = hit.normal
 				apply_hit(hit.collider, hit.position, (query.to - query.from).normalized())
 			if i < 3:
 				_tracer(hero.muzzle_position(), end)
@@ -191,11 +166,16 @@ func _shoot() -> void:
 		dir = _apply_spread(dir)
 		hero.get_parent().add_child(Projectile.make(muzzle_pos, dir * data.projectile_speed, data, hero))
 
-	_muzzle.global_position = hero.muzzle_position()
-	_muzzle.visible = true
-	_muzzle_t = 0.05
+	Fx.muzzle(hero.muzzle_position(), cam_dir, data.projectile_color, clampf(data.damage * maxi(data.pellets, 1) / 75.0, 0.12, 1.0))
 	_play_shot()
+	_feel(clampf(data.damage * maxi(data.pellets, 1) / 260.0, 0.03, 0.4))
 	shot.emit()
+
+
+## Recul ressenti : petite secousse de la caméra du joueur (la visée ne bouge pas).
+func _feel(power: float) -> void:
+	if hero.rig and hero.rig.has_method("kick"):
+		hero.rig.kick(power)
 
 
 func _play_shot() -> void:
@@ -246,11 +226,14 @@ func _melee() -> void:
 			hero.deal_damage(node, roundi(data.damage * data.combo_finisher * hero.weapon_damage_mult()), node.aim_point(), false, data.display_name)
 			if node.has_method("knockback"):
 				node.knockback(Vector3(to.x, 0.0, to.z).normalized() * 7.0 + Vector3.UP * 3.0)
-			show_impact(node.aim_point() - to.normalized() * 0.3)
+			show_impact(node.aim_point() - to.normalized() * 0.3, Vector3.ZERO, to.normalized(), true)
+			Fx.shockwave(node.global_position, 1.6, Color(1.0, 0.8, 0.4))
+			_feel(0.35)
 			if data.impact_sound != "":
 				Sfx.play_3d(hero, data.impact_sound, node.aim_point(), data.impact_volume_db + 3.0)
 		else:
 			apply_hit(node, node.aim_point() - to.normalized() * 0.3)
+	_feel(0.08)
 	_play_shot() # l'animation du coup suit le signal « shot » (direct et crochet en alternance)
 	shot.emit()
 
@@ -258,10 +241,12 @@ func _melee() -> void:
 ## Effet d'une touche (balle hitscan ou projectile) : soin d'un allié ou dégâts, dégâts de zone, impact, son.
 ## `dir` : direction du tir (sert à savoir s'il passe par la tête ; zéro = pas de tir à la tête).
 func apply_hit(collider: Object, at: Vector3, dir := Vector3.ZERO) -> void:
+	var head := false
+	var body: bool = collider.has_method("take_hit")
 	if data.heal > 0 and collider.has_method("heal") and not Teams.are_enemies(hero, collider):
 		collider.heal(data.heal, hero)
 	elif collider.has_method("take_hit"):
-		var head: bool = data.headshot_mult > 1.0 and dir != Vector3.ZERO and collider.has_method("is_head_hit") \
+		head = data.headshot_mult > 1.0 and dir != Vector3.ZERO and collider.has_method("is_head_hit") \
 			and Teams.are_enemies(hero, collider) and collider.is_head_hit(at, dir)
 		hero.deal_damage(collider, roundi(data.damage * hero.weapon_damage_mult() * (data.headshot_mult if head else 1.0)), at, head, data.display_name)
 		if data.hit_slow > 0.0 and collider.has_method("apply_slow") and Teams.are_enemies(hero, collider):
@@ -274,7 +259,9 @@ func apply_hit(collider: Object, at: Vector3, dir := Vector3.ZERO) -> void:
 			if dist <= data.splash_radius:
 				var ratio := data.splash_ratio * (1.0 - 0.5 * dist / data.splash_radius)
 				hero.deal_damage(node, roundi(data.damage * ratio), node.aim_point(), false, data.display_name)
-	show_impact(at)
+	if data.splash_radius > 0.0:
+		Fx.explosion(at, data.splash_radius * 0.55, data.projectile_color)
+	show_impact(at, Vector3.ZERO if body else _normal, -dir if dir != Vector3.ZERO else Vector3.UP, head)
 	if data.impact_sound != "":
 		Sfx.play_3d(hero.get_parent(), data.impact_sound, at, data.impact_volume_db)
 

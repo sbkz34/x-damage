@@ -14,6 +14,7 @@ const PlayerInput := preload("res://scripts/player/player_input.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 const HeadZone := preload("res://scripts/weapons/head_zone.gd")
 const FloatText := preload("res://scripts/world/float_text.gd")
+const Fx := preload("res://scripts/world/fx.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
 const UltFx := preload("res://scripts/player/ult_fx.gd")
 const STRIDE := 1.9 ## mètres parcourus entre deux bruits de pas
@@ -31,6 +32,8 @@ signal eliminated(target: Node) ## émis par l'auteur de l'élimination
 signal hero_changed ## le joueur a changé de héros (nouveau kit en place)
 signal parried(blocked: int, attacker: Node) ## coup paré pendant la garde
 signal guard_changed(on: bool)
+signal weapon_shot ## un tir ou un coup est parti (enregistré pour l'action de la partie)
+signal combo_changed ## combo d'équipe gagné ou perdu
 
 const GROUND_ACCEL := 70.0
 const AIR_ACCEL := 22.0
@@ -48,6 +51,11 @@ const LAYER_SPAWN_RED := 32
 
 var data: HeroData
 var team := 0
+var combo := {} ## combo d'équipe actif qui donne la 3e aptitude (voir TeamUps)
+var ult_passive_mult := 1.0
+var replaying := false ## rejoue l'action de la partie : positions imposées, physique coupée
+var replay_floor := true
+var studio := false ## présenté dans un menu : éclairage de studio
 var profile_skin := false ## héros du joueur : porte la tenue choisie dans la progression
 var dealing_source := "" ## arme ou capacité du coup en cours (lu par la victime)
 var dealing_headshot := false
@@ -78,6 +86,8 @@ var _jump_pressed_ms := -100000
 var _pending := {} ## slot -> instant de l'appui (ms), pour le tampon d'entrée
 var _coyote := 0.0
 var _air_jumps_left := 0
+var _heal_fx := 0
+var _fall := 0.0 ## vitesse de chute, pour la poussière à la réception
 var _heal_frac := 0.0 ## soin fractionnaire en attente (zones de soin)
 var _shield_age := 0.0
 var _buff_t := 0.0 ## renforcement en cours (ultime de Zip)
@@ -185,6 +195,7 @@ func _build_kit() -> void:
 	if model:
 		weapon.reload_started.connect(model.play_reload)
 		weapon.shot.connect(model.play_shot)
+	weapon.shot.connect(weapon_shot.emit)
 	ult_fx = UltFx.new()
 	ult_fx.style = data.ult_fx
 	ult_fx.body_radius = data.body_radius
@@ -216,11 +227,37 @@ func change_hero(new_data: HeroData) -> void:
 	if display_name == data.display_name:
 		display_name = new_data.display_name
 	data = new_data
+	combo = {}
 	hp = data.max_hp
 	shield = 0.0
 	ult_charge = 0.0
 	_build_kit()
 	hero_changed.emit()
+
+
+## Combo d'équipe : troisième aptitude prêtée par un coéquipier (dictionnaire vide = aucun). Les héros
+## qui ont déjà une troisième aptitude (Mira) la gardent.
+func set_combo(new_combo: Dictionary) -> void:
+	if new_combo.get("id", "") == combo.get("id", "") and (combo.is_empty() or abilities.get(&"ability_3") != null):
+		return
+	combo = new_combo if data.ability_3 == null else {}
+	var old = abilities.get(&"ability_3")
+	if old and old.has_method("cancel"):
+		old.cancel()
+	abilities[&"ability_3"] = AbilityFactory.create(slot_data(&"ability_3"), self)
+	combo_changed.emit()
+
+
+## Fiche de l'aptitude d'un emplacement, combo d'équipe compris.
+func slot_data(slot: StringName) -> AbilityData:
+	if slot == &"ability_3" and not combo.is_empty():
+		return load("res://scripts/core/team_ups.gd").ability_for(combo)
+	return data.get(String(slot))
+
+
+## Au sol ? (pendant un rejeu : valeur enregistrée)
+func on_ground() -> bool:
+	return replay_floor if replaying else is_on_floor()
 
 
 ## Appui sur une action (joueur ou bot). Mémorisé 100 ms s'il ne peut pas partir tout de suite.
@@ -249,7 +286,7 @@ func _physics_process(delta: float) -> void:
 		return
 	rotation.y = rig.yaw if rig else rotation.y # le héros regarde là où l'on vise
 	var now := Time.get_ticks_msec()
-	ult_charge = minf(data.ult_cost, ult_charge + data.ult_passive_rate * delta)
+	ult_charge = minf(data.ult_cost, ult_charge + data.ult_passive_rate * ult_passive_mult * delta)
 	_slow_t = maxf(0.0, _slow_t - delta)
 	if _buff_t > 0.0:
 		_buff_t = maxf(0.0, _buff_t - delta)
@@ -338,6 +375,11 @@ func _move(delta: float, now: int) -> void:
 		_air_jumps_left = data.air_jumps
 	else:
 		_coyote = maxf(0.0, _coyote - delta)
+	if on_floor and _fall > 5.5:
+		Fx.dust(global_position, int(minf(_fall, 14.0)), 1.2 + _fall * 0.12)
+		if rig and rig.has_method("dip"):
+			rig.dip(clampf((_fall - 5.5) / 10.0, 0.1, 1.0))
+	_fall = -velocity.y if not on_floor else 0.0
 	_footsteps(delta, on_floor)
 	var wish := wish_direction() * data.move_speed * (1.0 - (_slow if _slow_t > 0.0 else 0.0)) \
 		* (_buff_speed if _buff_t > 0.0 else 1.0) * (data.guard_speed if is_guarding() else 1.0) \
@@ -360,6 +402,8 @@ func _move(delta: float, now: int) -> void:
 			velocity.y = data.air_jump_velocity
 			velocity.x = wish.x
 			velocity.z = wish.z
+			Fx.emit(Fx.Kind.GROUND_RING, global_position, Vector3.UP, Color(0.9, 0.95, 1.0), 0.3, 0.2, 0.9)
+			Fx.dust(global_position, 5, 1.6)
 
 
 ## Bruits de pas (pas pour Zip, qui roule sur ses rollers).
@@ -370,6 +414,8 @@ func _footsteps(delta: float, on_floor: bool) -> void:
 	_stride += Vector2(velocity.x, velocity.z).length() * delta
 	if _stride >= STRIDE:
 		_stride = 0.0
+		if velocity.length() > 4.0:
+			Fx.dust(global_position, 1, 0.6)
 		if Sfx.is_local(self):
 			Sfx.play_2d(self, "step", -16.0)
 		else:
@@ -572,13 +618,14 @@ func _die(killer: Node) -> void:
 	_pending.clear()
 	if is_guarding():
 		end_guard()
-	collision_layer = 0
-	collision_mask = 1
 	for ability in abilities.values():
 		if ability and ability.has_method("cancel"):
 			ability.cancel()
+	collision_layer = 0 # après les annulations, qui rétablissent les collisions normales
+	collision_mask = 1
 	if model:
 		model.set_dead(true)
+	Fx.elimination(aim_point(), data.color)
 	Sfx.play_hero(self, "death", -3.0)
 	died.emit(self, killer)
 
@@ -607,6 +654,10 @@ func heal(amount: float, healer: Node = null) -> void:
 		healer.ult_charge = minf(healer.data.ult_cost, healer.ult_charge + applied)
 	if applied + shielded > 0:
 		healed.emit(applied + shielded)
+		_heal_fx += applied + shielded
+		if _heal_fx >= 12:
+			Fx.heal(aim_point(), clampi(_heal_fx / 8, 2, 12))
+			_heal_fx = 0
 		if healer and healer != self:
 			_recent_healers[healer] = Time.get_ticks_msec()
 	if healer and healer != self and applied + shielded > 0:
@@ -885,6 +936,7 @@ func respawn(at: Vector3, facing_yaw: float) -> void:
 	reset_physics_interpolation()
 	if model:
 		model.set_dead(false)
+	Fx.respawn(at, Teams.color_for(team, Game.player_team))
 	Game.mark("réapparition")
 	respawned.emit()
 

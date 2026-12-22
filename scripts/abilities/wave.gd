@@ -5,6 +5,7 @@ extends "res://scripts/abilities/ability.gd"
 ## damage, knockback, slow, duration (durée du ralentissement).
 ## Le héros garde le contrôle de ses déplacements.
 
+const Fx := preload("res://scripts/world/fx.gd")
 const Teams := preload("res://scripts/core/teams.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
 
@@ -99,6 +100,8 @@ class WaveNode extends MeshInstance3D:
 			Sfx.play_3d(self, "ult_splash", pos, 0.0, 50.0)
 			return
 		pos += dir * step
+		for k in 2:
+			Fx.emit(Fx.Kind.DROP, pos + Vector3(-dir.z, 0, dir.x) * randf_range(-0.5, 0.5) * data.width + Vector3.UP * randf_range(0.6, 1.0) * data.height, dir * data.speed * 0.6 + Vector3.UP * randf_range(1, 4), Color(0.85, 0.97, 1.0, 0.9), 0.5, 0.11, 0.03, 12.0)
 		left -= step
 		_fade = minf(1.0, _fade + delta * 6.0)
 		var side := Vector3(-dir.z, 0.0, dir.x)
@@ -110,6 +113,7 @@ class WaveNode extends MeshInstance3D:
 			if along < -1.6 or along > 0.8 or absf(rel.dot(side)) > data.width * 0.5 or rel.y < -1.0 or rel.y > data.height:
 				continue
 			_hit.append(node)
+			Fx.splash(node.aim_point(), 1.4, Color(0.5, 0.85, 1.0))
 			hero.deal_damage(node, data.damage, node.aim_point(), false, data.display_name)
 			if node.has_method("knockback"):
 				node.knockback(dir * data.knockback + Vector3.UP * 5.0)

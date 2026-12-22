@@ -27,6 +27,13 @@ var camera: Camera3D
 var view: View = View.PLAYER
 var killer: Node3D = null ## pendant la kill cam
 var spectated: Node3D = null ## pendant la vue spectateur
+## Sensations (aucun effet sur la visée : décalage du cadre, roulis et champ de vision seulement)
+var _trauma := 0.0
+var _shake_t := 0.0
+var _punch := 0.0 ## recul du tir (zoom bref)
+var _dip := 0.0 ## amorti à la réception
+var _speed_fov := 0.0
+var _roll := 0.0
 var _assist := AimAssist.new()
 var _view_yaw := 0.0
 var _view_pitch := 0.0
@@ -43,11 +50,13 @@ func _ready() -> void:
 	camera.near = 0.05
 	camera.far = 300.0
 	add_child(camera)
+	add_to_group("camera_rig")
 	camera.current = true
 	camera.fov = Settings.fov
 	Settings.changed.connect(func() -> void: camera.fov = Settings.fov)
 	if target:
 		target.died.connect(_on_player_died)
+		target.damaged.connect(func(amount: int, _a: Node) -> void: shake(clampf(amount / 110.0, 0.08, 0.55)))
 		target.respawned.connect(func() -> void: view = View.PLAYER)
 
 
@@ -86,6 +95,8 @@ func _process(delta: float) -> void:
 		if target and target.model and not target.model.visible and target.data.scope_fov > 0.0:
 			target.model.visible = true
 		_process_death_view(delta)
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
 		return
 	# Lunette (Mira) : zoom progressif, sensibilité réduite d'autant
 	var scope: float = target.data.scope_fov
@@ -103,6 +114,45 @@ func _process(delta: float) -> void:
 	pitch = clampf(pitch - look.y * inv * deg_to_rad(Settings.sens_y_deg) * delta + assist.pitch,
 		PITCH_MIN, PITCH_MAX)
 	_update_transform()
+	_apply_feel(delta)
+
+
+## Secousse : 0,2 légère, 1 violente. Réglable dans les options (Caméra > Secousses).
+func shake(amount: float) -> void:
+	_trauma = minf(1.0, _trauma + amount * Settings.cam_shake)
+
+
+## Secousse venue d'un point : s'atténue avec la distance.
+func shake_from(at: Vector3, amount: float, reach: float) -> void:
+	var d := camera.global_position.distance_to(at)
+	if d < reach:
+		shake(amount * (1.0 - d / reach))
+
+
+func kick(power: float) -> void:
+	_punch = minf(1.0, _punch + power * Settings.cam_shake)
+
+
+func dip(power: float) -> void:
+	_dip = maxf(_dip, power * Settings.cam_shake)
+
+
+func _apply_feel(delta: float) -> void:
+	_shake_t += delta * 27.0
+	_trauma = maxf(0.0, _trauma - delta * 1.9)
+	_punch = move_toward(_punch, 0.0, delta * (1.5 + _punch * 9.0))
+	_dip = move_toward(_dip, 0.0, delta * 4.5)
+	var calm := 1.0 - 0.8 * _zoom
+	var s := _trauma * _trauma * calm
+	camera.h_offset = sin(_shake_t * 1.13) * cos(_shake_t * 0.71) * 0.16 * s
+	camera.v_offset = sin(_shake_t * 0.97 + 2.0) * cos(_shake_t * 1.31) * 0.14 * s - sin(_dip * PI) * 0.09
+	var flat := Vector3(target.velocity.x, 0.0, target.velocity.z)
+	var side := flat.dot(camera.global_basis.x) / 10.0
+	_roll = lerpf(_roll, clampf(-side, -1.0, 1.0) * 0.012 * Settings.cam_shake, minf(1.0, delta * 7.0))
+	camera.rotate_object_local(Vector3.BACK, _roll + sin(_shake_t * 0.83) * 0.03 * s)
+	var fast := clampf((flat.length() - target.data.move_speed * 1.15) / 12.0, 0.0, 1.0)
+	_speed_fov = lerpf(_speed_fov, fast * 11.0 * Settings.cam_shake, minf(1.0, delta * 9.0))
+	camera.fov += (_speed_fov - _punch * 2.2) * calm
 
 
 ## Facteur de sensibilité en visée à la lunette (proportionnel au zoom).

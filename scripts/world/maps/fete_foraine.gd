@@ -13,6 +13,7 @@ extends RefCounted
 ## Décor de fond (sans collision) : grande roue, montagnes russes, chapiteau, tour de chute libre, arbres.
 
 const Builder := preload("res://scripts/world/map_builder.gd")
+const WorldLight := preload("res://scripts/world/world_light.gd")
 const Spinner := preload("res://scripts/world/spinner.gd")
 
 const NAME := "Fête foraine"
@@ -85,57 +86,10 @@ const LEAF := Color(0.36, 0.62, 0.3)
 const S := Builder.Mat.STRIPE
 const G := Builder.Mat.GLOW
 
-const SKY_SHADER := """
-shader_type sky;
-uniform vec3 top : source_color = vec3(0.32, 0.52, 0.9);
-uniform vec3 horizon : source_color = vec3(1.0, 0.8, 0.62);
-uniform vec3 ground : source_color = vec3(0.55, 0.62, 0.45);
-void sky() {
-	float y = EYEDIR.y;
-	COLOR = y > 0.0 ? mix(horizon, top, sqrt(min(y * 1.6, 1.0))) : mix(horizon, ground, min(-y * 4.0, 1.0));
-}
-"""
-
-const GROUND_SHADER := """
-shader_type spatial;
-render_mode diffuse_toon, specular_disabled;
-uniform vec3 paving : source_color = vec3(0.86, 0.72, 0.53);
-uniform vec3 grout : source_color = vec3(0.72, 0.58, 0.42);
-uniform vec3 brick : source_color = vec3(0.78, 0.42, 0.33);
-uniform vec3 brick_dark : source_color = vec3(0.62, 0.3, 0.25);
-uniform vec3 grass : source_color = vec3(0.42, 0.66, 0.34);
-uniform vec2 half_size = vec2(34.0, 50.0);
-varying vec3 wp;
-float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
-void fragment() {
-	vec2 p = wp.xz;
-	// Dalles de 2 m, légèrement nuancées, joints fins
-	vec2 cell = floor(p * 0.5);
-	vec2 g = abs(fract(p * 0.5) - 0.5);
-	vec3 col = paving * (0.94 + 0.08 * hash(cell));
-	col = mix(col, grout, step(0.465, max(g.x, g.y)));
-	// Place du manège : anneaux de briques
-	float d = length(p);
-	if (d < 11.0) {
-		float ring = floor(d);
-		float ang = atan(p.y, p.x) / 6.2831853 * (12.0 + ring * 6.0);
-		float joint = max(step(0.9, fract(d)), step(0.93, fract(ang + ring * 0.5)));
-		vec3 b = mix(brick, brick_dark, step(0.5, hash(vec2(ring, floor(ang)))) * 0.6);
-		col = mix(b, grout, joint);
-		col = mix(col, vec3(0.96, 0.9, 0.78), step(10.6, d));
-	}
-	// Herbe hors de l'enceinte
-	if (abs(p.x) > half_size.x || abs(p.y) > half_size.y) {
-		col = grass * (0.92 + 0.1 * hash(floor(p)));
-	}
-	ALBEDO = col;
-	ROUGHNESS = 1.0;
-}
-"""
 
 
 static func build(parent: Node3D) -> void:
+	WorldLight.use("fete")
 	var b := Builder.new(parent)
 	_ground(b, parent)
 	_perimeter(b)
@@ -153,41 +107,13 @@ static func build(parent: Node3D) -> void:
 
 ## Ambiance : fin d'après-midi dorée.
 static func setup_environment(env: Environment, sun: DirectionalLight3D) -> void:
-	# Ciel : simple dégradé (beaucoup moins coûteux sur téléphone que le ciel procédural de Godot)
-	var sky_mat := ShaderMaterial.new()
-	var sky_shader := Shader.new()
-	sky_shader.code = SKY_SHADER
-	sky_mat.shader = sky_shader
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	sky.process_mode = Sky.PROCESS_MODE_QUALITY # calculé une seule fois
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.86, 0.8, 0.92)
-	env.ambient_light_energy = 0.6
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	sun.light_color = Color(1.0, 0.88, 0.72)
-	sun.light_energy = 1.15
-	sun.rotation_degrees = Vector3(-40, -62, 0)
-	sun.directional_shadow_max_distance = 45.0
+	WorldLight.setup_environment(env, sun)
 
 
 # --- sol et enceinte ------------------------------------------------------------------------
 
 static func _ground(b: Builder, parent: Node3D) -> void:
-	var mi := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(260, 280)
-	mi.mesh = plane
-	var mat := ShaderMaterial.new()
-	var sh := Shader.new()
-	sh.code = GROUND_SHADER
-	mat.shader = sh
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
+	Builder.ground(parent, Vector2(260, 280))
 	# Le sol jouable s'arrête aux palissades (le maillage de navigation reste petit).
 	b.solid_box(Vector3(0, -0.5, 0), Vector3(HALF_X * 2 + 2, 1, HALF_Z * 2 + 2))
 

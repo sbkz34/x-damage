@@ -5,6 +5,9 @@ extends Node3D
 
 const Teams := preload("res://scripts/core/teams.gd")
 const SpineTwist := preload("res://scripts/player/spine_twist.gd")
+const ToonMaterial := preload("res://scripts/player/toon_material.gd")
+const WorldLight := preload("res://scripts/world/world_light.gd")
+const Quality := preload("res://scripts/core/quality.gd")
 const ANIMATIONS := "res://assets/animations/ual_standard.glb"
 const SKELETON_PATH := "Armature/Skeleton3D"
 const JOG_REFERENCE_SPEED := 4.5 ## vitesse (m/s) à laquelle l'animation de course est jouée à 1x
@@ -71,8 +74,11 @@ var _upper_bones: Array[NodePath] = []
 var _outline: ShaderMaterial
 var _dead := false
 var _prop_meshes: Array = [] ## accessoires fusionnés éclairés : [maillage, tableaux d'origine] (recolorés par la tenue)
-var _skinnable: Array[BaseMaterial3D] = [] ## matériaux teintés par la tenue (corps et accessoires non lumineux)
-var _outlined: Array[BaseMaterial3D] = [] ## matériaux qui portent la passe de contour (retirée à la mort)
+var _skinnable: Array[ShaderMaterial] = [] ## matériaux teintés par la tenue (corps et accessoires non lumineux)
+var _shadow: ShaderMaterial ## ombre portée au sol (absente dans les menus)
+var _shadow_t := 0.0
+var _hit_flash := 0.0
+var _outlined: Array[ShaderMaterial] = [] ## matériaux qui portent la passe de contour (retirée à la mort)
 var _guard_on := false
 var _guard := 0.0
 var _cross := false ## coups de poing alternés
@@ -110,6 +116,29 @@ func setup(scene: PackedScene, outfit: Script) -> void:
 	_build_animation_tree()
 	_twist = SpineTwist.new()
 	skeleton.add_child(_twist)
+
+
+## Dans les menus (vitrine), le héros a un éclairage de studio et pas d'ombre portée.
+func _studio() -> bool:
+	return hero != null and hero.get("studio") == true
+
+
+## Sol sous les pieds (rayon, 15 fois par seconde) : l'ombre s'y pose et s'efface en l'air.
+func _update_shadow(delta: float) -> void:
+	if _shadow == null:
+		return
+	_shadow_t -= delta
+	if _shadow_t > 0.0 and hero.on_ground():
+		return
+	_shadow_t = 0.066
+	var from: Vector3 = hero.get_global_transform_interpolated().origin + Vector3.UP * 0.5
+	var q := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 9.0, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	var strength := 0.0
+	if not hit.is_empty():
+		_shadow.set_shader_parameter("ground_y", hit.position.y)
+		strength = 0.6 * clampf(1.0 - (from.y - 0.5 - hit.position.y) / 7.0, 0.0, 1.0)
+	_shadow.set_shader_parameter("strength", strength if Quality.level() > 0 or hero == get_tree().get_first_node_in_group("local_hero") else 0.0)
 
 
 ## Fixe un accessoire à un os. La position et l'orientation voulues sont données dans le repère du
@@ -190,14 +219,12 @@ func _merge_props() -> void:
 			arrays[Mesh.ARRAY_INDEX] = g.i
 			var mesh := ArrayMesh.new()
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			var mat := StandardMaterial3D.new()
-			mat.vertex_color_use_as_albedo = true
-			mat.roughness = 1.0
-			mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-			mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+			var mat: ShaderMaterial
 			if glow:
-				mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				mat = ShaderMaterial.new()
+				mat.shader = WorldLight.shader("glow")
 			else:
+				mat = ToonMaterial.make(_studio(), true)
 				mat.next_pass = _outline # les accessoires ont aussi le contour d'équipe
 				_outlined.append(mat)
 				_skinnable.append(mat)
@@ -285,12 +312,14 @@ func _apply_rim() -> void:
 	if _glow > 0.0:
 		_rim.set_shader_parameter("color", _glow_color)
 		_rim.set_shader_parameter("strength", _glow)
+		_rim.next_pass = _shadow
 		_outline.next_pass = _rim
 		return
 	_rim.set_shader_parameter("color", Teams.enemy_outline())
 	_rim.set_shader_parameter("strength", 1.1)
 	# Le liseré n'existe que sur les ennemis : pas de passe de rendu en plus pour les autres.
-	_outline.next_pass = _rim if _enemy_rim else null
+	_rim.next_pass = _shadow
+	_outline.next_pass = _rim if _enemy_rim else _shadow
 
 
 ## Tenue : recolore le corps (texture) et les accessoires (couleurs par sommet) : saturation,
@@ -303,10 +332,10 @@ func apply_skin(skin: Dictionary) -> void:
 	var tint: Color = skin.get("tint", Color.WHITE)
 	var rim: float = skin.get("rim", 0.0)
 	for mat in _skinnable:
-		if not mat.has_meta("base_tex"):
+		if not mat.has_meta("base_color"):
 			mat.set_meta("base_tex", mat.albedo_texture)
 			mat.set_meta("base_color", mat.albedo_color)
-		var tex: Texture2D = mat.get_meta("base_tex")
+		var tex: Texture2D = mat.get_meta("base_tex") if mat.has_meta("base_tex") else null
 		if classic:
 			mat.albedo_texture = tex
 			mat.albedo_color = mat.get_meta("base_color")
@@ -314,9 +343,7 @@ func apply_skin(skin: Dictionary) -> void:
 			if tex:
 				mat.albedo_texture = _skin_texture(tex, skin)
 			mat.albedo_color = tint
-		mat.rim_enabled = true
 		mat.rim = 0.25 + rim
-		mat.rim_tint = 0.6 - rim * 0.8
 	for entry in _prop_meshes:
 		var mesh: ArrayMesh = entry[0]
 		var arrays: Array = entry[1].duplicate()
@@ -405,6 +432,8 @@ func play_shot() -> void:
 
 ## Coup encaissé : sursaut du buste (au plus deux fois par seconde) et léger recul.
 func play_hit(amount: int) -> void:
+	if not _dead and hero.get("rig") != null and not hero.is_in_group("local_hero"):
+		_hit_flash = maxf(_hit_flash, clampf(amount / 45.0, 0.45, 1.0)) # éclair blanc bref
 	if amount < 12 or _dead or _hit_cooldown > 0.0:
 		return
 	_hit_cooldown = 0.5
@@ -469,6 +498,11 @@ func play_throw() -> void:
 func _process(delta: float) -> void:
 	if hero == null or _tree == null:
 		return
+	_update_shadow(delta)
+	if _hit_flash > 0.0:
+		_hit_flash = maxf(0.0, _hit_flash - delta * 7.0)
+		for m in _skinnable:
+			m.set_shader_parameter("flash", _hit_flash * 0.7)
 	if _dead:
 		_twist.yaw = 0.0
 		_instance.rotation.x = 0.0
@@ -477,7 +511,7 @@ func _process(delta: float) -> void:
 		return
 	var local_v: Vector3 = hero.global_basis.inverse() * hero.velocity
 	var speed := Vector2(local_v.x, local_v.z).length()
-	var on_floor: bool = hero.is_on_floor()
+	var on_floor: bool = hero.on_ground()
 
 	# Jambes : elles s'orientent vers la direction du déplacement ; en marche arrière, l'animation
 	# de course est jouée à l'envers. Le buste compense pour rester face à la visée.
@@ -527,7 +561,7 @@ func _process(delta: float) -> void:
 func _procedural(local_v: Vector3, speed: float, move_speed: float, delta: float) -> void:
 	_hit_cooldown = maxf(0.0, _hit_cooldown - delta)
 	var lean_target := Vector2.ZERO
-	if hero.is_on_floor():
+	if hero.on_ground():
 		lean_target.x = clampf((speed - move_speed * 0.9) / move_speed, 0.0, 1.0) * 0.22 # penché en avant au sprint, en charge
 		lean_target.y = clampf(local_v.x / maxf(move_speed, 1.0), -1.0, 1.0) * 0.08 # vers le côté du pas chassé
 	_lean = _lean.lerp(lean_target, minf(1.0, 8.0 * delta))
@@ -553,6 +587,13 @@ func _apply_toon_materials() -> void:
 		_rim_shader.code = RIM_SHADER
 	_rim = ShaderMaterial.new()
 	_rim.shader = _rim_shader
+	if not _studio():
+		_shadow = ShaderMaterial.new()
+		_shadow.shader = WorldLight.shader("hero_shadow")
+		_shadow.render_priority = -1
+		WorldLight.apply_hero(_shadow, false)
+		_shadow.set_shader_parameter("strength", 0.0)
+		_outline.next_pass = _shadow
 	for mi in _instance.find_children("*", "MeshInstance3D", true, false):
 		_toon(mi, not String(mi.name).begins_with("Eye") and not String(mi.name).begins_with("Face"))
 
@@ -560,14 +601,10 @@ func _apply_toon_materials() -> void:
 func _toon(mesh_instance: MeshInstance3D, with_outline: bool) -> void:
 	for s in mesh_instance.mesh.get_surface_count():
 		var src := mesh_instance.get_active_material(s)
-		var mat: StandardMaterial3D = src.duplicate() if src is StandardMaterial3D else StandardMaterial3D.new()
-		mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-		mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-		mat.metallic = 0.0
-		mat.roughness = 1.0
-		mat.rim_enabled = true
-		mat.rim = 0.25
-		mat.rim_tint = 0.6
+		var mat := ToonMaterial.make(_studio())
+		if src is StandardMaterial3D:
+			mat.albedo_texture = src.albedo_texture
+			mat.albedo_color = src.albedo_color
 		_skinnable.append(mat)
 		if with_outline:
 			mat.next_pass = _outline

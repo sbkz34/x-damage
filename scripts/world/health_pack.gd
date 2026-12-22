@@ -5,6 +5,7 @@ extends Node3D
 ## fantôme grandit au-dessus du socle pour montrer quand il revient.
 
 const Palette := preload("res://scripts/core/palette.gd")
+const Fx := preload("res://scripts/world/fx.gd")
 const Sfx := preload("res://scripts/core/sfx.gd")
 
 signal picked(hero: Node)
@@ -143,6 +144,8 @@ func _physics_process(delta: float) -> void:
 func _take(h: Node) -> void:
 	h.heal(heal_amount())
 	picked.emit(h)
+	Fx.heal(global_position + Vector3.UP * 0.9, 16)
+	Fx.emit(Fx.Kind.RING, global_position + Vector3.UP * 0.9, Vector3.ZERO, GREEN, 0.35, 0.2, 1.5)
 	_respawn_left = BIG_RESPAWN if big else SMALL_RESPAWN
 	_ring_mat.albedo_color = Color(0.35, 0.38, 0.45)
 	_beam_mat.albedo_color.a = 0.0

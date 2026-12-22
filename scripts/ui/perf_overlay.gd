@@ -79,9 +79,9 @@ func _process(delta: float) -> void:
 		_flash.visible = false
 
 	if Input.is_action_just_pressed("toggle_perf"):
-		Settings.show_perf = not Settings.show_perf
+		Settings.perf_display = (Settings.perf_display + 1) % 3
 		Settings.save_settings()
-	_panel.visible = Settings.show_perf
+	_panel.visible = Settings.perf_display > 0
 	_refresh_t -= delta
 	if _refresh_t <= 0.0 and _panel.visible:
 		_refresh_t = REFRESH
@@ -112,9 +112,11 @@ func _refresh_text() -> void:
 		"GPU %.1f ms · CPU rendu %.1f ms · scripts %.1f ms" % [gpu, cpu, script_ms],
 		"Écran %s Hz · physique %d Hz · rendu %d %% · VSync %s" % [
 			_screen_hz(), Engine.physics_ticks_per_second,
-			roundi(Settings.render_scale * 100.0), vsync_names[clampi(Settings.vsync, 0, 2)]],
+			roundi(get_viewport().scaling_3d_scale * 100.0), vsync_names[clampi(Settings.vsync, 0, 2)]],
 	]
-	if _hitches > 0:
+	if Settings.perf_display == 1:
+		lines = ["%d FPS · GPU %.1f ms · %d %%" % [roundi(fps), gpu, roundi(get_viewport().scaling_3d_scale * 100.0)]]
+	elif _hitches > 0:
 		lines.append("Saccades > %d ms : %d · dernière : %s" % [roundi(HITCH_MS), _hitches, _last_hitch])
 	_label.text = "\n".join(lines)
 	var goal := float(target if target > 0 else 120)
