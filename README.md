@@ -7,7 +7,7 @@ Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 ## Phase 5 : son
 
 ### Voix
-- Voix de synthèse expressives (**Chatterbox Multilingual V3**, licence MIT), un timbre par héros, à partir de voix données par des volontaires (CC0). Crédits : `assets/sfx/LICENSE-voix.txt`.
+- Voix de synthèse expressives (**Chatterbox Multilingual V3**, licence MIT), un timbre par héros, à partir de voix données par des volontaires (CC0) ou d’une voix française libre (CC BY). Crédits : `assets/sfx/LICENSE-voix.txt`.
 - Textes : `tools/repliques.py`. Fabrication : `tools/build_voices.py` (chaque prise est relue par reconnaissance vocale et refaite si elle est mal dite).
 - `scripts/core/barks.gd` : les héros parlent en jeu (élimination, série, merci, appel au soin, combo, réapparition). Une seule voix à la fois, jamais par-dessus l'annonceuse ou un ultime.
 

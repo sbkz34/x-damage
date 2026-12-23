@@ -14,12 +14,13 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from repliques import ANNONCES, HEROS
 
+# fr_siwis_<n> : phrase dite par la voix française « siwis » de Piper, décalée de n demi-tons (voir timbres_fr.py).
 # voix -> (timbre, intensité du jeu, fidélité au timbre [0 = sans accent étranger])
 CASTING = {
     'annonce': ('unmute_developpeuse-3.wav', 0.75, 0.5),
-    'zip': ('Hannah.wav', 0.65, 0.25),
-    'gong': ('3973.wav', 0.8, 0.2),
-    'mira': ('bc98.wav', 0.6, 0.2),
+    'zip': ('fr_siwis_2.5.wav', 0.8, 0.5),
+    'gong': ('fr_siwis_-2.2.wav', 0.85, 0.5),
+    'mira': ('fr_siwis_-1.wav', 0.6, 0.5),
     'bosco': ('Erick.wav', 0.75, 0.5),
     'doc_fizz': ('SSA150803.wav', 0.6, 0.6),
     'bulle': ('unmute_fabieng-enhanced-v2.wav', 0.6, 0.6),
