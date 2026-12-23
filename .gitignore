@@ -6,3 +6,4 @@
 *.aab
 *.tmp
 export_credentials.cfg
+__pycache__/
