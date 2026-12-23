@@ -16,6 +16,8 @@ var mode: Node
 var player: Node
 var team_ups: Node
 var announcer: Node
+var touch: Node ## commandes tactiles : les cartes se placent entre les boutons
+var placed: Array[Rect2] = [] ## cartes dessinées (tests)
 
 var _born := {} ## id -> instant d'apparition
 var _t := 0.0
@@ -80,24 +82,53 @@ func is_mine(combo: Dictionary) -> bool:
 
 
 func _draw() -> void:
+	placed.clear()
 	var gone := clampf(_leave / OUT, 0.0, 1.0)
 	var y := size.y * 0.5 + (4.0 if mode.kind == "point" else 22.0)
 	var mine := _cards.filter(is_mine)
 	var others := _cards.filter(func(c: Dictionary) -> bool: return not is_mine(c))
-	# Celles du joueur en grand, côte à côte
-	var w := 470.0
-	var x := size.x * 0.5 - (mine.size() * (w + 18.0) - 18.0) * 0.5
-	for c in mine:
-		_card(c, Rect2(x, y, w, 126.0), true, gone)
-		x += w + 18.0
+	# Celles du joueur en grand ; si l'écran est trop étroit pour deux, la seconde passe en petit
+	if mine.size() > 1 and _fit(mine.size() * 488.0 - 18.0, y, 126.0) < 0.75:
+		others.push_front(mine.pop_back())
 	if not mine.is_empty():
-		y += 138.0
+		y += _row(mine, y, Vector2(470.0, 126.0), 18.0, true, gone) + 12.0
 	# Celles des coéquipiers en petit, dessous
-	w = 270.0
-	x = size.x * 0.5 - (others.size() * (w + 14.0) - 14.0) * 0.5
-	for c in others:
-		_card(c, Rect2(x, y, w, 58.0), false, gone)
-		x += w + 14.0
+	if not others.is_empty():
+		_row(others, y, Vector2(270.0, 58.0), 14.0, false, gone)
+
+
+## Rangée de cartes centrée, réduite si besoin pour tenir entre les boutons tactiles. Renvoie sa hauteur.
+func _row(cards: Array, y: float, card: Vector2, gap: float, big: bool, gone: float) -> float:
+	var total := cards.size() * (card.x + gap) - gap
+	var k := _fit(total, y, card.y)
+	var free := _free(y, card.y)
+	var x := clampf(size.x * 0.5 - total * k * 0.5, free.x, maxf(free.x, free.y - total * k))
+	for c in cards:
+		placed.append(Rect2(Vector2(x, y), card * k))
+		draw_set_transform(Vector2(x, y), 0.0, Vector2.ONE * k)
+		_card(c, Rect2(Vector2.ZERO, card), big, gone)
+		x += (card.x + gap) * k
+	draw_set_transform(Vector2.ZERO)
+	return card.y * k
+
+
+func _fit(total: float, y: float, h: float) -> float:
+	var free := _free(y, h)
+	return clampf((free.y - free.x) / total, 0.5, 1.0)
+
+
+## Bande libre à cette hauteur : (gauche, droite), entre les commandes tactiles s'il y en a.
+func _free(y: float, h: float) -> Vector2:
+	var free := Vector2(24.0, size.x - 24.0)
+	if touch and touch.visible:
+		for r in touch.occupied():
+			if r.end.y + 6.0 < y or r.position.y - 6.0 > y + h:
+				continue
+			if r.get_center().x < size.x * 0.42:
+				free.x = maxf(free.x, r.end.x + 14.0)
+			else:
+				free.y = minf(free.y, r.position.x - 14.0)
+	return free
 
 
 func _card(combo: Dictionary, r: Rect2, big: bool, gone: float) -> void:

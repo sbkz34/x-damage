@@ -62,7 +62,7 @@ func _process(_delta: float) -> void:
 	var guard := ""
 	if hero.data.guard or hero.data.scope_fov > 0.0:
 		guard = "%s|%s|%d|%d" % [hero.is_guarding(), hero.is_scoped(), int(hero.guard_ratio_used() * 40.0), ceili(hero.guard_cooldown_left() * 10.0)]
-	var sig := "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [_icons_left(), _touches, _pressed, _move_origin, _move_pos, hero.alive, _hero_button_visible(),
+	var sig := "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [_icons_left(), _touches, _pressed, _move_origin, _move_pos, hero.alive, _hero_button_rect() if _hero_button_visible() else Rect2(),
 		hero.input_locked, guard]
 	if sig != _sig:
 		_sig = sig
@@ -100,6 +100,20 @@ func _buttons() -> Dictionary:
 	return b
 
 
+## Zones occupées par les commandes (joystick, boutons, changement de héros), pour que le reste les évite.
+func occupied() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	var s := _s()
+	if hero.alive:
+		out.append(Rect2(Vector2(200 * s, _size().y - 250 * s) - Vector2.ONE * 80 * s, Vector2.ONE * 160 * s))
+	var buttons := _buttons()
+	for name in buttons:
+		out.append(Rect2(buttons[name][0] - Vector2.ONE * buttons[name][1], Vector2.ONE * buttons[name][1] * 2.0))
+	if _hero_button_visible():
+		out.append(_hero_button_rect())
+	return out
+
+
 ## Bord gauche des icônes d'aptitudes : le saut se place à côté, même quand un combo en ajoute une.
 func _icons_left() -> float:
 	var x := _size().x
@@ -115,6 +129,9 @@ func _hero_button_rect() -> Rect2:
 	var s := _s()
 	var w := 250 * s
 	var h := 54 * s
+	# Compte à rebours : à gauche du chiffre, car les team-ups occupent le bas de l'écran
+	if hero.alive and mode and mode.phase == mode.Phase.SETUP:
+		return Rect2(v.x * 0.5 - 92.0 - w, v.y * 0.5 - 122.0 - h * 0.5, w, h)
 	var y := v.y - 260 * s if hero.alive else v.y - 300 * s
 	return Rect2(v.x * 0.5 - w * 0.5, y, w, h)
 

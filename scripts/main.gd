@@ -117,6 +117,9 @@ func _ready() -> void:
 	touch.scoreboard = scoreboard
 	touch.hero_change_requested.connect(hero_changer.open)
 	add_child(touch)
+	var intro := find_child("TeamUpIntro", true, false)
+	if intro:
+		intro.touch = touch
 	hero.hero_changed.connect(func() -> void:
 		if hero.model:
 			hero.model.set_outline_color(Teams.SELF_OUTLINE))
