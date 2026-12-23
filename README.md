@@ -4,6 +4,27 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 5 : son
+
+### Voix
+- Voix de synthèse expressives (**Chatterbox Multilingual V3**, licence MIT), un timbre par héros, à partir de voix données par des volontaires (CC0). Crédits : `assets/sfx/LICENSE-voix.txt`.
+- Textes : `tools/repliques.py`. Fabrication : `tools/build_voices.py` (chaque prise est relue par reconnaissance vocale et refaite si elle est mal dite).
+- `scripts/core/barks.gd` : les héros parlent en jeu (élimination, série, merci, appel au soin, combo, réapparition). Une seule voix à la fois, jamais par-dessus l'annonceuse ou un ultime.
+
+### Espace (`scripts/core/audio_mix.gd`)
+- Écho mesuré autour de la caméra : fort dans un hangar, presque nul dehors. Les toits sans collision sont vus grâce à une couche réservée au son (`MapBuilder.LAYER_ROOF`).
+- Un son caché par un mur est plus sourd et plus faible (bus « Derriere »).
+
+### Armes, pas, ambiances (`tools/design_sfx.py`)
+- Armes et explosions en couches (attaque, corps, résonance), jusqu'à cinq variantes chacune.
+- Pas selon la matière (pierre, bois, métal, herbe) et le poids du héros. Rollers pour Zip. Les ennemis s'entendent plus que les alliés.
+- `scripts/world/ambience.gd` : foule, orgue du manège, montagnes russes ; mer, mouettes, bouée, corne de brume.
+
+### Musique de match (`scripts/core/match_music.gd`)
+Muette au calme, elle monte en trois couches : fin de manche, point qui bascule, dernières secondes du convoi, prolongation.
+
+Réglages dans Options > Son : voix, ambiance, musique en partie. Test : `audio_test.gd` (`-- port` pour l'autre carte).
+
 ## Phase 4 : nouveau rendu, effets, combos d'équipe et action de la partie
 
 ### Rendu
@@ -471,7 +492,7 @@ Chaque héros a sa réplique d'ultime, avec écho et un son d'accompagnement :
 
 Le joueur entend sa propre réplique à pleine voix. Celles des autres héros s'entendent de loin.
 
-Les voix sont synthétisées hors ligne avec Piper (voix « siwis » et « upmc Pierre ») par `tools/build_voices.py`. Chaque réplique est vérifiée par reconnaissance vocale. Les licences sont dans `assets/sfx/LICENSE-voix.txt`.
+Voix : voir « Phase 5 : son ».
 
 ### Bots soutiens (Doc Fizz)
 

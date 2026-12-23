@@ -406,20 +406,40 @@ func _move(delta: float, now: int) -> void:
 			Fx.dust(global_position, 5, 1.6)
 
 
-## Bruits de pas (pas pour Zip, qui roule sur ses rollers).
+## Bruits de pas selon la matière et le poids du héros (Zip roule sur ses rollers). Les ennemis
+## s'entendent mieux et de plus loin que les alliés : le bruit doit renseigner, pas encombrer.
 func _footsteps(delta: float, on_floor: bool) -> void:
-	if not on_floor or data.model_lift > 0.0:
+	if not on_floor:
 		_stride = 0.0
 		return
+	var rolls := data.model_lift > 0.0
 	_stride += Vector2(velocity.x, velocity.z).length() * delta
-	if _stride >= STRIDE:
-		_stride = 0.0
-		if velocity.length() > 4.0:
-			Fx.dust(global_position, 1, 0.6)
-		if Sfx.is_local(self):
-			Sfx.play_2d(self, "step", -16.0)
-		else:
-			Sfx.play_3d(self, "step", global_position, -8.0, 28.0)
+	if _stride < STRIDE * (1.7 if rolls else 1.0):
+		return
+	_stride = 0.0
+	if velocity.length() > 4.0 and not rolls:
+		Fx.dust(global_position, 1, 0.6)
+	var sound := "step_roller"
+	if not rolls:
+		sound = ("step_lourd_" if data.body_height > 2.0 else "step_") + _ground_surface()
+	if Sfx.is_local(self):
+		Sfx.play_2d(self, sound, -15.0)
+	elif team != Game.player_team:
+		Sfx.play_3d(self, sound, global_position, 0.0, 34.0)
+	else:
+		Sfx.play_3d(self, sound, global_position, -10.0, 20.0)
+
+
+## Matière sous les pieds (voir MapBuilder._surface_of).
+func _ground_surface() -> String:
+	var hit := get_world_3d().direct_space_state.intersect_ray(
+		PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.3, global_position + Vector3.DOWN * 0.5, 1))
+	if hit.is_empty() or not hit.collider is CollisionObject3D:
+		return "pierre"
+	var body: CollisionObject3D = hit.collider
+	var owner_id := body.shape_find_owner(hit.shape)
+	var shape := body.shape_owner_get_owner(owner_id)
+	return shape.get_meta("surface", "pierre") if shape else "pierre"
 
 
 func _can_activate(slot: StringName, ability) -> bool:

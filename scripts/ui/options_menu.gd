@@ -102,8 +102,13 @@ func _ready() -> void:
 		{title = "SON", rows = [
 			_percent("master_volume", "Volume général", 0.0, 1.0, 0.1, "Volume de tout le jeu."),
 			_percent("sfx_volume", "Volume des effets", 0.0, 1.0, 0.1,
-				"Armes, impacts, capacités et voix des héros."),
-			_percent("music_volume", "Volume de la musique", 0.0, 1.0, 0.1, "Musique de l'intro et du menu."),
+				"Armes, impacts, pas et capacités."),
+			_percent("voice_volume", "Volume des voix", 0.0, 1.0, 0.1, "Annonceuse et répliques des héros."),
+			_percent("ambience_volume", "Volume de l'ambiance", 0.0, 1.0, 0.1,
+				"Fond sonore des cartes : foule et orgue de la fête foraine, mer et mouettes du port."),
+			_percent("music_volume", "Volume de la musique", 0.0, 1.0, 0.1, "Musique de l'intro, du menu et des parties."),
+			_choice("match_music", "Musique en partie", [false, true], ["Non", "Oui"],
+				"La musique monte quand la manche se joue : fin de contrôle, dernières secondes, prolongation."),
 		]},
 		{title = "JEU", rows = [
 			_choice("bot_difficulty", "Difficulté des bots", [0, 1, 2], ["Facile", "Normale", "Difficile"],

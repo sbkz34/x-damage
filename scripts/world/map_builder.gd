@@ -8,6 +8,7 @@ extends RefCounted
 
 enum Mat { SOLID, STRIPE, GLOW, HALO }
 
+const LAYER_ROOF := 1 << 12
 const CHUNK := 26.0 ## taille (m) des zones de fusion, pour que la caméra ignore ce qui est hors champ
 
 const WorldLight := preload("res://scripts/world/world_light.gd")
@@ -17,6 +18,7 @@ static var _materials := {}
 
 var root: Node3D
 var body: StaticBody3D
+var roofs: StaticBody3D ## toits sans collision de jeu, vus seulement par la mesure de l'écho (AudioMix)
 var _surfaces := {} ## clé -> Surface
 
 class Surface:
@@ -38,6 +40,11 @@ func _init(parent: Node3D) -> void:
 	body = StaticBody3D.new()
 	body.name = "Collisions"
 	parent.add_child(body)
+	roofs = StaticBody3D.new()
+	roofs.name = "Toits"
+	roofs.collision_layer = LAYER_ROOF
+	roofs.collision_mask = 0
+	parent.add_child(roofs)
 
 
 ## Nœud qui porte un groupe de formes (pour les faire tourner). Les positions restent données dans la carte.
@@ -69,7 +76,9 @@ func box(pos: Vector3, size: Vector3, color: Color, o := {}) -> void:
 	if o.get("col", true):
 		var shape := BoxShape3D.new()
 		shape.size = size
-		_collider(shape, Transform3D(rot, pos))
+		_collider(shape, Transform3D(rot, pos), _surface_of(color, o))
+	else:
+		_roof(pos, size, rot, o)
 
 
 ## Cylindre (ou cône tronqué si les rayons diffèrent), centré sur pos.
@@ -85,9 +94,9 @@ func cyl(pos: Vector3, r_bottom: float, r_top: float, height: float, color: Colo
 			var c := CylinderShape3D.new()
 			c.radius = r_bottom
 			c.height = height
-			_collider(c, Transform3D(rot, pos))
+			_collider(c, Transform3D(rot, pos), _surface_of(color, o))
 		else:
-			_convex(unit, scale, Transform3D(rot, pos))
+			_convex(unit, scale, Transform3D(rot, pos), _surface_of(color, o))
 
 
 func ball(pos: Vector3, radius: float, color: Color, o := {}) -> void:
@@ -114,14 +123,29 @@ func prism(pos: Vector3, size: Vector3, color: Color, o := {}) -> void:
 	var rot := _rot(o)
 	_add(unit, Transform3D(rot * Basis.from_scale(size), pos), color, o)
 	if o.get("col", false):
-		_convex(unit, size, Transform3D(rot, pos))
+		_convex(unit, size, Transform3D(rot, pos), _surface_of(color, o))
+	else:
+		_roof(pos, size, rot, o)
+
+
+## Grande forme en hauteur sans collision : un toit, que seule la mesure de l'écho perçoit.
+func _roof(pos: Vector3, size: Vector3, rot: Basis, o: Dictionary) -> void:
+	if size.x < 3.0 or size.z < 3.0 or pos.y < 2.4 or o.has("group"):
+		return
+	var roof := CollisionShape3D.new()
+	var slab := BoxShape3D.new()
+	slab.size = size
+	roof.shape = slab
+	roof.transform = Transform3D(rot, pos)
+	roofs.add_child(roof)
 
 
 ## Collision seule (forme invisible).
 func solid_box(pos: Vector3, size: Vector3, rot_deg := Vector3.ZERO) -> void:
 	var shape := BoxShape3D.new()
 	shape.size = size
-	_collider(shape, Transform3D(Basis.from_euler(rot_deg * PI / 180.0), pos))
+	# Le sol de la carte est la seule grande dalle : pavés ou béton
+	_collider(shape, Transform3D(Basis.from_euler(rot_deg * PI / 180.0), pos), "pierre" if minf(size.x, size.z) > 20.0 else "bois")
 
 
 func solid_cyl(pos: Vector3, radius: float, height: float) -> void:
@@ -179,6 +203,16 @@ static func _texture_of(c: Color) -> float:
 	if c.s < 0.1 and c.v < 0.9 or (h < 14.0 and c.s > 0.55 and c.v < 0.78 and c.v > 0.5):
 		return 1.0 # béton, brique
 	return 0.0
+
+
+## Matière sous les pieds, déduite de la matière dessinée.
+func _surface_of(c: Color, o: Dictionary) -> String:
+	var tex: float = o.get("tex", _texture_of(c))
+	if is_equal_approx(tex, 0.5):
+		return "metal"
+	if is_equal_approx(tex, 0.75):
+		return "herbe"
+	return "pierre" if is_equal_approx(tex, 1.0) else "bois"
 
 
 # --- interne ---------------------------------------------------------------------------------
@@ -245,14 +279,16 @@ func _array_mesh(list: Array) -> ArrayMesh:
 	return mesh
 
 
-func _collider(shape: Shape3D, xf: Transform3D) -> void:
+## surface : « pierre », « bois », « metal » ou « herbe », pour le bruit des pas.
+func _collider(shape: Shape3D, xf: Transform3D, surface := "bois") -> void:
 	var cs := CollisionShape3D.new()
+	cs.set_meta("surface", surface)
 	cs.shape = shape
 	cs.transform = xf
 	body.add_child(cs)
 
 
-func _convex(unit: Array, scale: Vector3, xf: Transform3D) -> void:
+func _convex(unit: Array, scale: Vector3, xf: Transform3D, surface := "bois") -> void:
 	var pts := PackedVector3Array()
 	var seen := {}
 	for p in unit[Mesh.ARRAY_VERTEX]:
@@ -263,7 +299,7 @@ func _convex(unit: Array, scale: Vector3, xf: Transform3D) -> void:
 			pts.append(q)
 	var shape := ConvexPolygonShape3D.new()
 	shape.points = pts
-	_collider(shape, xf)
+	_collider(shape, xf, surface)
 
 
 ## Halo autour d'une ampoule : panneau toujours face à la caméra (voir halo.gdshader).

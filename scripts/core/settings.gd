@@ -45,7 +45,10 @@ var perf_display := 1 ## mesure des performances : 0 masquée, 1 compacte, 2 dé
 var latency_flash := false
 # Son
 var master_volume := 1.0 ## volume général
-var sfx_volume := 1.0 ## volume des effets du jeu (armes, impacts, voix des héros)
+var sfx_volume := 1.0 ## volume des effets du jeu (armes, impacts, pas)
+var voice_volume := 1.0 ## annonceuse et répliques des héros
+var ambience_volume := 0.7 ## fond sonore des cartes
+var match_music := true ## musique qui monte dans les moments tendus
 var music_volume := 0.7
 var play_of_game := true ## rejoue la plus belle action en fin de partie
 var intro_on_launch := true ## intro cinématique au lancement du jeu
@@ -56,7 +59,7 @@ const KEYS := [
 	"sens_x_deg", "sens_y_deg", "deadzone_look", "deadzone_move", "curve", "invert_y",
 	"cam_distance", "cam_shoulder", "fov", "cam_shake", "aim_assist", "mouse_sens", "bot_difficulty", "fps_cap", "vsync", "render_scale", "graphics", "dynamic_res", "hud_scale",
 	"perf_display", "latency_flash", "touch_controls", "touch_sens", "touch_scale", "touch_left_fire",
-	"music_volume", "intro_on_launch", "play_of_game", "low_health_fx", "master_volume", "sfx_volume", "enemy_outline",
+	"music_volume", "intro_on_launch", "play_of_game", "low_health_fx", "master_volume", "sfx_volume", "voice_volume", "ambience_volume", "match_music", "enemy_outline",
 ]
 
 

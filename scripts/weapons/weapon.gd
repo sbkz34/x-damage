@@ -193,6 +193,8 @@ func _play_shot() -> void:
 		_sound.stream = Sfx.stream(data.shot_sound)
 		_sound.max_polyphony = 4
 		add_child(_sound)
+	if _sound is AudioStreamPlayer3D:
+		_sound.bus = AudioMix.bus_at(hero.global_position + Vector3.UP)
 	_sound.play()
 
 

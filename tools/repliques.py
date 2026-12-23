@@ -1,0 +1,83 @@
+"""Texte de toutes les voix du jeu. Lu par build_voices.py.
+Situations : elim (élimination), serie (3 et plus), merci (soigné par un allié), bas (appel au soin),
+combo (combo d'équipe lancé), retour (réapparition)."""
+
+HEROS = {
+    'zip': {
+        'elim': ["Trop lent pour moi !", "Livré ! Signature ici !", "Tu m'as même pas vue passer !", "Au suivant !"],
+        'serie': ["Qui peut m'arrêter ? Personne !", "Tournée express, tout le monde est servi !", "Je suis inarrêtable !"],
+        'merci': ["Merci, je file !", "Oh, ça fait du bien !", "Super, je repars !"],
+        'bas': ["Aïe ! Un soin, vite !", "Je tiens plus, aidez-moi !", "Soignez-moi, je suis à plat !"],
+        'combo': ["À fond la caisse !", "On accélère !"],
+        'retour': ["Je suis de retour !", "C'est reparti !"],
+        'ult': "C'est parti ! Livraison express !", 'ult_enemy': "Vous ne me verrez pas venir !"},
+    'gong': {
+        'elim': ["Au tapis !", "Et voilà, c'est fini !", "Reste couché !", "Et un de moins sur le ring !"],
+        'serie': ["C'est moi la championne !", "Personne ne tient trois rounds !", "Qui veut encore se battre ?"],
+        'merci': ["Merci, coach !", "Je suis d'attaque !", "Parfait, je remonte sur le ring !"],
+        'bas': ["Je suis sonnée, un soin !", "À l'aide, je vais tomber !", "J'ai besoin d'un soigneur !"],
+        'combo': ["Attention, j'arrive !", "Regardez-moi voler !"],
+        'retour': ["Deuxième round !", "J'ai pas dit mon dernier mot !"],
+        'ult': "Sonnez la cloche !", 'ult_enemy': "Direction le tapis !"},
+    'mira': {
+        'elim': ["En plein dans le mille.", "Cible éliminée.", "Une balle suffit.", "Tu bougeais trop peu."],
+        'serie': ["Tous dans mon viseur.", "Je ne rate jamais.", "Quel beau tableau de chasse."],
+        'merci': ["Merci, je te couvre.", "C'est gentil. Je reprends mon poste.", "Merci, je vise mieux maintenant."],
+        'bas': ["Je suis touchée, couvrez-moi !", "Un soin, s'il vous plaît !", "Je ne tiendrai pas longtemps !"],
+        'combo': ["Je les vois tous.", "Regardez, ils sont là."],
+        'retour': ["Je reprends position.", "Cette fois, je ne bouge plus."],
+        'ult': "Personne ne m'échappe !", 'ult_enemy': "Je vous ai dans le viseur !"},
+    'bosco': {
+        'elim': ["Par-dessus bord !", "À l'eau, moussaillon !", "Ha ! Un moussaillon de moins !", "Coulé !"],
+        'serie': ["Je suis la tempête !", "Ha ha ! Tout l'équipage à la mer !", "Rien ne résiste à la marée !"],
+        'merci': ["Merci, matelot !", "Ça requinque son marin !", "Bien joué, moussaillon !"],
+        'bas': ["Je prends l'eau, à l'aide !", "Un soin, avant que je coule !", "Mille sabords, soignez-moi !"],
+        'combo': ["Ennemis en vue !", "Je les vois tous d'ici !"],
+        'retour': ["Le capitaine est de retour !", "On remet les voiles !"],
+        'ult': "À l'abordage !", 'ult_enemy': "Tous à la mer !"},
+    'doc_fizz': {
+        'elim': ["Santé !", "L'expérience est concluante !", "Un peu trop de bulles pour toi !", "Et voilà le travail !"],
+        'serie': ["C'est de la science, mes amis !", "Quelle réaction en chaîne !", "Je suis un génie !"],
+        'merci': ["Merci, cher confrère !", "Oh, délicieux !", "Voilà qui est rafraîchissant !"],
+        'bas': ["Le docteur a besoin d'un docteur !", "Aidez-moi, vite !", "Je vais mal, très mal !"],
+        'combo': ["Bain moussant pour tout le monde !", "Un bon bain pour tous !"],
+        'retour': ["Je reprends mes expériences !", "Me revoilà, frais et pétillant !"],
+        'ult': "L'expérience commence !", 'ult_enemy': "Vous serez mes cobayes !"},
+    'bulle': {
+        'elim': ["Pop ! Terminé !", "Oh, il a éclaté.", "Pardon, c'était toi ou nous !", "Bien fait pour toi !"],
+        'serie': ["Mais je suis redoutable, moi !", "Pop, pop, pop !", "Qui a dit que j'étais gentil ?"],
+        'merci': ["Oh, merci beaucoup !", "Tu es adorable !", "Je me sens tout léger !"],
+        'bas': ["Ma bulle va éclater, à l'aide !", "Au secours, je faiblis !", "Quelqu'un peut m'aider ?"],
+        'combo': ["Un cadeau pour toute l'équipe !", "Attrapez, c'est cadeau !"],
+        'retour': ["Me revoilà, tout propre !", "Je suis là, on reste ensemble !"],
+        'ult': "Tout le monde dans la bulle !", 'ult_enemy': "Vous ne passerez pas !"},
+    'brikk': {
+        'elim': ["Obstacle supprimé.", "Chantier terminé.", "C'était fragile.", "Chantier interdit au public."],
+        'serie': ["Destruction totale.", "Rien ne tient debout.", "Rendement maximal atteint."],
+        'merci': ["Réparation acceptée. Merci.", "Structure renforcée.", "Merci pour les réparations."],
+        'bas': ["Structure endommagée. Assistance !", "Alerte. Réparation nécessaire !", "Mes fondations cèdent !"],
+        'combo': ["Blindage de savon activé.", "Bouclier maximal !"],
+        'retour': ["Reconstruction terminée.", "Reprise du chantier."],
+        'ult': "Rien ne restera debout !", 'ult_enemy': "Je vais tout raser !"},
+}
+
+ANNONCES = {
+    'ann_point_open': "Le point est ouvert !",
+    'ann_we_took': "Nous avons pris le point !",
+    'ann_we_retook': "Nous avons repris le point !",
+    'ann_enemy_took': "L'ennemi a pris le point !",
+    'ann_we_50': "Nous sommes à cinquante pour cent !",
+    'ann_enemy_50': "L'ennemi est à cinquante pour cent !",
+    'ann_overtime': "Prolongations !",
+    'ann_round_won': "Nous remportons la manche !",
+    'ann_round_lost': "Nous perdons la manche.",
+    'ann_victory': "Victoire !",
+    'ann_defeat': "La partie est perdue.",
+    'ann_convoy_attack': "Escortez le convoi !",
+    'ann_convoy_defend': "Arrêtez le convoi !",
+    'ann_checkpoint_us': "Nous avons franchi un point de passage !",
+    'ann_checkpoint_enemy': "L'ennemi a franchi un point de passage !",
+    'ann_delivered_us': "Nous avons livré le convoi !",
+    'ann_delivered_enemy': "L'ennemi a livré le convoi.",
+    'ann_swap': "Changement de camp !",
+}

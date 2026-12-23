@@ -4,7 +4,8 @@
 - menu_loop : boucle plus calme pour le menu (20 s, raccord sans coupure).
 Style « bande-annonce hybride » : tambours taiko et coups de basse synthétisés, cordes et cuivres en
 dents de scie filtrées, chœur par formants, réverbération par convolution.
-Usage : python3 -I compose_music.py <dossier_sortie>
+- match_1 à match_3 : couches synchronisées de la musique de match (20 s, voir scripts/core/match_music.gd).
+Usage : python3 -I compose_music.py <dossier_sortie> [match]
 Dépendances : numpy, scipy ; ffmpeg pour l'encodage OGG."""
 import os, subprocess, sys
 import numpy as np
@@ -397,9 +398,47 @@ def compose_menu():
                         'basse': 0.08}, tail=False) * 0.8
 
 
+def compose_match():
+    """Musique de match : trois couches de même durée, jouées ensemble et dosées en direct selon la tension.
+    1 = pulsation grave, 2 = cordes et percussions, 3 = cuivres, chœur et tambours (prolongation)."""
+    length = 8 * BAR
+    layers = [Track(length) for _ in range(3)]
+    for bar in range(8):
+        name, pad, low = CHORDS[bar % 4]
+        t0 = bar * BAR
+        f = note_freq(low)
+        for k in range(8):  # basse en croches, accent sur les temps
+            layers[0].add('basse', t0 + k * BEAT / 2, bass(f, BEAT * 0.36, 0.75 if k % 2 == 0 else 0.45))
+        layers[0].add('nappe', t0, strings_pad([note_freq(n) for n in pad], BAR + 0.4, 0.32, 1100))
+        layers[0].add('tambours', t0, taiko(0.5), pan=-0.1)
+        layers[0].add('tambours', t0 + 2.5 * BEAT, taiko(0.3), pan=0.1)
+        ostinato_bar(layers[1], t0, name, 0.8)
+        drum_bar(layers[1], t0, full=False, vel=0.6)
+        for k in range(16):  # charleston serré
+            layers[1].add('effets', t0 + k * BEAT / 4, highpass(rng.standard_normal(2200), 7000) * np.exp(-np.arange(2200) / 380) * (0.16 if k % 4 == 2 else 0.08), pan=0.3)
+        ostinato_bar(layers[2], t0, name, 0.8, octave=2.0)
+        drum_bar(layers[2], t0, full=True, vel=0.9)
+        layers[2].add('choeur', t0, choir([note_freq(n) * 2 for n in pad], BAR + 0.5, 0.5))
+        if bar % 4 == 0:
+            layers[2].add('effets', t0, crash(3.0, 0.6))
+            layers[2].add('braam', t0, braam(f, BAR * 0.95, 0.6))
+    t = 0.0
+    for n, beats in THEME:
+        if t >= length - 0.01:
+            break
+        layers[2].add('cuivres', t, brass(note_freq(n), beats * BEAT * 0.95, 0.8), pan=0.1)
+        t += beats * BEAT
+    wets = {'tambours': 0.12, 'cordes': 0.2, 'nappe': 0.35, 'choeur': 0.4, 'cuivres': 0.28, 'effets': 0.2, 'braam': 0.2, 'basse': 0.06}
+    return [mixdown(l, wets) * g for l, g in zip(layers, (0.55, 0.55, 0.7))]
+
+
 if __name__ == '__main__':
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
+    for k, x in enumerate(compose_match()):
+        save(x, os.path.join(out, 'match_%d.ogg' % (k + 1)))
+    if len(sys.argv) > 2 and sys.argv[2] == 'match':
+        sys.exit()
     save(compose_intro(), os.path.join(out, 'intro_theme.ogg'))
     save(compose_menu(), os.path.join(out, 'menu_loop.ogg'))
     print('ok')

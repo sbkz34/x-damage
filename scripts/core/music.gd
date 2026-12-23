@@ -11,8 +11,7 @@ var _tween: Tween
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_player = AudioStreamPlayer.new()
-	_player.set_meta("clear", true) # reste net quand le son du jeu est étouffé
-	_player.bus = &"Clair"
+	_player.bus = &"Musique" # bus créé par AudioMix ; reste net quand le son du jeu est étouffé
 	add_child(_player)
 	Settings.changed.connect(_apply_volume)
 	_apply_volume()

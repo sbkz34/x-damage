@@ -1,11 +1,15 @@
-Voix du jeu (annonceuse, répliques d'ultimes) — fichiers ann_*.ogg et ult_*.ogg
-Synthétisées avec Piper (https://github.com/rhasspy/piper, licence MIT) via tools/build_voices.py,
-puis traitées (écho, compression, hauteur) avec ffmpeg.
+VOIX DU JEU
 
-- Annonceuse, Zip, Gong, Mira : voix « siwis » — données SIWIS French Speech Synthesis Database,
-  https://datashare.is.ed.ac.uk/handle/10283/2353 — licence CC-BY 4.0.
-- Doc Fizz, Brikk, Bulle, Bosco : voix « upmc / pierre » — données https://github.com/marytts/upmc-pierre-data —
-  licence CC-BY-SA 4.0.
-- Sons d'accompagnement des ultimes : packs Kenney, CC0.
+Synthèse : Chatterbox Multilingual V3, Resemble AI, licence MIT.
+https://github.com/resemble-ai/chatterbox
+Chaque voix porte le filigrane inaudible « PerTh » ajouté par Chatterbox, qui permet de reconnaître une voix de synthèse.
 
-Sons du convoi (convoy_whistle, convoy_chug) : synthétisés avec ffmpeg (ondes sinusoïdales et bruit filtré), créations originales du projet.
+Timbres : voix publiées par Kyutai (https://huggingface.co/kyutai/tts-voices).
+- Zip, Gong, Mira, Bosco, Doc Fizz, Brikk : volontaires du projet « Unmute Voice Donation »
+  (https://unmute.sh/voice-donation), licence CC0.
+- Annonceuse, Bulle : enregistrements de Kyutai pour Unmute, CC0.
+
+Textes : X Damage. Fabrication : tools/build_voices.py.
+
+FOULE DE LA FÊTE FORAINE (assets/ambiance/fete_foule.ogg)
+Synthétisée avec Piper : voix « siwis » (données CC BY 4.0) et « upmc » (CC BY-SA 4.0).

@@ -16,7 +16,7 @@ func _process(_d):
 			h = main.hero; mix = root.get_node("AudioMix")
 			fx = main.find_children("*", "ColorRect", true, false).filter(func(n): return n.get_script() and String(n.get_script().resource_path).ends_with("low_health_fx.gd"))[0]
 			check("lecteurs du jeu sur le bus Monde", h.find_children("*", "AudioStreamPlayer3D", true, false).all(func(p): return p.bus == &"Monde"))
-			check("musique sur le bus Clair", root.get_node("Music")._player.bus == &"Clair")
+			check("musique hors du bus étouffé", root.get_node("Music")._player.bus == &"Musique")
 		30:
 			check("pleine santé : pas d'effet", not fx.visible and mix.muffle() == 0.0)
 			h.hp = int(h.data.max_hp * 0.3)

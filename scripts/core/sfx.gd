@@ -73,6 +73,7 @@ static func play_3d(parent: Node, sound: String, at: Vector3, volume_db := 0.0, 
 	p.unit_size = 10.0
 	p.max_distance = max_distance
 	p.top_level = true
+	p.bus = AudioMix.bus_at(at)
 	p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	parent.add_child(p)
 	p.global_position = at
@@ -100,11 +101,17 @@ static func play_ult_voice(hero: Node, enemy: bool) -> void:
 	if not ResourceLoader.exists(DIR + sound + "_0.ogg"):
 		return
 	if is_local(hero):
-		play_2d(hero, sound, 0.0, 1.0)
+		var mine := AudioStreamPlayer.new()
+		mine.stream = stream(sound, 1.0)
+		mine.bus = AudioMix.VOICE
+		hero.add_child(mine)
+		mine.finished.connect(mine.queue_free)
+		mine.play()
 		return
 	var p := AudioStreamPlayer3D.new()
 	p.stream = stream(sound, 1.0)
 	p.volume_db = 4.0
+	p.bus = AudioMix.VOICE
 	p.unit_size = 30.0
 	p.max_distance = 200.0
 	p.top_level = true

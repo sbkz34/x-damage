@@ -16,6 +16,9 @@ const CameraRig := preload("res://scripts/player/camera_rig.gd")
 const TargetDummy := preload("res://scripts/world/target_dummy.gd")
 const Fx := preload("res://scripts/world/fx.gd")
 const TeamUps := preload("res://scripts/core/team_ups.gd")
+const Ambience := preload("res://scripts/world/ambience.gd")
+const MatchMusic := preload("res://scripts/core/match_music.gd")
+const Barks := preload("res://scripts/core/barks.gd")
 const Replay := preload("res://scripts/core/replay.gd")
 const ResolutionGovernor := preload("res://scripts/core/resolution_governor.gd")
 const Quality := preload("res://scripts/core/quality.gd")
@@ -67,6 +70,10 @@ func _ready() -> void:
 	else:
 		Arena.build(arena)
 		WorldLight.setup_environment(_env, _sun)
+	var ambience := Ambience.new()
+	ambience.name = "Ambience"
+	ambience.map_id = "arena" if Game.mode != "match" else ("port" if Game.match_mode == "convoy" else "fete")
+	add_child(ambience)
 
 	Game.player_team = 0
 	hero = _make_hero(0, "Toi", Game.player_hero)
@@ -216,6 +223,14 @@ func _setup_match() -> void:
 	announcer.mode = mode
 	announcer.team = hero.team
 	add_child(announcer)
+	var barks := Barks.new()
+	barks.name = "Barks"
+	add_child(barks)
+	barks.setup(heroes, hero, announcer)
+	var match_music := MatchMusic.new()
+	match_music.name = "MatchMusic"
+	match_music.mode = mode
+	add_child(match_music)
 	var gates := SpawnGates.new()
 	gates.mode = mode
 	gates.viewer_team = hero.team

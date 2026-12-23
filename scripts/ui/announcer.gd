@@ -24,8 +24,7 @@ var _round := 1
 
 func _ready() -> void:
 	_player = AudioStreamPlayer.new()
-	_player.set_meta("clear", true) # reste net quand le son du jeu est étouffé
-	_player.bus = &"Clair"
+	_player.bus = AudioMix.VOICE # reste net quand le son du jeu est étouffé
 	_player.volume_db = 0.0
 	add_child(_player)
 	_last_phase = mode.phase
@@ -34,6 +33,11 @@ func _ready() -> void:
 		mode.checkpoint_reached.connect(func(attacker: int, _i: int) -> void:
 			say("ann_checkpoint_us" if attacker == team else "ann_checkpoint_enemy"))
 		mode.attack_over.connect(_on_attack_over)
+
+
+## Vrai pendant une annonce, ou si une annonce attend : les héros se taisent.
+func speaking() -> bool:
+	return _player.playing or not _queue.is_empty()
 
 
 func say(line: String) -> void:
