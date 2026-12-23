@@ -91,9 +91,10 @@ func _process(delta: float) -> void:
 	_overlay.queue_redraw()
 
 
-## Combo d'équipe disponible pour l'équipe du joueur : bandeau sous le compte à rebours.
+## Team-up gagné en cours de partie (changement de héros) : petite carte à droite. Pendant le compte à
+## rebours, c'est la présentation centrale qui s'en charge (TeamUpIntro).
 func show_combo(team: int, combo: Dictionary) -> void:
-	if team == player.team:
+	if team == player.team and mode.phase != ControlPointMode.Phase.SETUP:
 		_combos.append([combo, 7.0])
 
 
@@ -468,7 +469,7 @@ func _draw_combos(c: Control, font: Font) -> void:
 		_parallelogram(c, Rect2(x, y, w, h), Color(0.05, 0.03, 0.1, 0.8 * alpha), 10)
 		_parallelogram(c, Rect2(x, y, w * 0.5, 4), Color(star.color, alpha), 2)
 		_parallelogram(c, Rect2(x + w * 0.5, y, w * 0.5, 4), Color(anchor.color, alpha), 2)
-		c.draw_string(font, Vector2(x + 22, y + 21), "COMBO  ·  %s + %s" % [star.display_name, anchor.display_name],
+		c.draw_string(font, Vector2(x + 22, y + 21), "TEAM-UP  ·  %s + %s" % [star.display_name, anchor.display_name],
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1, 1, 1, 0.7 * alpha))
 		c.draw_string(font, Vector2(x + 22, y + (46 if mine else 41)), combo.name.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1,
 			22 if mine else 16, Color(1.0, 0.82, 0.2, alpha))

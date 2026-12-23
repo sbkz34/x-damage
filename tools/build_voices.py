@@ -149,8 +149,99 @@ ULT_STING = {'zip': 'laser_large_000', 'doc_fizz': 'force_field_004', 'brikk': '
              'bulle': 'force_field_001', 'mira': 'impact_bell_heavy_002', 'bosco': 'slime_001'}
 
 
+LEVEL = {'ann': {'annonce': -15.0},
+         'ult': {'zip': -15.2, 'gong': -17.3, 'mira': -17.4, 'bosco': -17.0, 'doc_fizz': -17.5, 'bulle': -18.3, 'brikk': -19.5},
+         'jeu': {'zip': -16.4, 'gong': -17.6, 'mira': -17.2, 'bosco': -17.1, 'doc_fizz': -17.1, 'bulle': -16.7, 'brikk': -18.6}}  # niveau de la parole (dB), voir speech_level
+
+
 def run(args):
     subprocess.run(['ffmpeg', '-v', 'error', '-y'] + args, check=True)
+
+
+def read(path, sr=24000):
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(sr), '-f', 'f32le', '-'], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.float32).copy()
+
+
+def frames(x, sr):
+    """Toutes les 10 ms : niveau (dB sous le maximum), et vrai si c'est de la voix. La voix a l'essentiel de son
+    énergie sous 1 kHz ; un souffle ou une consonne sourde l'ont au-dessus de 2 kHz."""
+    h, w = sr // 100, sr // 40
+    x = np.concatenate([x, np.zeros(w)])
+    db, voiced = [], []
+    f1, f2 = int(1000 * 2048 / sr), int(2000 * 2048 / sr)
+    for i in range(0, len(x) - w, h):
+        f = x[i:i + w] - np.mean(x[i:i + w])
+        db.append(10 * np.log10(np.mean(f ** 2) + 1e-10))
+        spec = np.abs(np.fft.rfft(f * np.hanning(w), 2048)) ** 2
+        ac = np.fft.irfft(spec)
+        dull = 10 * np.log10((np.sum(spec[f2:]) + 1e-12) / (np.sum(spec[:f1]) + 1e-12)) < -12
+        voiced.append(dull or np.max(ac[sr // 400:sr // 75]) / (ac[0] + 1e-12) > 0.55)
+    db = np.array(db)
+    return db - np.max(db), np.array(voiced)
+
+
+# Sons qui s'entendent sans vibration des cordes vocales en fin de mot : on leur laisse la place de finir
+SOFT_END = re.compile(r"(s|ss|c|ch|f|ph|t|tt|p|pp|qu|k|x)(e|es|ent)?$|(tre|cre|ple|cle|fre|ord|ors|er|ir|or|eur|ar)$")
+
+
+def clean(x, sr, text):
+    """Coupe juste après la parole, en fondu. Le modèle termine souvent par une respiration, et parfois par un hoquet
+    après un silence : le compresseur les ferait ressortir comme un souffle coupé net."""
+    db, voiced = frames(x, sr)
+    talk = voiced & (db > -32)
+    loud = db > -34
+    # Îlots de son séparés par au moins 90 ms de silence ; un îlot du bord sans vraie voix est un bruit de bouche
+    islands, start, quiet = [], None, 0
+    for i in range(len(db)):
+        if loud[i]:
+            start = i if start is None else start
+            end, quiet = i, 0
+        elif start is not None:
+            quiet += 1
+            if quiet >= 9:
+                islands.append((start, end)); start = None
+    if start is not None:
+        islands.append((start, end))
+    real = [k for k in islands if np.sum(talk[k[0]:k[1] + 1]) >= 7]
+    real = real or islands
+    first = real[0][0]
+    inside = np.nonzero(talk[:real[-1][1] + 1])[0]
+    last = inside[-1] if len(inside) else real[-1][1]
+    word = plain(text.split()[-1] if plain(text.split()[-1]) else text.split()[-2])
+    hold, fade = (0.09, 0.08) if SOFT_END.search(word) else (0.02, 0.10)
+    a = max(0, int((first * 0.01 - 0.02) * sr))
+    b = min(len(x), int((last * 0.01 + 0.02 + hold + fade) * sr))
+    y = x[a:b].copy()
+    k = min(len(y), int(fade * sr))
+    y[-k:] *= np.cos(np.linspace(0, np.pi / 2, k)) ** 2
+    k = int(0.012 * sr)
+    y[:k] *= np.linspace(0, 1, k)
+    return y
+
+
+def speech_level(x, sr):
+    """Niveau moyen de la parole seule (silences et fins ignorés), graves atténués comme à l'oreille."""
+    from scipy.signal import butter, sosfilt
+    y = sosfilt(butter(1, 250 / (sr / 2), 'high', output='sos'), x)
+    w = sr // 40
+    e = np.mean(y[:len(y) // w * w].reshape(-1, w) ** 2, axis=1)
+    e = e[e > np.max(e) * 0.01]
+    return 10 * np.log10(np.mean(e) + 1e-12)
+
+
+def finish(x, sr, level, fade):
+    """Met la parole au niveau voulu, limite les crêtes et termine en fondu, sans silence ni coupure."""
+    for _ in range(2):  # le limiteur baisse un peu le niveau : une seconde passe le rattrape
+        x = x * 10 ** ((level - speech_level(x, sr)) / 20)
+        raw = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'f32le', '-ar', str(sr), '-ac', '1', '-i', '-', '-af', 'alimiter=limit=0.84:attack=4:release=60:level=0',
+                              '-f', 'f32le', '-'], input=x.astype(np.float32).tobytes(), capture_output=True, check=True).stdout
+        x = np.frombuffer(raw, np.float32).copy()
+    on = np.nonzero(np.abs(x) > 0.004)[0]
+    x = x[:min(len(x), on[-1] + int(0.02 * sr))]
+    k = min(len(x), int(fade * sr))
+    x[-k:] *= np.cos(np.linspace(0, np.pi / 2, k)) ** 2
+    return x
 
 
 def process(takes, kenney, assets):
@@ -172,20 +263,24 @@ def process(takes, kenney, assets):
             chain.append(pitch(1.5))
         chain.append(COMP)
         if part[0] == 'ann':
-            chain.append(STADIUM); out, level = os.path.join(sfx, part[1] + '_0.ogg'), -15
+            chain.append(STADIUM); out, level = os.path.join(sfx, part[1] + '_0.ogg'), LEVEL['ann'][voice]
         elif part[1].startswith('ult'):
-            chain.append(BIG); out, level = os.path.join(sfx, 'ult_%s%s_0.ogg' % (voice, '_enemy' if part[1] == 'ult_enemy' else '')), -14
+            chain.append(BIG); out, level = os.path.join(sfx, 'ult_%s%s_0.ogg' % (voice, '_enemy' if part[1] == 'ult_enemy' else '')), LEVEL['ult'][voice]
         else:
-            chain.append(SMALL_ROOM); out, level = os.path.join(vox, '%s_%s_%s.ogg' % (voice, part[1], part[2])), -16
+            chain.append(SMALL_ROOM); out, level = os.path.join(vox, '%s_%s_%s.ogg' % (voice, part[1], part[2])), LEVEL['jeu'][voice]
         src, mid = os.path.join(takes, lid.replace('|', '__') + '.wav'), os.path.join(tmp, 'a.wav')
-        run(['-i', src, '-af', 'apad=pad_dur=0.5,' + ','.join(chain) + ',aresample=44100', '-ac', '1', mid])
+        x = clean(read(src), 24000, text)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '24000', '-ac', '1', '-i', '-', '-af', 'apad=pad_dur=0.6,' + ','.join(chain) + ',aresample=44100',
+                        '-ac', '1', mid], input=x.astype(np.float32).tobytes(), check=True)
         if part[0] != 'ann' and part[1].startswith('ult'):
             sting = os.path.join(kenney, (ULT_STING[voice] if part[1] == 'ult' else 'low_frequency_explosion_001') + '.ogg')
             mixed = os.path.join(tmp, 'b.wav')
             run(['-i', mid, '-i', sting, '-filter_complex', '[0]adelay=120[v];[1]aresample=44100,volume=-17dB[s];[v][s]amix=2:normalize=0:duration=first', '-ac', '1', mixed])
             mid = mixed
-        run(['-i', mid, '-af', 'loudnorm=I=%d:TP=-1.5:LRA=7,aresample=44100,areverse,silenceremove=start_periods=1:start_threshold=-50dB,areverse' % level,
-             '-ac', '1', '-c:a', 'libvorbis', '-q:a', '4', out])
+        ult = part[0] != 'ann' and part[1].startswith('ult')
+        y = finish(read(mid, 44100), 44100, level, 0.25 if ult else 0.05)
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', '44100', '-ac', '1', '-i', '-', '-c:a', 'libvorbis', '-q:a', '4', out],
+                       input=y.astype(np.float32).tobytes(), check=True)
         done += 1
     print('%d voix écrites' % done)
 

@@ -4,6 +4,11 @@ Hero shooter arcade en 4v4, vue à la 3e personne, pour Android, à jouer à la 
 Modes : Point de contrôle (Fête foraine) et Convoi (Port des Mouettes).
 Moteur : Godot 4.7 (rendu Mobile, physique Jolt).
 
+## Phase 5b : team-ups au départ, voix sans souffle
+- `scripts/ui/team_up_intro.gd` : pendant le compte à rebours, les team-ups de l'équipe s'affichent au centre (portraits qui se rejoignent, éclair, bouton, effet) avec une annonce vocale. Ils suivent les changements de héros. Test : `team_up_intro_test.gd` (`-- images [convoy]`).
+- Portraits : `assets/portraits/`, fabriqués par `tests/render_portraits.gd` (à relancer si un modèle change).
+- `tools/build_voices.py traiter` coupe chaque voix à la fin réelle de la parole, en fondu : plus de respiration en fin de réplique.
+
 ## Phase 5 : son
 
 ### Voix

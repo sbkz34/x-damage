@@ -176,7 +176,7 @@ func _refresh(flourish := true) -> void:
 		if c.star == HEROES[_selected] or c.anchor == HEROES[_selected]:
 			var mate: HeroData = load("res://heroes/%s.tres" % (c.anchor if c.star == HEROES[_selected] else c.star))
 			mine.append("avec %s : %s%s" % [mate.display_name, c.name, " (R3)" if c.star == HEROES[_selected] else ""])
-	_combo_label.text = "COMBOS D'ÉQUIPE\n" + "\n".join(mine)
+	_combo_label.text = "TEAM-UPS\n" + "\n".join(mine)
 	for i in _rows.size():
 		var on := i == _selected
 		var st: StyleBoxFlat = _rows[i].get_theme_stylebox("normal")

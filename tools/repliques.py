@@ -4,12 +4,12 @@ combo (combo d'équipe lancé), retour (réapparition)."""
 
 HEROS = {
     'zip': {
-        'elim': ["Trop lent pour moi !", "Livré ! Signature ici !", "Tu m'as même pas vue passer !", "Au suivant !"],
+        'elim': ["T'es beaucoup trop lent !", "Livré ! Signature ici !", "Tu m'as même pas vue passer !", "Au suivant !"],
         'serie': ["Qui peut m'arrêter ? Personne !", "Tournée express, tout le monde est servi !", "Je suis inarrêtable !"],
         'merci': ["Merci, je file !", "Oh, ça fait du bien !", "Super, je repars !"],
         'bas': ["Aïe ! Un soin, vite !", "Je tiens plus, aidez-moi !", "Soignez-moi, je suis à plat !"],
         'combo': ["Plus vite, plus vite !", "On accélère !"],
-        'retour': ["Je suis de retour !", "C'est reparti !"],
+        'retour': ["Me voilà de retour !", "C'est reparti !"],
         'ult': "C'est parti ! Livraison express !", 'ult_enemy': "Vous ne me verrez pas venir !"},
     'gong': {
         'elim': ["Allez, au tapis !", "Et voilà, c'est fini !", "Reste couché !", "Et un de moins sur le ring !"],
@@ -79,5 +79,6 @@ ANNONCES = {
     'ann_checkpoint_enemy': "L'ennemi a franchi un point de passage !",
     'ann_delivered_us': "Nous avons livré le convoi !",
     'ann_delivered_enemy': "L'ennemi a livré le convoi.",
+    'ann_teamup': "Combo d'équipe activé !",
     'ann_swap': "Changement de camp !",
 }

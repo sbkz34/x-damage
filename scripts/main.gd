@@ -19,6 +19,7 @@ const TeamUps := preload("res://scripts/core/team_ups.gd")
 const Ambience := preload("res://scripts/world/ambience.gd")
 const MatchMusic := preload("res://scripts/core/match_music.gd")
 const Barks := preload("res://scripts/core/barks.gd")
+const TeamUpIntro := preload("res://scripts/ui/team_up_intro.gd")
 const Replay := preload("res://scripts/core/replay.gd")
 const ResolutionGovernor := preload("res://scripts/core/resolution_governor.gd")
 const Quality := preload("res://scripts/core/quality.gd")
@@ -222,6 +223,7 @@ func _setup_match() -> void:
 	var announcer := Announcer.new()
 	announcer.mode = mode
 	announcer.team = hero.team
+	announcer.name = "Announcer"
 	add_child(announcer)
 	var barks := Barks.new()
 	barks.name = "Barks"
@@ -257,6 +259,13 @@ func _setup_match() -> void:
 	team_ups.activated.connect(mode_hud.show_combo)
 	team_ups.setup(heroes)
 	replay.setup(heroes, mode, hero)
+	var intro := TeamUpIntro.new()
+	intro.name = "TeamUpIntro"
+	intro.mode = mode
+	intro.player = hero
+	intro.team_ups = team_ups
+	intro.announcer = announcer
+	mode_hud.add_child(intro)
 
 
 ## Maillage de navigation des bots, calculé au lancement à partir des collisions du décor.
