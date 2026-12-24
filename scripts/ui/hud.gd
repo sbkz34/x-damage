@@ -29,6 +29,7 @@ var _parried_targets := {} ## cibles qui ont paré (affiche « PARÉ » au lieu 
 var _heal_t := 0.0
 var _badges: Badges
 var _streak: Streak
+var _ult_was_ready := false
 var _sounds := {} ## nom -> AudioStreamPlayer
 var _sound_last := {} ## nom -> instant (ms) du dernier déclenchement, pour ne pas saturer
 
@@ -302,6 +303,7 @@ class AbilityIcon extends Control:
 	var active := false
 	var active_ratio := 0.0 ## part restante d'un effet maintenu (garde)
 	var _pulse := 0.0
+	var _burst := 0.0 ## éclat « ultime prêt », de 1 à 0
 	var _sig := ""
 
 	func _init(g: String, b: String, n: String, ult := false) -> void:
@@ -314,6 +316,9 @@ class AbilityIcon extends Control:
 
 	func _process(delta: float) -> void:
 		_pulse = fmod(_pulse + delta, 1.2)
+		if _burst > 0.0:
+			_burst = maxf(0.0, _burst - delta / 0.6)
+			queue_redraw()
 		# Redessin seulement si quelque chose a changé (l'icône est sinon redessinée à chaque image)
 		var pulsing := is_ult and ult_ratio >= 1.0
 		var sig := "%s|%d|%d|%s|%s|%s|%s|%d|%d|%s" % [cooldown_text, int(cooldown_ratio * 200.0), int(ult_ratio * 100.0),
@@ -336,6 +341,9 @@ class AbilityIcon extends Control:
 			fs -= 1
 			name_w = HUDShapes.width(font, ability_name, fs)
 		HUDShapes.text(self, font, Vector2(size.x * 0.5 - name_w * 0.5, 13), ability_name, fs, Color(1, 1, 1, 0.8))
+
+	func burst() -> void:
+		_burst = 1.0
 
 	func _draw_tile(font: Font) -> void:
 		var side := size.x - 16
@@ -361,6 +369,14 @@ class AbilityIcon extends Control:
 	func _draw_ult(font: Font) -> void:
 		var center := Vector2(size.x * 0.5, 78)
 		var radius := 46.0
+		if _burst > 0.0:
+			var k := 1.0 - _burst
+			var spread := 1.0 - _burst * _burst
+			draw_circle(center, radius + 8, Color(1, 1, 1, 0.7 * _burst))
+			draw_arc(center, radius + 10 + 46 * spread, 0, TAU, 48, Color(YELLOW, _burst), 7.0 * _burst + 1.0, true)
+			for i in 10:
+				var d := Vector2.from_angle(i * TAU / 10.0 + k * 0.4)
+				draw_line(center + d * (radius + 14 + 30 * spread), center + d * (radius + 22 + 52 * spread), Color(YELLOW, _burst), 3.0, true)
 		if available:
 			draw_circle(center, radius + 9, Color(YELLOW, 0.35 + 0.25 * sin(_pulse / 1.2 * TAU)))
 		draw_circle(center, radius, Color(0.08, 0.07, 0.13, 0.88))
@@ -827,6 +843,12 @@ func _process(delta: float) -> void:
 		if slot == &"ultimate":
 			icon.ult_ratio = hero.ult_ratio()
 			icon.available = icon.ult_ratio >= 1.0 and not icon.active
+			# Ultime tout juste chargé : signal sonore et éclat sur l'icône, une seule fois
+			var ready_now: bool = icon.ult_ratio >= 1.0
+			if ready_now and not _ult_was_ready:
+				Sfx.play_2d(self, "ult_ready", 0.0, 1.0)
+				icon.burst()
+			_ult_was_ready = ready_now
 		else:
 			icon.available = ability.cooldown_left <= 0.0
 			icon.cooldown_ratio = ability.cooldown_left / maxf(ability.data.cooldown, 0.01)

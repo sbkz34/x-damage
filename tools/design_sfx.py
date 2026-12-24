@@ -1,7 +1,7 @@
 """Sons « en couches » de X Damage : armes, explosions, pas, ambiances et musique de match.
 Chaque son associe une attaque (claquement), un corps (échantillon Kenney CC0 et coup grave synthétisé) et une
 résonance (espace, débris, métal). Cinq variantes différentes par arme : aucun tir n'est la copie du précédent.
-Usage : python3 design_sfx.py <dossier_sons_kenney> <dossier_sfx> <dossier_ambiance> [armes,pas,ambiance]
+Usage : python3 design_sfx.py <dossier_sons_kenney> <dossier_sfx> <dossier_ambiance> [armes,ultime,pas,ambiance]
 (la musique de match est dans compose_music.py). Dépendances : numpy, scipy, ffmpeg."""
 import os, subprocess, sys
 import numpy as np
@@ -9,7 +9,7 @@ from scipy import signal
 
 SR = 44100
 SRC, OUT, AMB = sys.argv[1:4]
-PARTS = set((sys.argv[4] if len(sys.argv) > 4 else 'armes,pas,ambiance').split(','))
+PARTS = set((sys.argv[4] if len(sys.argv) > 4 else 'armes,ultime,pas,ambiance').split(','))
 rng = np.random.default_rng(11)
 os.makedirs(AMB, exist_ok=True)
 _cache = {}
@@ -226,6 +226,25 @@ if 'armes' in PARTS:
     bank('punch_hit', punch_hit, -10.0)
     bank('explosion', explosion, -10.5, 4)
     bank('slam', slam, -9.5, 3)
+
+# --- signal « ultime prêt » -----------------------------------------------------------------------------
+
+def ult_ready(_i):
+    """Souffle qui monte, puis accord brillant (ré, la, ré, fa dièse) sur un coup grave : reconnaissable en plein combat."""
+    n = int(0.26 * SR); t = np.arange(n) / SR / 0.26
+    rise = filt(rng.standard_normal(n), 'high', 1800); rise = rise / np.std(rise) * t ** 2.5 * 0.16
+    f = 300 * 4 ** t
+    rise += np.sin(2 * np.pi * np.cumsum(f) / SR) * t ** 2 * 0.22
+    def bell(freq, tau):
+        m = int(tau * 5 * SR); k = np.arange(m) / SR
+        x = sum(g * np.sin(2 * np.pi * freq * h * k) * np.exp(-k / (tau / h ** 0.7)) for h, g in ((1, 1.0), (2, 0.45), (3.01, 0.22), (4.2, 0.1)))
+        return x * np.minimum(1, k / 0.002)
+    chord = mix((bell(587.3, 0.30), 0.42, 0), (bell(880.0, 0.30), 0.38, 0.055), (bell(1174.7, 0.34), 0.42, 0.11), (bell(1480.0, 0.30), 0.22, 0.11))
+    spark = mix(*[(ring([u(3200, 6500)], 0.05), 0.10, 0.12 + 0.045 * k) for k in range(7)])
+    return space(mix((rise, 1, 0), (chord, 1, 0.25), (thump(150, 62, 0.09), 0.8, 0.25), (noise(0.02, 0.005, 2500), 0.3, 0.25), (spark, 1, 0.25)), 0.9, 0.22, 7000)
+
+if 'ultime' in PARTS:
+    bank('ult_ready', ult_ready, -13.0, 1)
 
 # --- pas ---------------------------------------------------------------------------------------------
 
