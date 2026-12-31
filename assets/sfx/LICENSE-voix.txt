@@ -1,18 +1,20 @@
-VOIX DU JEU
+VOIX DU JEU (toutes sont des voix de synthèse)
 
-Synthèse : Chatterbox Multilingual V3, Resemble AI, licence MIT.
-https://github.com/resemble-ai/chatterbox
-Chaque voix porte le filigrane inaudible « PerTh » ajouté par Chatterbox, qui permet de reconnaître une voix de synthèse.
+GONG, MIRA, BOSCO, DOC FIZZ, BULLE, BRIKK ET L'ANNONCEUSE
+OmniVoice (Han Zhu et al., k2-fsa / Xiaomi), moteur par défaut de VoiceStudio.
+Modèle : https://huggingface.co/k2-fsa/OmniVoice, licence CC BY-NC : USAGE NON COMMERCIAL UNIQUEMENT.
+Son codec audio dérive de Higgs Audio 2 (Boson AI).
+Outil : https://github.com/debpalash/VoiceStudio
+Pour une version commerciale du jeu, refaire ces voix avec tools/build_voices.py (Chatterbox, licence MIT).
+- Timbres de Gong et Mira : dérivés de la voix « siwis » de Piper (corpus SIWIS, université d'Édimbourg, CC BY 4.0).
+- Timbre de Bulle : enregistrement publié par Kyutai (https://huggingface.co/kyutai/tts-voices), CC0.
+- Timbres de Bosco, Doc Fizz, Brikk et de l'annonceuse : inventés par OmniVoice, sans personne réelle comme modèle.
 
-Timbres : voix publiées par Kyutai (https://huggingface.co/kyutai/tts-voices).
-- Bosco, Doc Fizz, Brikk : volontaires du projet « Unmute Voice Donation »
-  (https://unmute.sh/voice-donation), licence CC0.
-- Annonceuse, Bulle : enregistrements de Kyutai pour Unmute, CC0.
+ZIP
+Chatterbox Multilingual V3 (Resemble AI, licence MIT), https://github.com/resemble-ai/chatterbox
+Timbre dérivé de la voix « siwis » de Piper (CC BY 4.0). Filigrane inaudible « PerTh ».
 
-Timbres de Zip, Gong et Mira : dérivés de la voix « siwis » de Piper
-(corpus SIWIS, université d'Édimbourg, CC BY 4.0), modifiée en hauteur.
-
-Textes : X Damage. Fabrication : tools/build_voices.py.
+Textes : X Damage. Fabrication : tools/build_voices_omni.py et tools/build_voices.py.
 
 FOULE DE LA FÊTE FORAINE (assets/ambiance/fete_foule.ogg)
 Synthétisée avec Piper : voix « siwis » (données CC BY 4.0) et « upmc » (CC BY-SA 4.0).

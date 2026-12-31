@@ -15,7 +15,9 @@ Son `ult_ready` (`tools/design_sfx.py … ultime`) et éclat sur l'icône, une s
 ## Phase 5 : son
 
 ### Voix
-- Voix de synthèse expressives (**Chatterbox Multilingual V3**, licence MIT), un timbre par héros, à partir de voix données par des volontaires (CC0) ou d’une voix française libre (CC BY). Crédits : `assets/sfx/LICENSE-voix.txt`.
+- Un timbre par héros, choisis à l'écoute : **OmniVoice** (moteur de VoiceStudio) pour tous sauf Zip, **Chatterbox** pour Zip. Crédits : `assets/sfx/LICENSE-voix.txt`.
+- **Licence** : les voix OmniVoice sont réservées à un usage **non commercial**. Avant de vendre le jeu, les refaire avec `tools/build_voices.py` (Chatterbox, MIT), qui garde les réglages de tous les héros.
+- `tools/build_voices_omni.py` génère les prises OmniVoice, puis `build_voices.py traiter` fabrique les fichiers du jeu.
 - Textes : `tools/repliques.py`. Fabrication : `tools/build_voices.py` (chaque prise est relue par reconnaissance vocale et refaite si elle est mal dite).
 - `scripts/core/barks.gd` : les héros parlent en jeu (élimination, série, merci, appel au soin, combo, réapparition). Une seule voix à la fois, jamais par-dessus l'annonceuse ou un ultime.
 

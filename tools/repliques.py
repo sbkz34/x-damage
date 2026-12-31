@@ -45,7 +45,7 @@ HEROS = {
         'ult': "L'expérience commence !", 'ult_enemy': "Vous serez mes cobayes !"},
     'bulle': {
         'elim': ["Pop ! Terminé !", "Oh, il a éclaté.", "Pardon, c'était toi ou nous !", "Bien fait pour toi !"],
-        'serie': ["Mais je suis redoutable, moi !", "Pop, pop, pop !", "Qui a dit que j'étais gentil ?"],
+        'serie': ["Mais je suis redoutable, moi !", "Et encore une bulle qui éclate !", "Qui a dit que j'étais gentil ?"],
         'merci': ["Oh, merci beaucoup !", "Tu es adorable !", "Je me sens tout léger !"],
         'bas': ["Ma bulle va éclater, à l'aide !", "Au secours, je faiblis !", "Quelqu'un peut m'aider ?"],
         'combo': ["Un cadeau pour toute l'équipe !", "Attrapez, c'est cadeau !"],
